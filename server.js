@@ -5,7 +5,7 @@ const { URL } = require('node:url');
 const crypto = require('node:crypto');
 
 const ROOT = __dirname;
-const APP_BUILD_VERSION = 'ppm-player-edit-actions-20261128-v1';
+const APP_BUILD_VERSION = 'ppm-stable-player-id-20261129-v3';
 const SESSION_IMPORT_API_PATH = '/api/organizer-dashboard/sessions/import';
 const DATA_DIR = process.env.PICKLE_DATA_DIR ? path.resolve(process.env.PICKLE_DATA_DIR) : path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'live-state.json');
@@ -27,11 +27,15 @@ const ORGANIZER_MENU_ACTION_KEYS = Object.freeze([
   'courtsImportCsv', 'courtsExportCsv', 'courtsEdit', 'courtsDelete',
   'reportsFullBackup'
 ]);
+function organizerMenuActionFlagEnabled(value) {
+  if (value === true || value === 1) return true;
+  return ['true', '1', 'yes', 'on', 'enabled'].includes(String(value ?? '').trim().toLowerCase());
+}
 function organizerMenuActionVisibilityFor(account) {
   const saved = account?.menuActionVisibility && typeof account.menuActionVisibility === 'object'
     ? account.menuActionVisibility
     : {};
-  return Object.fromEntries(ORGANIZER_MENU_ACTION_KEYS.map(key => [key, saved[key] === true]));
+  return Object.fromEntries(ORGANIZER_MENU_ACTION_KEYS.map(key => [key, organizerMenuActionFlagEnabled(saved[key])]));
 }
 const allowedFiles = new Set(['index.html','panel.html','panel.css','panel.js','session.html','session-brand.css','session-settings-polish.css','queueing-refresh.css','login.css','login.js','auth-session.js','queueing.html','start-page.js','queueing-app-loader.js','style.css','script.js','pickleball-p-emblem.png','live-session-indicator.png','team-player-empty-icon.png','live.html','live-view.css','live-view.js','Registration.html','registration-app.js','registration-page.css','registration-page-panel-icon.png','searchbar-device-fix.css','network-skeleton.css','network-skeleton.js','network-validation.js','tab-auth.js','registration-avatar-01.png','registration-avatar-02.png','registration-avatar-03.png','registration-avatar-04.png','registration-avatar-05.png','registration-avatar-06.png','registration-avatar-07.png','registration-avatar-08.png','registration-avatar-09.png','registration-avatar-10.png','registration-avatar-11.png','registration-avatar-12.png','registration-avatar-13.png','registration-avatar-14.png','registration-avatar-15.png','registration-avatar-16.png','registration-avatar-17.png','registration-avatar-18.png','registration-avatar-19.png','registration-avatar-20.png','registration-avatar-21.png','dashboard.html','dashboard.css','dashboard.js']);
 let latestState = null;
@@ -536,6 +540,9 @@ function attendanceIdentity(person) {
   const name = String(person?.name || person?.displayName || '').normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase();
   return `name:${name}`;
 }
+function attendanceCheckInTimestamp(person) {
+  return person?.checkInTimestamp ?? person?.checkedInAt ?? person?.checkInAt ?? person?.checkinAt ?? person?.queuedAt ?? person?.checkInTime ?? person?.checkinTime ?? null;
+}
 function attendancePersonSnapshot(person, index = 0) {
   const name = String(person?.name || person?.displayName || '').normalize('NFC').trim().replace(/\s+/g,' ').slice(0,100);
   if (!name) return null;
@@ -544,6 +551,12 @@ function attendancePersonSnapshot(person, index = 0) {
   clone.nickname = String(person?.nickname || '').trim().slice(0,60);
   clone.gender = String(person?.gender || '').trim();
   clone.category = String(person?.category || '').trim();
+  const checkInTimestamp = attendanceCheckInTimestamp(person);
+  if (checkInTimestamp !== null && checkInTimestamp !== '') {
+    clone.checkInTimestamp = checkInTimestamp;
+    if (clone.queuedAt === undefined || clone.queuedAt === null || clone.queuedAt === '') clone.queuedAt = checkInTimestamp;
+  }
+  clone.registeredCloudId = String(person?.registeredCloudId || person?.registrationCloudId || person?.cloudId || clone.registeredCloudId || '').trim();
   clone._attendanceKey = attendanceIdentity({...person,name}) || `attendance:${index}`;
   return clone;
 }
@@ -574,18 +587,84 @@ function getAttendanceBucket(attendance, sessionId, seedParticipants = []) {
 }
 function mergeAttendanceRoster(bucket, incoming) {
   const removed = new Set(bucket.removed.map(String));
-  const present = new Set(bucket.participants.map(attendanceIdentity));
+  const present = new Map(bucket.participants.map((person,index) => [attendanceIdentity(person), {person,index}]));
   let changed = false;
   for (const raw of incoming) {
     const person = attendancePersonSnapshot(raw);
     if (!person) continue;
     const key = attendanceIdentity(person);
-    if (removed.has(key) || present.has(key)) continue;
+    if (removed.has(key)) continue;
+    const existingEntry = present.get(key);
+    if (existingEntry) {
+      // Attendance rows are created as soon as someone appears in the session.
+      // Queue timestamps can arrive in a later shared-state save, so enrich an
+      // older row instead of skipping it merely because the player is known.
+      const current = existingEntry.person;
+      const currentCheckIn = attendanceCheckInTimestamp(current);
+      const incomingCheckIn = attendanceCheckInTimestamp(person);
+      if ((currentCheckIn === null || currentCheckIn === '') && incomingCheckIn !== null && incomingCheckIn !== '') {
+        current.checkInTimestamp = incomingCheckIn;
+        if (current.queuedAt === undefined || current.queuedAt === null || current.queuedAt === '') current.queuedAt = person.queuedAt ?? incomingCheckIn;
+        changed = true;
+      }
+      if (!String(current.registeredCloudId || '').trim() && String(person.registeredCloudId || '').trim()) {
+        current.registeredCloudId = person.registeredCloudId;
+        changed = true;
+      }
+      if (!String(current.ppmId || '').trim() && String(person.ppmId || person.registeredPlayerId || '').trim()) {
+        current.ppmId = String(person.ppmId || person.registeredPlayerId).trim();
+        changed = true;
+      }
+      continue;
+    }
     bucket.participants.push(person);
-    present.add(key);
+    present.set(key, {person,index:bucket.participants.length - 1});
     changed = true;
   }
   return changed;
+}
+// A player can leave both Queue List and Left Players before the session ends.
+// Their recorded match snapshot is still reliable evidence that they attended.
+// Use only matches from the same session, and preserve the queue-local player ID
+// so the log-derived player merges with an existing attendance row instead of
+// creating a duplicate. The caller's attendance bucket continues to enforce
+// organizer removals through its `removed` identities.
+function sessionLogAttendanceRoster(logs, sessionId) {
+  const roster = [];
+  const seen = new Set();
+  const wantedSessionId = String(sessionId || '').trim();
+  if (!wantedSessionId) return roster;
+  for (const log of (Array.isArray(logs) ? logs : [])) {
+    if (String(log?.sessionId || '').trim() !== wantedSessionId) continue;
+    for (const side of ['team1', 'team2']) {
+      const snapshots = Array.isArray(log?.[`${side}Players`]) ? log[`${side}Players`] : [];
+      const ids = Array.isArray(log?.[`${side}Ids`]) ? log[`${side}Ids`] : [];
+      const names = Array.isArray(log?.[`${side}Names`]) ? log[`${side}Names`] : [];
+      const count = Math.max(snapshots.length, ids.length, names.length);
+      for (let index = 0; index < count; index += 1) {
+        const source = snapshots[index] && typeof snapshots[index] === 'object' && !Array.isArray(snapshots[index])
+          ? snapshots[index]
+          : {};
+        const name = String(source.name || names[index] || '').normalize('NFC').trim().replace(/\s+/g, ' ');
+        if (!name) continue;
+        const person = attendancePersonSnapshot({
+          ...source,
+          id: source.id ?? ids[index] ?? null,
+          name,
+          nickname: source.nickname || '',
+          gender: source.gender || '',
+          category: source.category || '',
+          duprId: source.duprId || source.duprID || source.dupr_id || source.dupr || ''
+        });
+        if (!person) continue;
+        const key = attendanceIdentity(person);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        roster.push(person);
+      }
+    }
+  }
+  return roster;
 }
 async function saveOrganizerAppState(id, entry) {
   organizerAppStates.set(id, entry);
@@ -789,7 +868,7 @@ async function loadStored(key, filePath) {
   }
 }
 
-const REGISTERED_PLAYER_CSV_FIELDS = ['cloudId','name','nickname','gender','category','avatarId','duprId','selfRating','matches','wins','losses'];
+const REGISTERED_PLAYER_CSV_FIELDS = ['cloudId','ppmId','name','nickname','gender','category','avatarId','duprId','selfRating','matches','wins','losses'];
 function isRemovedOpgField(key) {
   const normalized = String(key || '').replace(/[ _-]/g, '').toLowerCase();
   return normalized === 'opg' || normalized === 'opgid';
@@ -885,6 +964,58 @@ function parseRegisteredPlayersCsv(csvText) {
   }).filter(player => String(player.name || '').trim());
 }
 
+const REGISTERED_PLAYER_ID_PATTERN = /^PPM-(\d{4,})$/i;
+function registeredPlayerCreatedAtMs(player) {
+  const value = player?.registeredAt ?? player?.registered_at ?? player?.createdAt ?? player?.created_at ?? '';
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value < 100000000000 ? value * 1000 : value;
+  const raw = String(value || '').trim();
+  if (raw) {
+    const numeric = /^\d{10,13}$/.test(raw) ? Number(raw) : 0;
+    if (numeric > 0) return numeric < 100000000000 ? numeric * 1000 : numeric;
+    const parsed = Date.parse(raw);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  const cloudId = Number(player?.cloudId ?? player?.id);
+  return Number.isFinite(cloudId) && cloudId >= 1577836800000 && cloudId <= Date.now() + 600000 ? cloudId : Number.MAX_SAFE_INTEGER;
+}
+function ensureRegisteredPlayerIds(players, nextSequenceHint = 1) {
+  const list = Array.isArray(players) ? players : [];
+  const seen = new Set();
+  let maximum = 0;
+  const missing = [];
+  list.forEach((player, index) => {
+    if (!player || typeof player !== 'object' || Array.isArray(player)) return;
+    const raw = String(player.ppmId || '').trim().toUpperCase();
+    const match = REGISTERED_PLAYER_ID_PATTERN.exec(raw);
+    const sequence = match ? Number(match[1]) : 0;
+    const canonicalId = sequence > 0 && Number.isSafeInteger(sequence) ? `PPM-${String(sequence).padStart(4, '0')}` : '';
+    if (canonicalId && !seen.has(canonicalId)) {
+      player.ppmId = canonicalId;
+      seen.add(canonicalId);
+      maximum = Math.max(maximum, sequence);
+    } else {
+      player.ppmId = '';
+      missing.push({player,index});
+    }
+  });
+  // First migration: order by saved registration time; CSV order breaks ties.
+  // After IDs exist, never renumber them when records are added or removed.
+  const validPlayerCount = list.filter(player => player && typeof player === 'object' && !Array.isArray(player)).length;
+  if (maximum === 0 && missing.length === validPlayerCount) {
+    missing.sort((a,b) => registeredPlayerCreatedAtMs(a.player) - registeredPlayerCreatedAtMs(b.player) || a.index - b.index);
+  }
+  let next = Math.max(maximum + 1, Math.floor(Number(nextSequenceHint) || 1), 1);
+  for (const entry of missing) {
+    entry.player.ppmId = `PPM-${String(next).padStart(4, '0')}`;
+    next += 1;
+  }
+  return Math.max(next, maximum + 1);
+}
+function registeredPlayerIdOf(player) {
+  const value = String(player?.ppmId || player?.registeredPlayerId || '').trim().toUpperCase();
+  return REGISTERED_PLAYER_ID_PATTERN.test(value) ? value : '';
+}
+
 async function writeFileAtomic(filePath, contents) {
   await fs.promises.mkdir(path.dirname(filePath), {recursive:true});
   const tempPath = `${filePath}.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString('hex')}.tmp`;
@@ -917,11 +1048,14 @@ async function loadRegisteredPlayersCsv() {
 }
 
 function persistSharedCloudRecords(additionalEntries = []) {
-  const current = sharedCloudRecords || {players:[],logs:[],sessions:[]};
+  const current = sharedCloudRecords || {players:[],logs:[],sessions:[],nextPpmSequence:1};
+  current.players = Array.isArray(current.players) ? current.players : [];
+  current.nextPpmSequence = ensureRegisteredPlayerIds(current.players, current.nextPpmSequence);
   const snapshot = JSON.parse(JSON.stringify({
-    players:Array.isArray(current.players) ? current.players : [],
+    players:current.players,
     logs:Array.isArray(current.logs) ? current.logs : [],
-    sessions:Array.isArray(current.sessions) ? current.sessions : []
+    sessions:Array.isArray(current.sessions) ? current.sessions : [],
+    nextPpmSequence:current.nextPpmSequence
   }));
   const csv = serializeRegisteredPlayersCsv(snapshot.players);
   const snapshotUpdatedAt = sharedCloudUpdatedAt;
@@ -931,7 +1065,7 @@ function persistSharedCloudRecords(additionalEntries = []) {
     clientId:sharedCloudClientId,
     // Player profile details live in registered-players.csv. Keep the legacy
     // cloud envelope for match logs/session history and sync metadata only.
-    records:{players:[],logs:snapshot.logs,sessions:snapshot.sessions}
+    records:{players:[],logs:snapshot.logs,sessions:snapshot.sessions,nextPpmSequence:snapshot.nextPpmSequence}
   };
   const extraEntries = Array.isArray(additionalEntries) ? additionalEntries.filter(entry => entry && entry.key && entry.filePath) : [];
   const job = async () => {
@@ -1069,6 +1203,7 @@ function publicCloudPlayer(player) {
   if (!player || typeof player !== 'object') return null;
   return {
     cloudId: player.cloudId ?? null,
+    ppmId: registeredPlayerIdOf(player) || null,
     name: String(player.name || '').slice(0, 120),
     nameAliases: registeredPlayerNameKeys(player).filter(name => name !== normalizePlayerName(player.name)).slice(0,20),
     nickname: String(player.nickname || '').slice(0, 80),
@@ -1131,6 +1266,355 @@ function addRegisteredPlayerNameAlias(player, previousName) {
   const aliases = Array.isArray(player.nameAliases) ? player.nameAliases.slice() : [];
   if (!aliases.some(alias => normalizePlayerName(alias) === key)) aliases.push(cleanName);
   player.nameAliases = aliases.filter(alias => normalizePlayerName(alias) !== normalizePlayerName(player.name)).slice(-20);
+}
+function removeRegisteredPlayerNameAlias(player, previousName) {
+  if (!player || typeof player !== 'object' || !Array.isArray(player.nameAliases)) return false;
+  const key = normalizePlayerName(previousName);
+  if (!key) return false;
+  const before = player.nameAliases.length;
+  player.nameAliases = player.nameAliases.filter(alias => normalizePlayerName(alias) !== key);
+  return player.nameAliases.length !== before;
+}
+
+// Older Queueing snapshots sometimes contain only a short name entered at
+// check-in. Angie was confirmed by the organizer; Prince is linked to the
+// registered profile whose DUPR ID appears in the historical logs, and Yetbo
+// is a unique one-to-one historical name. Keep verified aliases without
+// locking a profile to any one display name.
+const HISTORICAL_PLAYER_ALIAS_MIGRATIONS = Object.freeze([
+  Object.freeze({cloudId:'1795855052617',ppmId:'PPM-0076',currentName:'Angie Espida',aliases:['Angie']}),
+  Object.freeze({cloudId:'1795855028882',ppmId:'PPM-0336',currentName:'Prince Kuda',aliases:['Prince']}),
+  Object.freeze({cloudId:'1795855020381',ppmId:'PPM-0346',currentName:'Boyet Fernando',aliases:['Yetbo']}),
+  // Historical Queueing names for players whose current registered profile
+  // now has a permanent PPM ID. These aliases are exact old display names,
+  // not nickname-only guesses.
+  Object.freeze({cloudId:'1795855011747',ppmId:'PPM-0123',currentName:'Judy Ann Lacap',aliases:['Judy Ann']}),
+  Object.freeze({cloudId:'1795855059436',ppmId:'PPM-0261',currentName:'Jessiebelle Taguiwalo',aliases:['Jessiebelle T']}),
+  Object.freeze({cloudId:'1795855063553',ppmId:'PPM-0047',currentName:'Judelyn Galapin',aliases:['Jud Galapin']}),
+  Object.freeze({cloudId:'1795855012735',ppmId:'PPM-0051',currentName:'Ressan Lawan',aliases:['Ressan']}),
+  // Additional verified historical names are backed by the same unique DUPR
+  // identity on the saved match snapshots.
+  Object.freeze({cloudId:'1795855016775',ppmId:'PPM-0349',currentName:'Phi Jay Igot',aliases:['Phijay Igot']}),
+  Object.freeze({cloudId:'1795855034420',ppmId:'PPM-0353',currentName:'Kent Aj Tapan',aliases:['Kent']})
+]);
+const HISTORICAL_PLAYER_ALIAS_REMOVALS = Object.freeze([
+  // Remove aliases introduced by earlier matching attempts that collided with
+  // another registered profile's actual name or permanent identity.
+  Object.freeze({ppmId:'PPM-0001',aliases:['Xyra Salaga']}),
+  Object.freeze({ppmId:'PPM-0002',aliases:['Habel']}),
+  Object.freeze({ppmId:'PPM-0005',aliases:['Harenz Ferrer']}),
+  Object.freeze({ppmId:'PPM-0228',aliases:['Prince']}),
+  Object.freeze({ppmId:'PPM-0334',aliases:['Mitch Empinado']})
+]);
+function ensureHistoricalPlayerAliases(players) {
+  let changed = false;
+  const list = Array.isArray(players) ? players : [];
+  for (const rule of HISTORICAL_PLAYER_ALIAS_REMOVALS) {
+    const profile = list.find(player => String(player?.ppmId || '').trim().toUpperCase() === rule.ppmId);
+    if (!profile) continue;
+    for (const alias of rule.aliases) {
+      if (removeRegisteredPlayerNameAlias(profile, alias)) changed = true;
+    }
+  }
+  for (const rule of HISTORICAL_PLAYER_ALIAS_MIGRATIONS) {
+    const profile = list.find(player => String(player?.cloudId ?? player?.id ?? '').trim() === rule.cloudId)
+      || list.find(player => String(player?.ppmId || '').trim().toUpperCase() === rule.ppmId);
+    if (!profile) continue;
+    // PPM ID / cloud ID is the durable profile identity. Keep these original
+    // aliases even if the organizer has renamed the profile again since this
+    // migration was introduced.
+    for (const alias of rule.aliases) {
+      const before = Array.isArray(profile.nameAliases) ? profile.nameAliases.length : 0;
+      addRegisteredPlayerNameAlias(profile, alias);
+      if ((profile.nameAliases || []).length !== before) changed = true;
+    }
+  }
+  return changed;
+}
+
+function buildHistoricalPlayerProfileIndex(players) {
+  const index = {byCloudId:new Map(),byPpmId:new Map(),byDuprId:new Map(),byName:new Map()};
+  for (const profile of (Array.isArray(players) ? players : [])) {
+    if (!profile || typeof profile !== 'object') continue;
+    const cloudId = String(profile.cloudId ?? profile.id ?? '').trim();
+    const ppmId = registeredPlayerIdOf(profile);
+    const duprId = registeredCloudDuprId(profile);
+    if (cloudId) index.byCloudId.set(cloudId,profile);
+    if (ppmId) index.byPpmId.set(ppmId,profile);
+    if (duprId && !index.byDuprId.has(duprId)) index.byDuprId.set(duprId,profile);
+    for (const key of registeredPlayerNameKeys(profile)) {
+      if (!index.byName.has(key)) index.byName.set(key,[]);
+      index.byName.get(key).push(profile);
+    }
+  }
+  return index;
+}
+function historicalProfileForRecord(record, index) {
+  if (!record || typeof record !== 'object') return null;
+  const ppmId = registeredPlayerIdOf(record);
+  if (ppmId && index.byPpmId.has(ppmId)) return index.byPpmId.get(ppmId);
+  const cloudIds = [record.registeredCloudId,record.registrationCloudId,record.playerCloudId,record.cloudId]
+    .map(value=>String(value ?? '').trim()).filter(Boolean);
+  for (const id of cloudIds) if (index.byCloudId.has(id)) return index.byCloudId.get(id);
+  const duprId = registeredCloudDuprId(record);
+  if (duprId && index.byDuprId.has(duprId)) {
+    const duprProfile = index.byDuprId.get(duprId);
+    const recordGender = normalizePlayerName(record.gender || record.sex);
+    const profileGender = normalizePlayerName(duprProfile?.gender || duprProfile?.sex);
+    // A legacy/imported DUPR value can be wrong. Do not let it override a
+    // conflicting registered gender; fall back to an unambiguous exact name.
+    if (!recordGender || !profileGender || recordGender === profileGender) return duprProfile;
+  }
+  const names = [record.name,record.playerName,record.displayName,record.fullName]
+    .map(normalizePlayerName).filter(Boolean);
+  for (const name of names) {
+    const matches = index.byName.get(name) || [];
+    if (matches.length === 1) return matches[0];
+  }
+  return null;
+}
+function linkHistoricalRecordToProfile(record, profile) {
+  if (!record || !profile) return false;
+  let changed = false;
+  const canonicalName = String(profile.name || '').trim();
+  for (const key of ['name','playerName','displayName','fullName']) {
+    if (!(key in record) || !canonicalName) continue;
+    if (String(record[key] || '').trim() !== canonicalName) { record[key] = canonicalName; changed = true; }
+  }
+  const ppmId = registeredPlayerIdOf(profile);
+  if (ppmId && String(record.ppmId || '').trim().toUpperCase() !== ppmId) { record.ppmId = ppmId; changed = true; }
+  const cloudId = String(profile.cloudId ?? profile.id ?? '').trim();
+  if (cloudId && String(record.registeredCloudId || '').trim() !== cloudId) { record.registeredCloudId = cloudId; changed = true; }
+  const duprId = registeredCloudDuprId(profile);
+  if (duprId && !registeredCloudDuprId(record)) { record.duprId = duprId; changed = true; }
+  return changed;
+}
+function repairHistoricalPlayerLinksInCloudRecords() {
+  if (!sharedCloudRecords || typeof sharedCloudRecords !== 'object') return false;
+  const index = buildHistoricalPlayerProfileIndex(sharedCloudRecords.players);
+  let changed = false;
+  for (const log of (Array.isArray(sharedCloudRecords.logs) ? sharedCloudRecords.logs : [])) {
+    if (!log || typeof log !== 'object') continue;
+    for (const side of ['team1','team2']) {
+      const snapshotKey = `${side}Players`;
+      const namesKey = `${side}Names`;
+      const snapshots = Array.isArray(log[snapshotKey]) ? log[snapshotKey] : [];
+      const names = Array.isArray(log[namesKey]) ? log[namesKey] : [];
+      snapshots.forEach(snapshot => {
+        const profile = historicalProfileForRecord(snapshot,index);
+        if (profile && linkHistoricalRecordToProfile(snapshot,profile)) changed = true;
+      });
+      const count = Math.max(names.length,snapshots.length);
+      const canonicalNames = [];
+      for (let i=0;i<count;i+=1) {
+        const snapshot = snapshots[i] || null;
+        const profile = historicalProfileForRecord(snapshot,index)
+          || historicalProfileForRecord({name:names[i] || snapshot?.name || ''},index);
+        const nextName = String(profile?.name || names[i] || snapshot?.name || '').trim();
+        if (nextName) canonicalNames.push(nextName);
+      }
+      if ((Array.isArray(log[namesKey]) || canonicalNames.length) && JSON.stringify(names) !== JSON.stringify(canonicalNames)) {
+        log[namesKey] = canonicalNames;
+        changed = true;
+      }
+    }
+    const winnerTeam = Number(log.winnerTeam);
+    if (winnerTeam === 1 || winnerTeam === 2) {
+      const team1 = Array.isArray(log.team1Names) ? log.team1Names : [];
+      const team2 = Array.isArray(log.team2Names) ? log.team2Names : [];
+      const winner = (winnerTeam === 1 ? team1 : team2).join(' & ');
+      const loser = (winnerTeam === 1 ? team2 : team1).join(' & ');
+      if (winner && log.winner !== winner) { log.winner = winner; changed = true; }
+      if (loser && log.loser !== loser) { log.loser = loser; changed = true; }
+    }
+  }
+  for (const session of (Array.isArray(sharedCloudRecords.sessions) ? sharedCloudRecords.sessions : [])) {
+    for (const person of (Array.isArray(session?.participants) ? session.participants : [])) {
+      const profile = historicalProfileForRecord(person,index);
+      if (profile && linkHistoricalRecordToProfile(person,profile)) changed = true;
+    }
+  }
+  return changed;
+}
+function repairHistoricalPlayerLinksInAttendance(attendance) {
+  if (!attendance || typeof attendance !== 'object' || !attendance.sessions || typeof attendance.sessions !== 'object') return false;
+  const index = buildHistoricalPlayerProfileIndex(sharedCloudRecords?.players);
+  let changed = false;
+  for (const bucket of Object.values(attendance.sessions)) {
+    for (const person of (Array.isArray(bucket?.participants) ? bucket.participants : [])) {
+      const profile = historicalProfileForRecord(person,index);
+      if (profile && linkHistoricalRecordToProfile(person,profile)) changed = true;
+    }
+  }
+  return changed;
+}
+
+// Explicitly repair the two historical identities supplied by the organizer.
+// These links are based on the Registered Player profile/DUPR identity and
+// known previous spellings; queue-local player IDs alone are never used.
+const KNOWN_PLAYER_NAME_REPAIR_RULES = Object.freeze([
+  Object.freeze({
+    key:'dexter-castellano',
+    canonicalName:'Dexter Castellano',
+    nickname:null,
+    cloudIds:['1795854965182'],
+    duprIds:['077D22'],
+    aliases:['Dextecastillano','Dextercastillano','Dexter Castillano','Dexter Castellano']
+  }),
+  Object.freeze({
+    key:'justin-kate-tapia',
+    canonicalName:'Justin Kate Tapia',
+    nickname:'HenaBenz',
+    cloudIds:['1795855015043'],
+    duprIds:['EPPO5J','EPP05J'],
+    aliases:['Hena Benz','HenaBenz','Justin Kate Tapia']
+  })
+]);
+function knownPlayerNameRepairRule(record) {
+  if (!record || typeof record !== 'object') return null;
+  const names = [record.name,record.displayName,record.playerName,record.fullName,record.nickname,
+    ...(Array.isArray(record.nameAliases) ? record.nameAliases : [])]
+    .map(normalizePlayerName).filter(Boolean);
+  const cloudIds = [record.cloudId,record.registeredCloudId,record.registrationCloudId,record.playerCloudId]
+    .map(value=>String(value ?? '').trim()).filter(Boolean);
+  const duprIds = [record.duprId,record.duprID,record.dupr_id,record.dupr]
+    .map(value=>String(value ?? '').replace(/^DUPR\s*:\s*/i,'').replace(/\s+/g,'').toUpperCase()).filter(Boolean);
+  return KNOWN_PLAYER_NAME_REPAIR_RULES.find(rule =>
+    cloudIds.some(id=>rule.cloudIds.includes(id)) ||
+    duprIds.some(id=>rule.duprIds.includes(id)) ||
+    names.some(name=>rule.aliases.some(alias=>normalizePlayerName(alias)===name))
+  ) || null;
+}
+function findKnownPlayerProfile(rule, players) {
+  const list = Array.isArray(players) ? players : [];
+  return list.find(player=>rule.cloudIds.includes(String(player?.cloudId ?? '').trim())) ||
+    list.find(player=>rule.duprIds.includes(registeredCloudDuprId(player))) ||
+    list.find(player=>normalizePlayerName(player?.name)===normalizePlayerName(rule.canonicalName)) ||
+    (rule.nickname ? list.find(player=>normalizePlayerName(player?.nickname)===normalizePlayerName(rule.nickname)) : null) || null;
+}
+function repairKnownPlayerRecord(record, profileByRule) {
+  if (!record || typeof record !== 'object') return false;
+  const rule = knownPlayerNameRepairRule(record);
+  if (!rule) return false;
+  const profile = profileByRule.get(rule.key) || null;
+  const canonicalName = String(profile?.name || rule.canonicalName);
+  const cloudId = String(profile?.cloudId || rule.cloudIds[0] || '');
+  const duprId = registeredCloudDuprId(profile) || rule.duprIds[0] || '';
+  let changed = false;
+  for (const key of ['name','displayName','playerName','fullName']) {
+    if (key in record && String(record[key] || '') !== canonicalName) { record[key] = canonicalName; changed = true; }
+  }
+  if (!('name' in record) && ('id' in record || 'duprId' in record || 'registeredCloudId' in record)) {
+    record.name = canonicalName;
+    changed = true;
+  }
+  if (rule.nickname && String(record.nickname || '') !== rule.nickname) { record.nickname = rule.nickname; changed = true; }
+  if (duprId) {
+    for (const key of ['duprId','duprID','dupr_id']) {
+      if (key in record && String(record[key] || '') !== duprId) { record[key] = duprId; changed = true; }
+    }
+  }
+  if (cloudId) {
+    for (const key of ['registeredCloudId','registrationCloudId','cloudId','playerCloudId']) {
+      if (key in record && String(record[key] || '') !== cloudId) { record[key] = cloudId; changed = true; }
+    }
+    if (!('registeredCloudId' in record) && (record.id !== undefined || record.duprId !== undefined || record.duprID !== undefined)) {
+      record.registeredCloudId = cloudId;
+      changed = true;
+    }
+  }
+  return changed;
+}
+function replaceKnownHistoricalNames(text) {
+  let output = String(text || '');
+  for (const rule of KNOWN_PLAYER_NAME_REPAIR_RULES) {
+    for (const alias of rule.aliases) {
+      if (normalizePlayerName(alias) === normalizePlayerName(rule.canonicalName)) continue;
+      const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+      const pattern = new RegExp(`(^|[^A-Za-z0-9])${escaped}(?=$|[^A-Za-z0-9])`,'gi');
+      output = output.replace(pattern,(_match,prefix)=>`${prefix}${rule.canonicalName}`);
+    }
+  }
+  return output;
+}
+function repairKnownPlayerNamesInCloudRecords() {
+  if (!sharedCloudRecords || typeof sharedCloudRecords !== 'object') return false;
+  const players = Array.isArray(sharedCloudRecords.players) ? sharedCloudRecords.players : [];
+  const profileByRule = new Map();
+  let changed = false;
+  for (const rule of KNOWN_PLAYER_NAME_REPAIR_RULES) {
+    const profile = findKnownPlayerProfile(rule,players);
+    if (!profile) continue;
+    profileByRule.set(rule.key,profile);
+    if (String(profile.name || '') !== rule.canonicalName) { addRegisteredPlayerNameAlias(profile,profile.name); profile.name = rule.canonicalName; changed = true; }
+    for (const alias of rule.aliases) {
+      const before = Array.isArray(profile.nameAliases) ? profile.nameAliases.length : 0;
+      addRegisteredPlayerNameAlias(profile,alias);
+      if ((profile.nameAliases || []).length !== before) changed = true;
+    }
+    if (rule.nickname && String(profile.nickname || '') !== rule.nickname) { profile.nickname = rule.nickname; changed = true; }
+  }
+
+  const logs = Array.isArray(sharedCloudRecords.logs) ? sharedCloudRecords.logs : [];
+  for (const log of logs) {
+    if (!log || typeof log !== 'object') continue;
+    for (const side of ['team1','team2']) {
+      const playersKey = `${side}Players`;
+      const namesKey = `${side}Names`;
+      const snapshots = Array.isArray(log[playersKey]) ? log[playersKey] : [];
+      const sourceNames = Array.isArray(log[namesKey]) ? log[namesKey] : [];
+      const count = Math.max(snapshots.length,sourceNames.length);
+      const nextNames = [];
+      for (let index=0; index<count; index+=1) {
+        const snapshot = snapshots[index];
+        if (snapshot && repairKnownPlayerRecord(snapshot,profileByRule)) changed = true;
+        const sourceName = String(sourceNames[index] || snapshot?.name || '').trim();
+        const rule = knownPlayerNameRepairRule({...snapshot,name:sourceName || snapshot?.name || ''});
+        const nextName = rule ? (profileByRule.get(rule.key)?.name || rule.canonicalName) : sourceName;
+        if (nextName && nextName !== sourceName) changed = true;
+        if (nextName) nextNames.push(nextName);
+      }
+      if (Array.isArray(log[namesKey]) || nextNames.length) {
+        if (JSON.stringify(log[namesKey] || []) !== JSON.stringify(nextNames)) { log[namesKey] = nextNames; changed = true; }
+      }
+    }
+    for (const key of ['winner','loser']) {
+      if (typeof log[key] === 'string') {
+        const next = replaceKnownHistoricalNames(log[key]);
+        if (next !== log[key]) { log[key] = next; changed = true; }
+      }
+    }
+    const winnerTeam = Number(log.winnerTeam);
+    if (winnerTeam === 1 || winnerTeam === 2) {
+      const team1 = Array.isArray(log.team1Names) ? log.team1Names : [];
+      const team2 = Array.isArray(log.team2Names) ? log.team2Names : [];
+      const winner = (winnerTeam === 1 ? team1 : team2).join(' & ');
+      const loser = (winnerTeam === 1 ? team2 : team1).join(' & ');
+      if (winner && log.winner !== winner) { log.winner = winner; changed = true; }
+      if (loser && log.loser !== loser) { log.loser = loser; changed = true; }
+    }
+  }
+
+  for (const session of (Array.isArray(sharedCloudRecords.sessions) ? sharedCloudRecords.sessions : [])) {
+    for (const person of (Array.isArray(session?.participants) ? session.participants : [])) {
+      if (repairKnownPlayerRecord(person,profileByRule)) changed = true;
+    }
+  }
+  return changed;
+}
+function repairKnownPlayerNamesInAttendance(attendance) {
+  if (!attendance || typeof attendance !== 'object' || !attendance.sessions || typeof attendance.sessions !== 'object') return false;
+  let changed = false;
+  const profileByRule = new Map();
+  for (const rule of KNOWN_PLAYER_NAME_REPAIR_RULES) {
+    profileByRule.set(rule.key,findKnownPlayerProfile(rule,sharedCloudRecords?.players || []));
+  }
+  for (const bucket of Object.values(attendance.sessions)) {
+    for (const person of (Array.isArray(bucket?.participants) ? bucket.participants : [])) {
+      if (repairKnownPlayerRecord(person,profileByRule)) changed = true;
+    }
+  }
+  return changed;
 }
 function isRecordedMatchScore(log) {
   if (String(log?.recordingMode || '').trim().toLowerCase() === 'win-only') return false;
@@ -2039,6 +2523,31 @@ async function handle(req, res) {
             }
           }
         }
+        // Attendance is cumulative for the whole open-play session, not only
+        // the players who remain in the queue. Persist players + Left Players on
+        // every accepted shared-state update, before terminal cleanup clears the
+        // live arrays. Also capture the last accepted state when a device ends a
+        // session, so a stale or empty end-session snapshot cannot lose attendees.
+        const attendanceSessionId = getSessionId(snapshot);
+        if (attendanceSessionId) {
+          const attendance = getOrganizerAttendance(organizerId);
+          const bucket = getAttendanceBucket(attendance, attendanceSessionId, []);
+          const rosterToMerge = [];
+          const previousState = currentEntry.state;
+          if (getSessionId(previousState) === attendanceSessionId &&
+              previousState?.sessionActive === true &&
+              !isEndedSessionState(previousState)) {
+            rosterToMerge.push(...appStateAttendanceRoster(previousState));
+          }
+          if (getSessionId(snapshot) === attendanceSessionId &&
+              (snapshot.sessionActive === true || isEndedSessionState(snapshot))) {
+            rosterToMerge.push(...appStateAttendanceRoster(snapshot));
+          }
+          if (mergeAttendanceRoster(bucket, rosterToMerge)) {
+            await saveOrganizerAttendance(organizerId, attendance);
+          }
+        }
+
         // A terminal end marker is authoritative. Never allow stale arrays to
         // survive as an apparently active queue on another device.
         if (isEndedSessionState(snapshot)) {
@@ -2138,13 +2647,37 @@ async function handle(req, res) {
     const players = Array.isArray(cloudPlayers) ? cloudPlayers : (Array.isArray(sharedCloudRecords?.players) ? sharedCloudRecords.players : []);
     const attendance = getOrganizerAttendance(organizerId);
     let attendanceChanged = false;
+    let cloudRecordsChanged = false;
     const attendanceBySession = {};
     for (const session of sessions) {
       const id = String(session?.id || '').trim();
       if (!id) continue;
-      const seed = Array.isArray(session.participants) ? session.participants : [];
-      const hasSavedAttendance = !!attendance.sessions?.[id];
-      const bucket = getAttendanceBucket(attendance,id,seed);
+      // Build the complete attendance source from the archived Queue + Left
+      // roster AND every unique player snapshot in this session's match logs.
+      // The latter repairs older sessions where a player had already moved
+      // out of both live lists before the session archive was created.
+      const archivedRoster = Array.isArray(session.participants) ? session.participants : [];
+      const logRoster = sessionLogAttendanceRoster(logs,id);
+      const seed = [...archivedRoster, ...logRoster];
+      const existingBucket = attendance.sessions?.[id];
+      const previousParticipantCount = Array.isArray(existingBucket?.participants)
+        ? existingBucket.participants.length
+        : 0;
+      const hasSavedAttendance = !!existingBucket;
+      const bucket = getAttendanceBucket(attendance,id,[]);
+      const mergedArchivedRoster = mergeAttendanceRoster(bucket,seed);
+      if (mergedArchivedRoster || bucket.participants.length !== previousParticipantCount) {
+        attendanceChanged = true;
+      }
+      // Keep the archived session's displayed total aligned with the repaired
+      // attendance bucket, including organizer removals and duplicate merging.
+      const storedSession = (Array.isArray(sharedCloudRecords?.sessions) ? sharedCloudRecords.sessions : [])
+        .find(item => String(item?.id || '').trim() === id);
+      if (storedSession && bucket.participants.length && Number(storedSession.playerCount) !== bucket.participants.length) {
+        storedSession.playerCount = bucket.participants.length;
+        session.playerCount = bucket.participants.length;
+        cloudRecordsChanged = true;
+      }
       if (hasSavedAttendance || bucket.participants.length) attendanceBySession[id] = bucket.participants;
     }
     const liveState = appEntry.state;
@@ -2156,6 +2689,13 @@ async function handle(req, res) {
       if (hasSavedAttendance || bucket.participants.length) attendanceBySession[liveSessionId] = bucket.participants;
     }
     if (attendanceChanged) await saveOrganizerAttendance(organizerId,attendance);
+    if (cloudRecordsChanged) {
+      sharedCloudRevision += 1;
+      sharedCloudUpdatedAt = new Date().toISOString();
+      sharedCloudClientId = 'organizer-dashboard-attendance-backfill';
+      await persistSharedCloudRecords();
+      broadcastNamedEvent('cloud-records',{revision:sharedCloudRevision,updatedAt:sharedCloudUpdatedAt,clientId:sharedCloudClientId,records:sharedCloudRecords});
+    }
     const organizerProfile = organizerProfileDetailsFor(account);
     return sendJson(res,200,{
       ok:true,
@@ -2400,17 +2940,38 @@ async function handle(req, res) {
         const previousRevision = sharedCloudRevision;
         const previousUpdatedAt = sharedCloudUpdatedAt;
         const previousClientId = sharedCloudClientId;
+        const attendanceUpdates = [];
         sharedCloudRecords = {
           ...currentRecords,
           players:nextPlayers,
-          logs:Array.isArray(currentRecords.logs) ? currentRecords.logs : [],
-          sessions:Array.isArray(currentRecords.sessions) ? currentRecords.sessions : []
+          logs:JSON.parse(JSON.stringify(Array.isArray(currentRecords.logs) ? currentRecords.logs : [])),
+          sessions:JSON.parse(JSON.stringify(Array.isArray(currentRecords.sessions) ? currentRecords.sessions : []))
         };
+        // A rename keeps the immutable PPM ID and the old name as an alias.
+        // Re-write every linked match/session/attendance display name in the
+        // same durable save so all dashboard history views stay consistent.
+        if (req.method === 'PATCH') {
+          repairHistoricalPlayerLinksInCloudRecords();
+          for (const [attendanceOrganizerId, storedAttendance] of organizerAttendanceRecords.entries()) {
+            const attendanceCopy = JSON.parse(JSON.stringify(storedAttendance || defaultOrganizerAttendance()));
+            if (!repairHistoricalPlayerLinksInAttendance(attendanceCopy)) continue;
+            attendanceUpdates.push({
+              organizerId:attendanceOrganizerId,
+              value:attendanceCopy,
+              entry:{
+                key:`dashboard-attendance:${attendanceOrganizerId}`,
+                filePath:organizerDataPath('dashboard-attendance',attendanceOrganizerId),
+                value:attendanceCopy
+              }
+            });
+          }
+        }
         sharedCloudRevision += 1;
         sharedCloudUpdatedAt = new Date().toISOString();
         sharedCloudClientId = req.method === 'PATCH' ? 'organizer-dashboard-player-edit' : 'organizer-dashboard-player-delete';
         try {
-          await persistSharedCloudRecords();
+          await persistSharedCloudRecords(attendanceUpdates.map(update => update.entry));
+          for (const update of attendanceUpdates) organizerAttendanceRecords.set(update.organizerId,update.value);
         } catch (error) {
           sharedCloudRecords = previousRecords;
           sharedCloudRevision = previousRevision;
@@ -2431,6 +2992,7 @@ async function handle(req, res) {
           cloudId,
           player:req.method === 'PATCH' ? {
             cloudId:changedPlayer.cloudId ?? changedPlayer.id ?? cloudId,
+            ppmId:registeredPlayerIdOf(changedPlayer),
             name:changedPlayer.name,
             nickname:changedPlayer.nickname,
             gender:changedPlayer.gender,
@@ -2969,7 +3531,7 @@ async function handle(req, res) {
         const submittedVisibility = body.menuActionVisibility && typeof body.menuActionVisibility === 'object' && !Array.isArray(body.menuActionVisibility)
           ? body.menuActionVisibility
           : {};
-        account.menuActionVisibility = Object.fromEntries(ORGANIZER_MENU_ACTION_KEYS.map(key => [key, submittedVisibility[key] === true]));
+        account.menuActionVisibility = Object.fromEntries(ORGANIZER_MENU_ACTION_KEYS.map(key => [key, organizerMenuActionFlagEnabled(submittedVisibility[key])]));
       }
       await saveStoredBatch([{key:'organizer-accounts',filePath:ORGANIZERS_FILE,value:organizerAccounts}]);
       const profile = organizerProfileDetailsFor(account);
@@ -3329,6 +3891,9 @@ async function handle(req, res) {
 
   if (url.pathname === '/api/cloud-records' && req.method === 'POST') {
     try {
+      const auth = getAuthSession(req);
+      const organizerId = auth?.role === 'organizer' ? String(auth.organizerId || '') : '';
+      if (!organizerId) return sendJson(res,401,{ok:false,error:'Organizer login required.'});
       const body = await readBody(req, 8 * 1024 * 1024);
       const incoming = body && body.records;
       if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming) ||
@@ -3341,7 +3906,40 @@ async function handle(req, res) {
       if (!body.onlyIfEmpty && Number.isFinite(Number(body.baseRevision)) && Number(body.baseRevision) !== sharedCloudRevision) {
         return sendJson(res, 409, {ok:false,conflict:true,error:'Registered Player Cloud changed on another device',revision:sharedCloudRevision,records:sharedCloudRecords,updatedAt:sharedCloudUpdatedAt});
       }
-      const records = {players:incoming.players.slice(0,50000).map(withoutOpgFields).filter(player => player && typeof player === 'object' && !Array.isArray(player)),logs:incoming.logs.slice(0,100000),sessions:incoming.sessions.slice(0,50000)};
+      const priorPlayersByCloudId = new Map((Array.isArray(sharedCloudRecords?.players) ? sharedCloudRecords.players : [])
+        .map(player => [String(player?.cloudId ?? player?.id ?? '').trim(), player]).filter(([id]) => id));
+      const incomingPlayers = incoming.players.slice(0,50000).map(withoutOpgFields)
+        .filter(player => player && typeof player === 'object' && !Array.isArray(player));
+      for (const player of incomingPlayers) {
+        const cloudId = String(player?.cloudId ?? player?.id ?? '').trim();
+        const previous = priorPlayersByCloudId.get(cloudId);
+        if (!previous) continue;
+        // Server-issued PPM IDs are immutable, including for older browser clients.
+        if (registeredPlayerIdOf(previous)) player.ppmId = registeredPlayerIdOf(previous);
+        // Keep previous names permanently available as historical aliases even
+        // when a Queueing device submits an updated player profile.
+        const aliases = [
+          ...(Array.isArray(previous.nameAliases) ? previous.nameAliases : []),
+          ...(Array.isArray(player.nameAliases) ? player.nameAliases : [])
+        ];
+        const previousName = String(previous.name || '').trim();
+        const incomingName = String(player.name || '').trim();
+        if (previousName && normalizePlayerName(previousName) !== normalizePlayerName(incomingName)) aliases.push(previousName);
+        const aliasMap = new Map();
+        for (const alias of aliases) {
+          const cleanAlias = String(alias || '').normalize('NFC').trim().replace(/\s+/g,' ').slice(0,120);
+          const key = normalizePlayerName(cleanAlias);
+          if (key && key !== normalizePlayerName(incomingName) && !aliasMap.has(key)) aliasMap.set(key,cleanAlias);
+        }
+        player.nameAliases = [...aliasMap.values()].slice(-20);
+      }
+      const records = {
+        players:incomingPlayers,
+        logs:incoming.logs.slice(0,100000),
+        sessions:incoming.sessions.slice(0,50000),
+        nextPpmSequence:Math.max(1, Math.floor(Number(sharedCloudRecords?.nextPpmSequence) || 1))
+      };
+      records.nextPpmSequence = ensureRegisteredPlayerIds(records.players, records.nextPpmSequence);
       if (JSON.stringify(sharedCloudRecords) !== JSON.stringify(records)) {
         sharedCloudRecords = JSON.parse(JSON.stringify(records));
         sharedCloudRevision += 1;
@@ -3350,7 +3948,36 @@ async function handle(req, res) {
         await persistSharedCloudRecords();
         broadcastNamedEvent('cloud-records', {revision:sharedCloudRevision,updatedAt:sharedCloudUpdatedAt,clientId:sharedCloudClientId,records:sharedCloudRecords});
       }
-      return sendJson(res, 200, {ok:true,accepted:true,revision:sharedCloudRevision,updatedAt:sharedCloudUpdatedAt,unchanged:JSON.stringify(sharedCloudRecords)===JSON.stringify(records)});
+
+      // Archive participants from both Queue List and Left Players directly
+      // into the organizer attendance store as soon as the client uploads the
+      // completed session. This is intentionally idempotent and also repairs
+      // older partial attendance buckets without duplicating existing people.
+      const attendance = getOrganizerAttendance(organizerId);
+      let attendanceChanged = false;
+      for (const session of records.sessions) {
+        const sessionId = String(session?.id || '').trim();
+        if (!sessionId || String(session?.organizerId || '') !== organizerId) continue;
+        const participants = Array.isArray(session?.participants) ? session.participants : [];
+        if (!participants.length) continue;
+        const existingBucket = attendance.sessions?.[sessionId];
+        const previousParticipantCount = Array.isArray(existingBucket?.participants)
+          ? existingBucket.participants.length
+          : 0;
+        const bucket = getAttendanceBucket(attendance,sessionId,[]);
+        if (mergeAttendanceRoster(bucket,participants) || bucket.participants.length !== previousParticipantCount) {
+          attendanceChanged = true;
+        }
+      }
+      if (attendanceChanged) await saveOrganizerAttendance(organizerId,attendance);
+
+      return sendJson(res, 200, {
+        ok:true,accepted:true,revision:sharedCloudRevision,updatedAt:sharedCloudUpdatedAt,
+        unchanged:JSON.stringify(sharedCloudRecords)===JSON.stringify(records),
+        playerIds:(Array.isArray(sharedCloudRecords?.players) ? sharedCloudRecords.players : [])
+          .map(player => ({cloudId:String(player?.cloudId ?? player?.id ?? ''),ppmId:registeredPlayerIdOf(player)}))
+          .filter(item => item.cloudId && item.ppmId)
+      });
     } catch (err) { return sendJson(res, err.statusCode || 500, {ok:false,error:err.statusCode===413?'Payload too large':err.message||'Unable to save Registered Player Cloud records'}); }
   }
   // Register a player profile in the shared cloud and immediately add it to
@@ -3474,7 +4101,7 @@ async function handle(req, res) {
           }
           const queuePlayer = {
             id:nextPlayerId,name:playerName,nickname,wins:Number(cloudPlayer.wins) || 0,court:null,gender,category,avatarId,
-            duprId:playerDuprId,selfRating:playerSelfRating,queuedAt:now,waitingSince:now,registeredCloudId:cloudPlayer.cloudId
+            duprId:playerDuprId,selfRating:playerSelfRating,queuedAt:now,waitingSince:now,registeredCloudId:cloudPlayer.cloudId,ppmId:cloudPlayer.ppmId||''
           };
           organizerState.players.push(queuePlayer);
           if (!organizerState.queue.some(id => String(id) === String(nextPlayerId))) organizerState.queue.push(nextPlayerId);
@@ -3513,7 +4140,7 @@ async function handle(req, res) {
           broadcastNamedEvent('app-state',{revision:nextOrganizerEntry.revision,updatedAt:nextOrganizerEntry.updatedAt,clientId:nextOrganizerEntry.clientId,state:nextOrganizerEntry.state,organizerId},organizerId);
           // Return a minimal player payload. A cloud profile may include an
           // uploaded avatar data URL, which the check-in page does not need.
-          return sendJson(res,200,{ok:true,player:{cloudId:cloudPlayer.cloudId,name:playerName,nickname,gender,category,duprId:playerDuprId,selfRating:playerSelfRating},queuePlayer:{id:queuePlayer.id,name:queuePlayer.name,registeredCloudId:queuePlayer.registeredCloudId,nickname,gender,category,duprId:playerDuprId,selfRating:playerSelfRating},queued:true,queuePosition:organizerState.queue.length,cloudOnly:false,cloudCount:sharedCloudRecords.players.length,cloudRevision:sharedCloudRevision,appRevision:nextOrganizerEntry.revision,organizerId,checkIn:true,profileUpdated:true});
+          return sendJson(res,200,{ok:true,player:{cloudId:cloudPlayer.cloudId,ppmId:cloudPlayer.ppmId,name:playerName,nickname,gender,category,duprId:playerDuprId,selfRating:playerSelfRating},queuePlayer:{id:queuePlayer.id,ppmId:queuePlayer.ppmId,name:queuePlayer.name,registeredCloudId:queuePlayer.registeredCloudId,nickname,gender,category,duprId:playerDuprId,selfRating:playerSelfRating},queued:true,queuePosition:organizerState.queue.length,cloudOnly:false,cloudCount:sharedCloudRecords.players.length,cloudRevision:sharedCloudRevision,appRevision:nextOrganizerEntry.revision,organizerId,checkIn:true,profileUpdated:true});
         }));
       }
 
@@ -3570,13 +4197,14 @@ async function handle(req, res) {
         const cloudId = now + Math.floor(Math.random() * 100000);
         const cloudPlayer = {cloudId,registeredAt,name,nickname,gender,category,avatarId,duprId,selfRating,matches:0,wins:0,losses:0};
         records.players.push(cloudPlayer);
+        records.nextPpmSequence = ensureRegisteredPlayerIds(records.players, currentRecords.nextPpmSequence);
 
         let nextPlayerId = Math.max(1, Math.floor(Number(organizerState.nextPlayer) || 1));
         const occupiedIds = new Set([...organizerState.players, ...organizerState.left].map(player => String(player?.id)));
         while (occupiedIds.has(String(nextPlayerId))) nextPlayerId += 1;
         const queuePlayer = {
           id:nextPlayerId,name,nickname,wins:0,court:null,gender,category,avatarId,duprId,selfRating,
-          queuedAt:now,waitingSince:now,registeredCloudId:cloudId
+          queuedAt:now,waitingSince:now,registeredCloudId:cloudId,ppmId:cloudPlayer.ppmId
         };
         organizerState.players.push(queuePlayer);
         if (!organizerState.queue.some(id => String(id) === String(nextPlayerId))) organizerState.queue.push(nextPlayerId);
@@ -4074,14 +4702,29 @@ async function handle(req, res) {
       sharedCloudRecords = {
         players:(savedCsvPlayers !== null ? savedCsvPlayers : (Array.isArray(legacyRecords.players) ? legacyRecords.players : [])).map(withoutOpgFields),
         logs:Array.isArray(legacyRecords.logs) ? legacyRecords.logs : [],
-        sessions:Array.isArray(legacyRecords.sessions) ? legacyRecords.sessions : []
+        sessions:Array.isArray(legacyRecords.sessions) ? legacyRecords.sessions : [],
+        nextPpmSequence:Math.max(1, Math.floor(Number(legacyRecords.nextPpmSequence) || 1))
       };
       sharedCloudRevision = Math.max(0, Number(savedCloud?.revision) || 1);
       sharedCloudUpdatedAt = savedCloud?.updatedAt || null;
       sharedCloudClientId = savedCloud?.clientId || null;
+      // Make the user-confirmed/strongly linked legacy names resolve to the
+      // current permanent player profile on every device.
+      ensureRegisteredPlayerIds(sharedCloudRecords.players, sharedCloudRecords.nextPpmSequence);
+      ensureHistoricalPlayerAliases(sharedCloudRecords.players);
       // Migrate legacy player details from JSON/PostgreSQL into CSV and remove
       // them from the legacy cloud envelope. CSV becomes the canonical profile store.
       await persistSharedCloudRecords();
+
+      // Resolve historical match/attendance snapshots to permanent PPM IDs and
+      // keep the visible names synchronized with each current registered profile.
+      let historicalCloudChanged = repairHistoricalPlayerLinksInCloudRecords();
+      if (repairKnownPlayerNamesInCloudRecords()) historicalCloudChanged = true;
+      if (historicalCloudChanged) await persistSharedCloudRecords();
+      for (const [organizerId, attendance] of organizerAttendanceRecords.entries()) {
+        const attendanceChanged = repairHistoricalPlayerLinksInAttendance(attendance) || repairKnownPlayerNamesInAttendance(attendance);
+        if (attendanceChanged) await saveOrganizerAttendance(organizerId,attendance);
+      }
     }
   } catch (err) {
     console.error('Unable to initialize persistent storage:', err);

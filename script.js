@@ -137,6 +137,31 @@ function playerAvatarMarkup(p,imageClass='profile-avatar-image'){
 function loadCloudRecords(){if(cloudRecordsHydratedFromServer||cloudRecordsHydratedFromLocal)return;cloudRecordsHydratedFromLocal=true;try{const d=JSON.parse(localStorage.getItem(CLOUD_RECORDS_KEY)||'null');if(d)cloudRecords={players:Array.isArray(d.players)?d.players.map(removeOpgFields):[],logs:Array.isArray(d.logs)?d.logs:[],sessions:Array.isArray(d.sessions)?d.sessions:[]};}catch(e){}}
 function queueCloudRecordsSync(){if(applyingRemoteAppState)return;cloudSyncPending=cloneSharedData(cloudRecords);flushCloudRecordsSync();}
 function saveCloudRecords(){cloudRecordsHydratedFromLocal=true;cloudRecords.players=(Array.isArray(cloudRecords.players)?cloudRecords.players:[]).map(removeOpgFields);const savedAt=Date.now();try{localStorage.setItem(CLOUD_RECORDS_KEY,JSON.stringify(cloudRecords));localStorage.setItem(CLOUD_RECORDS_SAVED_AT_KEY,String(savedAt));if(isHttpApp())localStorage.setItem(CLOUD_RECORDS_PENDING_SYNC_KEY,String(savedAt));else localStorage.removeItem(CLOUD_RECORDS_PENDING_SYNC_KEY);}catch(e){}queueCloudRecordsSync();}
+function applyServerPlayerIds(playerIds){
+  if(!Array.isArray(playerIds)||!playerIds.length)return false;
+  const idsByCloudId=new Map(playerIds.map(item=>[String(item?.cloudId||'').trim(),String(item?.ppmId||'').trim()]).filter(([cloudId,ppmId])=>cloudId&&ppmId));
+  if(!idsByCloudId.size)return false;
+  let changed=false;
+  const applyToPerson=person=>{
+    if(!person||typeof person!=='object')return;
+    const cloudId=String(person.registeredCloudId||person.registrationCloudId||person.cloudId||'').trim();
+    const ppmId=idsByCloudId.get(cloudId);
+    if(ppmId&&person.ppmId!==ppmId){person.ppmId=ppmId;changed=true;}
+  };
+  (Array.isArray(cloudRecords.players)?cloudRecords.players:[]).forEach(applyToPerson);
+  (Array.isArray(cloudRecords.logs)?cloudRecords.logs:[]).forEach(log=>[...(Array.isArray(log?.team1Players)?log.team1Players:[]),...(Array.isArray(log?.team2Players)?log.team2Players:[])].forEach(applyToPerson));
+  (Array.isArray(cloudRecords.sessions)?cloudRecords.sessions:[]).forEach(session=>asArray(session?.participants).forEach(applyToPerson));
+  [...state.players,...state.left].forEach(applyToPerson);
+  (Array.isArray(state.logs)?state.logs:[]).forEach(log=>[...(Array.isArray(log?.team1Players)?log.team1Players:[]),...(Array.isArray(log?.team2Players)?log.team2Players:[])].forEach(applyToPerson));
+  if(changed){
+    // Re-save both stores so the IDs also reach the other devices and future
+    // session attendance/match snapshots. The follow-up cloud POST is finite:
+    // on the next response the same immutable IDs are already present.
+    saveCloudRecords();
+    saveState();
+  }
+  return changed;
+}
 function flushCloudRecordsSync(){
   if(!sharedSyncAvailable||!sharedSyncReady||cloudSyncInFlight||!cloudSyncPending||!isHttpApp())return;
   const records=cloudSyncPending;cloudSyncPending=null;cloudSyncInFlight=true;
@@ -151,6 +176,7 @@ function flushCloudRecordsSync(){
       }
       if(!response.ok)throw new Error(`Cloud records sync failed (${response.status})`);
       sharedCloudRevision=Math.max(sharedCloudRevision,Number(data.revision)||0);
+      applyServerPlayerIds(data.playerIds);
       if(savedAt&&JSON.stringify(cloudRecords)===JSON.stringify(records))clearLocalPendingSync(CLOUD_RECORDS_PENDING_SYNC_KEY,CLOUD_RECORDS_SAVED_AT_KEY,savedAt);
     })
     .catch(()=>{failed=true;cloudSyncPending=cloneSharedData(cloudRecords);scheduleSharedSyncRetry();})
@@ -200,7 +226,7 @@ function applySharedCloudRecords(payload,force=false){
     if(JSON.stringify(payload.records)===JSON.stringify(cloudRecords))clearLocalPendingSync(CLOUD_RECORDS_PENDING_SYNC_KEY,CLOUD_RECORDS_SAVED_AT_KEY,readLocalTimestamp(CLOUD_RECORDS_SAVED_AT_KEY));
     return;
   }
-  cloudRecords={players:Array.isArray(payload.records.players)?payload.records.players:[],logs:Array.isArray(payload.records.logs)?payload.records.logs:[],sessions:Array.isArray(payload.records.sessions)?payload.records.sessions:[]};
+  cloudRecords={players:Array.isArray(payload.records.players)?payload.records.players:[],logs:Array.isArray(payload.records.logs)?payload.records.logs:[],sessions:Array.isArray(payload.records.sessions)?payload.records.sessions:[],nextPpmSequence:Number(payload.records.nextPpmSequence)||1};
   try{localStorage.setItem(CLOUD_RECORDS_KEY,JSON.stringify(cloudRecords));}catch(e){}
   if(IS_QUEUEING_PAGE)syncQueueNoDuprIdNote();
   stampRemoteSave(CLOUD_RECORDS_SAVED_AT_KEY,CLOUD_RECORDS_PENDING_SYNC_KEY,payload.updatedAt);
@@ -298,6 +324,13 @@ function mergeRegistrationQueuePlayers(incomingState){
   const localIds=new Set([...merged.players,...merged.left].map(player=>String(player?.id)));
   let changed=false;
   const registeredMarker=player=>String(player?.registeredCloudId||player?.registrationCloudId||'').trim();
+  const registeredPpmMarker=player=>String(player?.ppmId||player?.registeredPlayerId||'').trim();
+  const applyRegisteredIdentity=(target,source)=>{
+    if(!target||!source)return;
+    const cloudId=registeredMarker(source),ppmId=registeredPpmMarker(source);
+    if(cloudId&&!registeredMarker(target)){target.registeredCloudId=cloudId;changed=true;}
+    if(ppmId&&registeredPpmMarker(target)!==ppmId){target.ppmId=ppmId;changed=true;}
+  };
   const assignLocalId=remotePlayer=>{
     let assignedId=remotePlayer?.id;
     if(!Number.isSafeInteger(Number(assignedId))||Number(assignedId)<1||localIds.has(String(assignedId))){
@@ -318,8 +351,7 @@ function mergeRegistrationQueuePlayers(incomingState){
     // numeric ID as the server-created registration; that is an ID collision.
     const existing=merged.players.find(player=>normalizeSharedPlayerName(player?.name)===nameKey);
     if(existing){
-      const marker=registeredMarker(remotePlayer);
-      if(marker&&!registeredMarker(existing)){existing.registeredCloudId=marker;changed=true;}
+      applyRegisteredIdentity(existing,remotePlayer);
       const existingId=String(existing.id);
       if(!courtIds.has(existingId)&&!merged.queue.some(id=>String(id)===existingId)){
         merged.queue.push(existing.id);
@@ -329,7 +361,7 @@ function mergeRegistrationQueuePlayers(incomingState){
     }
     const assignedId=assignLocalId(remotePlayer);
     const addedPlayer={...cloneSharedData(remotePlayer),id:assignedId};
-    if(!addedPlayer.registeredCloudId&&registeredMarker(remotePlayer))addedPlayer.registeredCloudId=registeredMarker(remotePlayer);
+    applyRegisteredIdentity(addedPlayer,remotePlayer);
     merged.players.push(addedPlayer);
     merged.queue.push(assignedId);
     changed=true;
@@ -343,7 +375,7 @@ function mergeRegistrationQueuePlayers(incomingState){
     const marker=registeredMarker(remotePlayer);
     const existingLeft=merged.left.find(player=>normalizeSharedPlayerName(player?.name)===nameKey);
     if(existingLeft){
-      if(marker&&!registeredMarker(existingLeft)){existingLeft.registeredCloudId=marker;changed=true;}
+      applyRegisteredIdentity(existingLeft,remotePlayer);
       continue;
     }
     const existingQueuePlayer=merged.players.find(player=>normalizeSharedPlayerName(player?.name)===nameKey);
@@ -352,7 +384,7 @@ function mergeRegistrationQueuePlayers(incomingState){
       merged.players=merged.players.filter(player=>String(player?.id)!==existingId);
       merged.queue=merged.queue.filter(id=>String(id)!==existingId);
       const movedPlayer={...existingQueuePlayer};
-      if(marker&&!registeredMarker(movedPlayer))movedPlayer.registeredCloudId=marker;
+      applyRegisteredIdentity(movedPlayer,remotePlayer);
       merged.left.push(movedPlayer);
       leftNames.add(nameKey);
       changed=true;
@@ -360,7 +392,7 @@ function mergeRegistrationQueuePlayers(incomingState){
     }
     const assignedId=assignLocalId(remotePlayer);
     const addedLeftPlayer={...cloneSharedData(remotePlayer),id:assignedId};
-    if(!addedLeftPlayer.registeredCloudId&&marker)addedLeftPlayer.registeredCloudId=marker;
+    applyRegisteredIdentity(addedLeftPlayer,remotePlayer);
     merged.left.push(addedLeftPlayer);
     leftNames.add(nameKey);
     changed=true;
@@ -546,19 +578,37 @@ function archiveLiveSession(){
   cloudRecords.logs=cloudRecords.logs.filter(log=>String(log?.sessionId||'')!==sid);
   cloudRecords.logs.push(...logs);
   const participantMap=new Map();
-  state.players.concat(state.left).forEach((person,index)=>{
+  const addSessionParticipant=(person,index)=>{
     if(!person||!String(person.name||'').trim())return;
-    const identity=String(person.id??person.name).trim().toLocaleLowerCase();
-    if(participantMap.has(identity))return;
-    participantMap.set(identity,{
-      id:person.id??`participant-${index+1}`,
+    const playerId=person.id??`participant-${index+1}`;
+    const identity=`id:${String(playerId).trim()}`.toLocaleLowerCase();
+    const checkInTimestamp=person.checkInTimestamp||person.checkedInAt||person.checkInAt||person.checkinAt||person.queuedAt||person.checkInTime||person.checkinTime||null;
+    const snapshot={
+      id:playerId,
+      registeredCloudId:String(person.registeredCloudId||person.registrationCloudId||person.cloudId||''),
+      ppmId:String(person.ppmId||person.registeredPlayerId||''),
       name:String(person.name||'').trim(),
       nickname:String(person.nickname||'').trim(),
       gender:String(person.gender||''),
       category:String(person.category||''),
       avatarId:String(person.avatarId||''),
-      duprId:String(person.duprId||person.duprID||person.dupr_id||person.dupr||'')
+      duprId:String(person.duprId||person.duprID||person.dupr_id||person.dupr||''),
+      queuedAt:person.queuedAt||checkInTimestamp,
+      checkInTimestamp
+    };
+    const existing=participantMap.get(identity);
+    if(!existing){participantMap.set(identity,snapshot);return;}
+    // Preserve the richer roster snapshot when the same player also appears
+    // in a recorded match log (or fill fields missing from the roster copy).
+    ['nickname','gender','category','avatarId','duprId','registeredCloudId','ppmId','queuedAt','checkInTimestamp'].forEach(key=>{
+      if((existing[key]===undefined||existing[key]===null||existing[key]==='')&&snapshot[key])existing[key]=snapshot[key];
     });
+  };
+  state.players.concat(state.left).forEach(addSessionParticipant);
+  // Include players who were already removed from both live lists after
+  // playing. Their saved match snapshots still prove they attended.
+  logs.forEach(log=>{
+    [...(Array.isArray(log?.team1Players)?log.team1Players:[]),...(Array.isArray(log?.team2Players)?log.team2Players:[])].forEach(addSessionParticipant);
   });
   const sessionRecord={id:sid,organizerId:String(window.PPM_ORGANIZER_ID||''),startedAt:logs.map(log=>log.startedAt).filter(Boolean).sort()[0]||null,endedAt:new Date().toISOString(),playerCount:participantMap.size,matchCount:logs.length,sessionName:state.sessionName||'',duprLocation:String(state.duprLocation||'').trim(),duprLocationCoordinates:state.duprLocationCoordinates||null,participants:Array.from(participantMap.values())};
   const existingSessionIndex=cloudRecords.sessions.findIndex(session=>String(session?.id||'')===sid);
@@ -612,6 +662,14 @@ function cloudPlayerNameKeys(playerOrName){
   return [...new Set([player.name,...aliases].map(normalizeCloudPlayerName).filter(Boolean))];
 }
 function cloudPlayerNameMatches(player,nameOrPlayer){
+  if(player&&typeof player==='object'&&nameOrPlayer&&typeof nameOrPlayer==='object'){
+    const ppmA=String(player.ppmId||player.registeredPlayerId||'').trim().toUpperCase();
+    const ppmB=String(nameOrPlayer.ppmId||nameOrPlayer.registeredPlayerId||'').trim().toUpperCase();
+    if(ppmA&&ppmB&&ppmA===ppmB)return true;
+    const cloudA=String(player.cloudId||player.registeredCloudId||player.registrationCloudId||'').trim();
+    const cloudB=String(nameOrPlayer.cloudId||nameOrPlayer.registeredCloudId||nameOrPlayer.registrationCloudId||'').trim();
+    if(cloudA&&cloudB&&cloudA===cloudB)return true;
+  }
   const target=new Set(cloudPlayerNameKeys(nameOrPlayer));
   return target.size>0&&cloudPlayerNameKeys(player).some(key=>target.has(key));
 }
@@ -626,18 +684,24 @@ function rememberCloudPlayerPreviousName(player,previousName){
 }
 function isCloudPlayerInLeftPlayers(cloudPlayer){
   const targetNames=new Set(cloudPlayerNameKeys(cloudPlayer));
-  if(!targetNames.size)return false;
-  return (Array.isArray(state.left)?state.left:[]).some(leftPlayer=>
-    targetNames.has(normalizeCloudPlayerName(leftPlayer?.name))
-  );
+  const cloudId=String(cloudPlayer?.cloudId||cloudPlayer?.id||'').trim();
+  const ppmId=String(cloudPlayer?.ppmId||cloudPlayer?.registeredPlayerId||'').trim().toUpperCase();
+  return (Array.isArray(state.left)?state.left:[]).some(leftPlayer=>{
+    const sameCloud=cloudId&&String(leftPlayer?.registeredCloudId||leftPlayer?.registrationCloudId||'').trim()===cloudId;
+    const samePpm=ppmId&&String(leftPlayer?.ppmId||leftPlayer?.registeredPlayerId||'').trim().toUpperCase()===ppmId;
+    return sameCloud||samePpm||targetNames.has(normalizeCloudPlayerName(leftPlayer?.name));
+  });
 }
 function isCloudPlayerCheckedIn(cloudPlayer){
   const targetNames=new Set(cloudPlayerNameKeys(cloudPlayer));
-  if(!targetNames.size)return false;
+  const cloudId=String(cloudPlayer?.cloudId||cloudPlayer?.id||'').trim();
+  const ppmId=String(cloudPlayer?.ppmId||cloudPlayer?.registeredPlayerId||'').trim().toUpperCase();
   const queueIds=Array.isArray(state.queue)?state.queue:[];
   const courts=Array.isArray(state.courts)?state.courts:[];
   return (Array.isArray(state.players)?state.players:[]).some(activePlayer=>{
-    if(!targetNames.has(normalizeCloudPlayerName(activePlayer?.name)))return false;
+    const sameCloud=cloudId&&String(activePlayer?.registeredCloudId||activePlayer?.registrationCloudId||'').trim()===cloudId;
+    const samePpm=ppmId&&String(activePlayer?.ppmId||activePlayer?.registeredPlayerId||'').trim().toUpperCase()===ppmId;
+    if(!sameCloud&&!samePpm&&!targetNames.has(normalizeCloudPlayerName(activePlayer?.name)))return false;
     const playerId=activePlayer?.id;
     return queueIds.some(id=>String(id)===String(playerId)) || !!activePlayer?.court ||
       courts.some(court=>(Array.isArray(court?.players)?court.players:[]).some(id=>String(id)===String(playerId)));
@@ -686,7 +750,7 @@ function renderCloudRecords(){
     // so switching to edit mode cannot reflow the summary row or push the badge left.
     const duprBadge=`<span class="cloud-dupr-slot"><span class="cloud-dupr-badge cloud-dupr-slot-anchor ${duprId?'':'is-unrated'}" aria-label="DUPR ID" title="DUPR ID: ${esc(duprId||'NR')}"><span>DUPR: ${esc(duprId||'NR')}</span></span></span>`;
     const registeredOn=formatCloudRegisteredOn(p);
-    return `<article class="cloud-player-card${selectedForEdit?' is-edit-selected':''}" data-cloud-player-id="${playerId}"><div class="cloud-player-main"><div class="cloud-avatar"><span class="cloud-avatar-number">${index+1}</span>${avatarMarkup}</div><div class="cloud-player-ident"><b><span class="cloud-player-name-and-nickname">${highlightSearchMatch(p.name,q)}${p.nickname?` (${highlightSearchMatch(p.nickname,q)})`:''}</span> <span class="cloud-gender ${p.gender==='Female'?'gender-female':'gender-male'}">${genderSvgIcon(p.gender)}</span></b><small class="cloud-player-summary"><span class="cloud-category-badge skill-${cls}">${esc(cat)}</span>${duprBadge}</small>${registeredOn?`<small class="cloud-player-registered-on">${esc(registeredOn)}</small>`:''}</div><div class="cloud-player-actions">${selectedForEdit?'':`<button type="button" class="cloud-edit-btn cloud-icon-action" onclick="event.stopPropagation();openCloudPlayerEditModal(${playerId})" aria-label="Edit ${esc(p.name||'player')} details" title="Edit player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"></path></svg></button>`}<button type="button" class="cloud-checkin-btn cloud-icon-action" ${alreadyQueued?'disabled aria-disabled="true" title="Player is already checked in or playing on court"':''} aria-label="${alreadyQueued?'Checked in':'Check in'} ${esc(p.name||'player')}" onclick="checkInCloudPlayer(${playerId})"><span class="cloud-action-icon cloud-checkin-icon ${alreadyQueued?'is-checked-in':'is-check-in'}${animateCheckInState?' is-state-changing':''}" aria-hidden="true">${alreadyQueued?`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="m8 12.3 2.5 2.5 5.5-5.5"></path></svg>`:`<svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"></circle><path d="M2.5 21v-2a4.5 4.5 0 0 1 4.5-4.5h4a4.5 4.5 0 0 1 4.5 4.5v2"></path><path d="M19 8v6M16 11h6"></path></svg>`}</span></button>${Number(pendingCloudDeleteId)===playerId?'':`<button type="button" class="cloud-delete-btn cloud-icon-action" ${cloudDeleteDisabled?`disabled aria-disabled="true" title="${cloudDeleteDisabledTitle}"`:''} onclick="requestDeleteCloudPlayer(${playerId})" aria-label="Delete ${esc(p.name||'player')}" title="${cloudDeleteDisabled?cloudDeleteDisabledTitle:'Delete player'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="m19 6-1 14H6L5 6"></path><path d="M10 11v5M14 11v5"></path></svg></button>`}</div></div>${Number(pendingCloudDeleteId)===playerId&&!inLeftPlayers?`<div class="cloud-delete-warning">Delete this registered profile? Match history will be kept. <button onclick="deleteCloudPlayer(${playerId})">Confirm</button> <button onclick="cancelDeleteCloudPlayer()">Cancel</button></div>`:''}</article>`;
+    return `<article class="cloud-player-card${selectedForEdit?' is-edit-selected':''}" data-cloud-player-id="${playerId}"><div class="cloud-player-main"><div class="cloud-avatar"><span class="cloud-avatar-number">${index+1}</span>${avatarMarkup}</div><div class="cloud-player-ident"><b><span class="cloud-player-name-and-nickname">${highlightSearchMatch(p.name,q)}${p.nickname?` (${highlightSearchMatch(p.nickname,q)})`:''}</span> <span class="cloud-gender ${p.gender==='Female'?'gender-female':'gender-male'}">${genderSvgIcon(p.gender)}</span></b>${p.ppmId?`<small class="cloud-player-ppm-id">${esc(p.ppmId)}</small>`:''}<small class="cloud-player-summary"><span class="cloud-category-badge skill-${cls}">${esc(cat)}</span>${duprBadge}</small>${registeredOn?`<small class="cloud-player-registered-on">${esc(registeredOn)}</small>`:''}</div><div class="cloud-player-actions">${selectedForEdit?'':`<button type="button" class="cloud-edit-btn cloud-icon-action" onclick="event.stopPropagation();openCloudPlayerEditModal(${playerId})" aria-label="Edit ${esc(p.name||'player')} details" title="Edit player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"></path></svg></button>`}<button type="button" class="cloud-checkin-btn cloud-icon-action" ${alreadyQueued?'disabled aria-disabled="true" title="Player is already checked in or playing on court"':''} aria-label="${alreadyQueued?'Checked in':'Check in'} ${esc(p.name||'player')}" onclick="checkInCloudPlayer(${playerId})"><span class="cloud-action-icon cloud-checkin-icon ${alreadyQueued?'is-checked-in':'is-check-in'}${animateCheckInState?' is-state-changing':''}" aria-hidden="true">${alreadyQueued?`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="m8 12.3 2.5 2.5 5.5-5.5"></path></svg>`:`<svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"></circle><path d="M2.5 21v-2a4.5 4.5 0 0 1 4.5-4.5h4a4.5 4.5 0 0 1 4.5 4.5v2"></path><path d="M19 8v6M16 11h6"></path></svg>`}</span></button>${Number(pendingCloudDeleteId)===playerId?'':`<button type="button" class="cloud-delete-btn cloud-icon-action" ${cloudDeleteDisabled?`disabled aria-disabled="true" title="${cloudDeleteDisabledTitle}"`:''} onclick="requestDeleteCloudPlayer(${playerId})" aria-label="Delete ${esc(p.name||'player')}" title="${cloudDeleteDisabled?cloudDeleteDisabledTitle:'Delete player'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="m19 6-1 14H6L5 6"></path><path d="M10 11v5M14 11v5"></path></svg></button>`}</div></div>${Number(pendingCloudDeleteId)===playerId&&!inLeftPlayers?`<div class="cloud-delete-warning">Delete this registered profile? Match history will be kept. <button onclick="deleteCloudPlayer(${playerId})">Confirm</button> <button onclick="cancelDeleteCloudPlayer()">Cancel</button></div>`:''}</article>`;
   }).join('')||(cloudRecords.players.length
     ? '<div class="cloud-empty"><div class="cloud-empty-icon">🏓</div><div>No registered players match this search or category.</div></div>'
     : '<div class="cloud-empty"><div class="cloud-empty-icon">🏓</div><div>No registered player records found.</div></div>');
@@ -1055,7 +1119,46 @@ function deleteCloudPlayer(id){
   saveCloudRecords();
   renderCloudRecords();
 }
-function checkInCloudPlayer(id,countAsCloudCheckin=true){if(!cloudRecordsHydratedFromServer)loadCloudRecords();const a=cloudRecords.players.find(p=>Number(p.cloudId)===Number(id));if(!a)return;if(isCloudPlayerCheckedIn(a)){renderCloudRecords();return;}let p=state.players.find(p=>cloudPlayerNameMatches(a,p.name));if(!p){const left=state.left.find(p=>cloudPlayerNameMatches(a,p.name));if(left){left.avatarId=left.avatarId||getPlayerAvatarId(a);checkIn(left.id,countAsCloudCheckin);if(countAsCloudCheckin)state.sessionMetrics.cloudCheckins=(Number(state.sessionMetrics.cloudCheckins)||0)+1;saveState();renderCloudRecords();return;}p={id:state.nextPlayer++,name:a.name,nickname:a.nickname||'',wins:a.wins||0,court:null,gender:a.gender||'Male',category:cloudCategoryCode(a.category)||'',avatarId:getPlayerAvatarId(a),duprId:a.duprId||a.duprID||a.dupr_id||a.dupr||'',selfRating:a.selfRating||a.self_rating||'',queuedAt:Date.now(),waitingSince:Date.now()};state.players.push(p);}else{p.category=cloudCategoryCode(p.category)||cloudCategoryCode(a.category)||'';p.avatarId=p.avatarId||getPlayerAvatarId(a);p.duprId=p.duprId||a.duprId||a.duprID||a.dupr_id||a.dupr||'';p.selfRating=p.selfRating||a.selfRating||a.self_rating||'';}if(p.court){toast('Player is already on court.');return;}if(!state.queue.includes(p.id))state.queue.push(p.id);if(countAsCloudCheckin||!p.queuedAt){p.queuedAt=Date.now();p.waitingSince=p.queuedAt;}if(countAsCloudCheckin)state.sessionMetrics.cloudCheckins=(Number(state.sessionMetrics.cloudCheckins)||0)+1;saveState();render();renderCloudRecords();toast(`${p.name} checked in.`);}
+function checkInCloudPlayer(id,countAsCloudCheckin=true){
+  if(!cloudRecordsHydratedFromServer)loadCloudRecords();
+  const a=cloudRecords.players.find(p=>Number(p.cloudId)===Number(id));
+  if(!a)return;
+  if(isCloudPlayerCheckedIn(a)){renderCloudRecords();return;}
+  const registeredCloudId=String(a.cloudId||a.id||'');
+  const registeredPpmId=String(a.ppmId||a.registeredPlayerId||'');
+  const registeredDuprId=a.duprId||a.duprID||a.dupr_id||a.dupr||'';
+  let p=state.players.find(p=>String(p.registeredCloudId||p.registrationCloudId||'')===registeredCloudId)||state.players.find(p=>cloudPlayerNameMatches(a,p.name));
+  if(!p){
+    const left=state.left.find(p=>String(p.registeredCloudId||p.registrationCloudId||'')===registeredCloudId)||state.left.find(p=>cloudPlayerNameMatches(a,p.name));
+    if(left){
+      left.avatarId=left.avatarId||getPlayerAvatarId(a);
+      left.registeredCloudId=registeredCloudId;
+      left.ppmId=registeredPpmId||left.ppmId||'';
+      left.name=a.name||left.name;
+      left.nickname=a.nickname||left.nickname||'';
+      left.duprId=left.duprId||registeredDuprId;
+      checkIn(left.id,countAsCloudCheckin);
+      if(countAsCloudCheckin)state.sessionMetrics.cloudCheckins=(Number(state.sessionMetrics.cloudCheckins)||0)+1;
+      saveState();renderCloudRecords();return;
+    }
+    p={id:state.nextPlayer++,registeredCloudId,ppmId:registeredPpmId,name:a.name,nickname:a.nickname||'',wins:a.wins||0,court:null,gender:a.gender||'Male',category:cloudCategoryCode(a.category)||'',avatarId:getPlayerAvatarId(a),duprId:registeredDuprId,selfRating:a.selfRating||a.self_rating||'',queuedAt:Date.now(),waitingSince:Date.now()};
+    state.players.push(p);
+  }else{
+    p.registeredCloudId=registeredCloudId;
+    p.ppmId=registeredPpmId||p.ppmId||'';
+    p.name=a.name||p.name;
+    p.nickname=a.nickname||p.nickname||'';
+    p.category=cloudCategoryCode(p.category)||cloudCategoryCode(a.category)||'';
+    p.avatarId=p.avatarId||getPlayerAvatarId(a);
+    p.duprId=p.duprId||registeredDuprId;
+    p.selfRating=p.selfRating||a.selfRating||a.self_rating||'';
+  }
+  if(p.court){toast('Player is already on court.');return;}
+  if(!state.queue.includes(p.id))state.queue.push(p.id);
+  if(countAsCloudCheckin||!p.queuedAt){p.queuedAt=Date.now();p.waitingSince=p.queuedAt;}
+  if(countAsCloudCheckin)state.sessionMetrics.cloudCheckins=(Number(state.sessionMetrics.cloudCheckins)||0)+1;
+  saveState();render();renderCloudRecords();toast(`${p.name} checked in.`);
+}
 
 let openCategoryPlayerId=null;
 let openGenderPlayerId=null;
@@ -1100,7 +1203,7 @@ let endSessionAttendeeResizeObserver=null;
 let endSessionAttendeePositionFrame=null;
 let endSessionAttendeeCloseTimer=null;
 let endSessionModalCloseTimer=null;
-function renderEndSessionAttendees(checkins, matches){
+function renderEndSessionAttendees(matches){
   loadCloudRecords();
   const avatarStack=$('endSessionAttendeeAvatars');
   const meta=$('endSessionAttendeeMeta');
@@ -1128,7 +1231,9 @@ function renderEndSessionAttendees(checkins, matches){
     people.push(person);
   });
   endSessionAttendeePeople=people;
-  const total=Math.max(people.length,Math.max(0,Number(checkins)||0));
+  // The actual session roster includes Queue List and Left Players. Do not
+  // use cloudCheckins here: that counter tracks only Registered Cloud check-ins.
+  const total=people.length;
   if(avatarStack){
     avatarStack.replaceChildren();
     const visibleCount=Math.min(3,total);
@@ -1156,8 +1261,8 @@ function renderEndSessionAttendees(checkins, matches){
   }
   if(meta){
     const matchLabel=matches===1?'match':'matches';
-    const playerLabel=checkins===1?'player':'players';
-    meta.textContent=`${matches} ${matchLabel} · ${checkins} ${playerLabel} checked in`;
+    const playerLabel=total===1?'attendee':'attendees';
+    meta.textContent=`${matches} ${matchLabel} · ${total} session ${playerLabel}`;
   }
 }
 
@@ -1354,7 +1459,6 @@ function openEndSessionConfirmation(){
   modal.classList.remove('hidden','is-closing','is-open');
   // Reset the hidden state before the next frame so reopening always fades in.
   void modal.offsetWidth;
-  const checkins=Number(state.sessionMetrics?.cloudCheckins)||0;
   const matches=Array.isArray(state.logs)?state.logs.length:0;
   const eventNameInput=$('endSessionCsvEventNameInput');
   const dateInput=$('endSessionCsvDateInput');
@@ -1365,7 +1469,7 @@ function openEndSessionConfirmation(){
     const latestLog=Array.isArray(state.logs)?[...state.logs].reverse().find(log=>log&&(log.endedAt||log.startedAt)):null;
     dateInput.value=duprCsvDate(latestLog?.endedAt||latestLog?.startedAt||new Date());
   }
-  renderEndSessionAttendees(checkins,matches);
+  renderEndSessionAttendees(matches);
   // Show the separate attendee panel at the same time as the End Session dialog.
   setEndSessionAttendeePanelOpen(true);
   if(IS_QUEUEING_DESKTOP_OR_IPAD&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -3771,8 +3875,8 @@ function completeMatchResult(id,winningTeamNumber,recordedScores=null){
     winnerTeam:winningTeamNumber,
     team1Ids:team1.map(p=>p.id), team2Ids:team2.map(p=>p.id),
     team1Names, team2Names,
-    team1Players:team1.map(p=>({id:p.id,name:p.name,nickname:p.nickname||'',gender:p.gender||'',category:p.category||'',duprId:p.duprId||p.duprID||p.dupr_id||p.dupr||''})),
-    team2Players:team2.map(p=>({id:p.id,name:p.name,nickname:p.nickname||'',gender:p.gender||'',category:p.category||'',duprId:p.duprId||p.duprID||p.dupr_id||p.dupr||''})),
+    team1Players:team1.map(p=>({id:p.id,registeredCloudId:p.registeredCloudId||p.registrationCloudId||'',ppmId:p.ppmId||p.registeredPlayerId||'',name:p.name,nickname:p.nickname||'',gender:p.gender||'',category:p.category||'',duprId:p.duprId||p.duprID||p.dupr_id||p.dupr||'',queuedAt:p.queuedAt||p.checkInTimestamp||null,checkInTimestamp:p.checkInTimestamp||p.checkedInAt||p.checkInAt||p.queuedAt||null})),
+    team2Players:team2.map(p=>({id:p.id,registeredCloudId:p.registeredCloudId||p.registrationCloudId||'',ppmId:p.ppmId||p.registeredPlayerId||'',name:p.name,nickname:p.nickname||'',gender:p.gender||'',category:p.category||'',duprId:p.duprId||p.duprID||p.dupr_id||p.dupr||'',queuedAt:p.queuedAt||p.checkInTimestamp||null,checkInTimestamp:p.checkInTimestamp||p.checkedInAt||p.checkInAt||p.queuedAt||null})),
     startedAt:c.start, endedAt:endedAt.toISOString(), duration:elapsed(c.start), target:savedRaceTarget, type:isSinglesCourt(c)?'Singles':'Doubles', sessionName:state.sessionName||'', duprMatch:!!state.duprMatch, scoreType:savedRaceTarget===21?'Rally':'Sideout'
   });
 

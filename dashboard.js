@@ -75,11 +75,15 @@ const MENU_ACTION_FILTER_GROUPS = Object.freeze([
   ]}
 ]);
 const MENU_ACTION_KEYS = Object.freeze(MENU_ACTION_FILTER_GROUPS.flatMap(group => group.actions.map(action => action.key)));
+function menuActionFlagEnabled(value) {
+  if (value === true || value === 1) return true;
+  return ['true', '1', 'yes', 'on', 'enabled'].includes(String(value ?? '').trim().toLowerCase());
+}
 function normalizeMenuActionVisibility(value = {}) {
-  return Object.fromEntries(MENU_ACTION_KEYS.map(key => [key, value?.[key] === true]));
+  return Object.fromEntries(MENU_ACTION_KEYS.map(key => [key, menuActionFlagEnabled(value?.[key])]));
 }
 function menuActionVisible(key) {
-  return state.organizer?.menuActionVisibility?.[key] === true;
+  return menuActionFlagEnabled(state.organizer?.menuActionVisibility?.[key]);
 }
 
 const state = {
@@ -647,6 +651,8 @@ function normalizeAttendees(rawPeople) {
     id: String(person?.id ?? person?._attendanceKey ?? `attendance-${index}`),
     index,
     playerId: String(person?.registeredCloudId || person?.cloudId || person?.id || ''),
+    ppmId: String(person?.ppmId || person?.registeredPlayerId || ''),
+    registeredCloudId: String(person?.registeredCloudId || person?.registrationCloudId || person?.cloudId || ''),
     playerName: String(person?.name || person?.displayName || 'Unnamed player'),
     name: String(person?.name || person?.displayName || 'Unnamed player'),
     nickname: String(person?.nickname || ''),
@@ -655,6 +661,7 @@ function normalizeAttendees(rawPeople) {
     categoryCode: categoryCode(person?.category),
     avatarId: String(person?.avatarId || ''),
     duprId: String(person?.duprId || ''),
+    checkInTimestamp: person?.checkInTimestamp ?? person?.checkedInAt ?? person?.checkInAt ?? person?.checkinAt ?? person?.queuedAt ?? person?.checkInTime ?? person?.checkinTime ?? null,
     checkedIn: true
   }));
 }
@@ -696,7 +703,9 @@ function normalizeLegacyDashboard(payload) {
       attendees: normalizeAttendees(people),
       courtNames: courts,
       matchCount: Number(session?.matchCount) || sessionLogs.length,
-      playerCount: Number(session?.playerCount) || people.length,
+      // Attendance may have been repaired from the full archived roster. Keep
+      // the visible player total at least as high as the merged attendee list.
+      playerCount: Math.max(Number(session?.playerCount) || 0, people.length),
       location: String(session?.duprLocation || session?.location || '').trim(),
       locationCoordinates: normalizeMapLocationCoordinates(session?.duprLocationCoordinates || session?.locationCoordinates),
       raw: session
@@ -796,6 +805,7 @@ function normalizeLegacyDashboard(payload) {
   const players = rawPlayers.map(player => ({
     id: String(player?.cloudId ?? player?.id ?? `player-${normalizeName(player?.name)}`),
     cloudId: String(player?.cloudId ?? ''),
+    ppmId: String(player?.ppmId || player?.registeredPlayerId || ''),
     name: String(player?.name || 'Unnamed player'),
     nameAliases: Array.isArray(player?.nameAliases) ? player.nameAliases.map(name => String(name || '')).filter(Boolean) : [],
     nickname: String(player?.nickname || ''),
@@ -815,13 +825,210 @@ function normalizeLegacyDashboard(payload) {
     raw: player
   }));
 
+  // Registered Player is the canonical source for a player's current name.
+  // Older queue match snapshots often store only a queue-local player ID and
+  // a display name. Resolve those IDs against the same session's attendance
+  // roster before falling back to name aliases; this also repairs historical
+  // rows whose saved display name is the literal "UNSPECIFIED".
+  const registeredPlayersByCloudId = new Map();
+  const registeredPlayersByPpmId = new Map();
+  const registeredPlayersByDuprId = new Map();
+  for (const player of players) {
+    const cloudId = String(player?.cloudId || player?.id || '').trim();
+    if (cloudId) registeredPlayersByCloudId.set(cloudId, player);
+    const ppmId = String(player?.ppmId || '').trim().toUpperCase();
+    if (ppmId) registeredPlayersByPpmId.set(ppmId, player);
+    const duprId = normalizeDuprId(player?.duprId || player?.duprID || player?.dupr_id);
+    if (duprId && !registeredPlayersByDuprId.has(duprId)) registeredPlayersByDuprId.set(duprId, player);
+  }
+  const isPlaceholderHistoryName = value => {
+    const key = normalizeName(value);
+    return !key || key === 'unspecified' || key === 'unnamed player' || key === 'unknown player';
+  };
+  const sessionAttendeesById = new Map();
+  const sessionAttendeeKey = (sessionId, identity) => `${String(sessionId || '').trim()}|${String(identity ?? '').trim()}`;
+  for (const session of sessions) {
+    for (const person of asArray(session.attendees)) {
+      const identities = [person?.id, person?.playerId, person?.registeredCloudId, person?.ppmId]
+        .map(value => String(value ?? '').trim()).filter(Boolean);
+      for (const identity of identities) {
+        const key = sessionAttendeeKey(session.id, identity);
+        const existing = sessionAttendeesById.get(key);
+        if (!existing || (isPlaceholderHistoryName(existing.name) && !isPlaceholderHistoryName(person?.name))) {
+          sessionAttendeesById.set(key, person);
+        }
+      }
+    }
+  }
+  const findSessionAttendee = (sessionId, ...identities) => {
+    for (const identity of identities) {
+      const keyValue = String(identity ?? '').trim();
+      if (!keyValue) continue;
+      const attendee = sessionAttendeesById.get(sessionAttendeeKey(sessionId, keyValue));
+      if (attendee) return attendee;
+    }
+    return null;
+  };
+  const registeredProfileForCloudId = value => {
+    const key = String(value ?? '').trim();
+    return key ? registeredPlayersByCloudId.get(key) || null : null;
+  };
+  const registeredProfileForPpmId = value => {
+    const key = String(value ?? '').trim().toUpperCase();
+    return key ? registeredPlayersByPpmId.get(key) || null : null;
+  };
+  const registeredProfileForDuprId = value => {
+    const key = normalizeDuprId(value);
+    return key ? registeredPlayersByDuprId.get(key) || null : null;
+  };
+  const resolveHistoricalPlayer = (name, snapshot = null, sessionId = '', queuePlayerId = '') => {
+    const attendee = findSessionAttendee(sessionId, queuePlayerId, snapshot?.id, snapshot?.ppmId);
+    const ppmIds = [snapshot?.ppmId, snapshot?.registeredPlayerId, attendee?.ppmId, attendee?.registeredPlayerId];
+    for (const ppmId of ppmIds) {
+      const profile = registeredProfileForPpmId(ppmId);
+      if (profile) return profile;
+    }
+    const cloudIds = [
+      snapshot?.registeredCloudId,
+      snapshot?.registrationCloudId,
+      snapshot?.cloudId,
+      snapshot?.playerId,
+      attendee?.registeredCloudId,
+      attendee?.playerId
+    ];
+    for (const cloudId of cloudIds) {
+      const profile = registeredProfileForCloudId(cloudId);
+      if (profile) return profile;
+    }
+    const duprIds = [
+      snapshot?.duprId, snapshot?.duprID, snapshot?.dupr_id, snapshot?.dupr,
+      attendee?.duprId, attendee?.duprID, attendee?.dupr_id
+    ];
+    for (const duprId of duprIds) {
+      const profile = registeredProfileForDuprId(duprId);
+      if (profile) return profile;
+    }
+    const attendeeName = String(attendee?.name || attendee?.playerName || '').trim();
+    if (!isPlaceholderHistoryName(attendeeName)) {
+      const attendeeProfile = getCanonicalRankProfileForName(attendeeName, players);
+      if (attendeeProfile) return attendeeProfile;
+    }
+    return isPlaceholderHistoryName(name) ? null : getCanonicalRankProfileForName(name, players);
+  };
+  // Normalize attendance names without changing the attendance date, session,
+  // gender, category, or count. If the same registered player appears under
+  // both an old and a new name in one session, keep one attendance entry.
+  for (const session of sessions) {
+    const hadAttendanceEntries = asArray(session.attendees).length > 0;
+    const seenAttendancePlayers = new Set();
+    session.attendees = asArray(session.attendees).map(person => {
+      const profile = resolveHistoricalPlayer(person?.name || person?.playerName, {
+        id: person?.id,
+        registeredCloudId: person?.registeredCloudId,
+        registrationCloudId: person?.registrationCloudId,
+        playerId: person?.playerId,
+        ppmId: person?.ppmId,
+        duprId: person?.duprId
+      }, session.id, person?.id || person?.playerId);
+      const currentName = String(profile?.name || person?.name || person?.playerName || '').trim();
+      if (isPlaceholderHistoryName(currentName)) return null;
+      const identity = profile?.cloudId
+        ? `cloud:${String(profile.cloudId)}`
+        : `name:${normalizeName(currentName)}`;
+      if (seenAttendancePlayers.has(identity)) return null;
+      seenAttendancePlayers.add(identity);
+      return {
+        ...person,
+        name: currentName,
+        playerName: currentName,
+        ...(profile?.cloudId ? { playerId: String(profile.cloudId), registeredCloudId: String(profile.cloudId) } : {}),
+        ...(profile?.ppmId ? { ppmId: String(profile.ppmId) } : {})
+      };
+    }).filter(Boolean);
+    if (hadAttendanceEntries) session.playerCount = Math.max(session.attendees.length, Number(session.playerCount) || 0);
+  }
+
+  // Resolve every historical match participant by stable cloud ID, DUPR ID,
+  // or the queue-local ID stored in the matching session's attendance roster.
+  // Keep the score, winner team, match IDs, date, duration, and session link
+  // unchanged. The names are display projections of the canonical profile.
+  for (const match of logs) {
+    const normalizeTeam = (side, names) => {
+      const snapshotKey = `${side}Players`;
+      const namesKey = `${side}Names`;
+      const snapshots = asArray(match.raw?.[snapshotKey]);
+      const ids = asArray(match[side === 'team1' ? 'teamA' : 'teamB']);
+      const sourceNames = asArray(match.raw?.[namesKey]).length
+        ? asArray(match.raw?.[namesKey])
+        : asArray(names);
+      const participantCount = Math.max(sourceNames.length, snapshots.length, ids.length);
+      const canonicalNames = [];
+      const canonicalSnapshots = snapshots.slice();
+
+      for (let index = 0; index < participantCount; index += 1) {
+        const snapshot = snapshots[index] || null;
+        const queuePlayerId = ids[index] ?? snapshot?.id ?? '';
+        const sourceName = sourceNames[index] || snapshot?.name || '';
+        const attendee = findSessionAttendee(match.sessionId, queuePlayerId, snapshot?.id);
+        const profile = resolveHistoricalPlayer(sourceName, {
+          ...(snapshot || {}),
+          registeredCloudId: snapshot?.registeredCloudId || attendee?.registeredCloudId || '',
+          registrationCloudId: snapshot?.registrationCloudId || attendee?.registrationCloudId || '',
+          playerId: snapshot?.playerId || attendee?.playerId || '',
+          ppmId: snapshot?.ppmId || attendee?.ppmId || '',
+          duprId: snapshot?.duprId || attendee?.duprId || ''
+        }, match.sessionId, queuePlayerId);
+        const attendeeName = String(attendee?.name || attendee?.playerName || '').trim();
+        const snapshotName = String(snapshot?.name || '').trim();
+        const fallbackName = !isPlaceholderHistoryName(attendeeName)
+          ? attendeeName
+          : !isPlaceholderHistoryName(sourceName)
+            ? String(sourceName).trim()
+            : !isPlaceholderHistoryName(snapshotName) ? snapshotName : '';
+        const currentName = String(profile?.name || fallbackName || '').trim();
+        if (!isPlaceholderHistoryName(currentName)) canonicalNames.push(currentName);
+
+        if (snapshot) {
+          canonicalSnapshots[index] = {
+            ...snapshot,
+            ...(currentName ? { name: currentName } : { name: '' }),
+            ...(profile?.cloudId ? { registeredCloudId: String(profile.cloudId) } : {}),
+            ...(profile?.ppmId ? { ppmId: String(profile.ppmId) } : {}),
+            ...(profile?.duprId ? { duprId: String(profile.duprId) } : {})
+          };
+        }
+      }
+
+      match.raw = {
+        ...(match.raw || {}),
+        [namesKey]: canonicalNames,
+        ...(snapshots.length ? { [snapshotKey]: canonicalSnapshots } : {})
+      };
+      return canonicalNames;
+    };
+    match.teamANames = normalizeTeam('team1', match.teamANames);
+    match.teamBNames = normalizeTeam('team2', match.teamBNames);
+
+    const winnerTeam = Number(match.raw?.winnerTeam);
+    if ((winnerTeam === 1 || winnerTeam === 2) && (match.teamANames.length || match.teamBNames.length)) {
+      const winnerNames = winnerTeam === 1 ? match.teamANames : match.teamBNames;
+      const loserNames = winnerTeam === 1 ? match.teamBNames : match.teamANames;
+      match.raw = {
+        ...(match.raw || {}),
+        winner: winnerNames.length ? winnerNames.join(' & ') : String(match.raw?.winner || ''),
+        loser: loserNames.length ? loserNames.join(' & ') : String(match.raw?.loser || '')
+      };
+      match.winnerText = match.raw.winner;
+    }
+  }
+
   // Older queue logs may contain participants that have since been removed from
   // Registered Player. Keep those names visible in historical match rows.
   const knownNames = new Set(players.flatMap(player => [player.name, ...(player.nameAliases || [])]).map(normalizeName).filter(Boolean));
   for (const match of logs) {
     for (const name of [...match.teamANames, ...match.teamBNames]) {
       const key = normalizeName(name);
-      if (!key || knownNames.has(key)) continue;
+      if (!key || isPlaceholderHistoryName(name) || knownNames.has(key)) continue;
       knownNames.add(key);
       players.push({ id: `history-${key}`, cloudId: '', name, nickname: '', category: 'Unspecified', categoryCode: '', gender: '', dupr: null, duprId: '', selfRating: '', matches: 0, wins: 0, losses: 0, phone: '', notes: '', historicalOnly: true, raw: null });
     }
@@ -1091,10 +1298,93 @@ function sessionStatusBadge(status) {
   const liveDot = isLive ? '<span class="live-status-dot" aria-hidden="true"></span>' : '';
   return `<span class="status-pill ${cls}">${liveDot}${escapeHTML(status)}</span>`;
 }
-function sessionDateLabel(session) { return session.date ? fmtDate(session.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : 'Date unavailable'; }
-function sessionTimeLabel(session) { return session.startTime ? `${session.startTime}${session.endTime ? ` – ${session.endTime}` : session.isLive ? ' · In progress' : ''}` : (session.isLive ? 'In progress' : 'Time unavailable'); }
+function sessionDateLabel(session) { return session.date ? fmtDate(session.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).replace(/, (\d{4})$/, ' $1') : 'Date unavailable'; }
+function sessionClockLabel(value) {
+  const text = String(value || '').trim();
+  const twelveHour = text.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (twelveHour) return `${Number(twelveHour[1])}:${twelveHour[2]}${twelveHour[3].toUpperCase()}`;
+  const twentyFourHour = text.match(/^(\d{1,2}):(\d{2})$/);
+  if (twentyFourHour) {
+    const hours = Number(twentyFourHour[1]);
+    const suffix = hours >= 12 ? 'PM' : 'AM';
+    return `${hours % 12 || 12}:${twentyFourHour[2]}${suffix}`;
+  }
+  return text.replace(/\s*(AM|PM)$/i, '$1');
+}
+function sessionTimeLabel(session) {
+  const created = sessionClockLabel(session.startTime) || 'Time unavailable';
+  const ended = sessionClockLabel(session.endTime) || (session.isLive ? 'In progress' : 'Time unavailable');
+  return `Created at: ${created} Ended at: ${ended}`;
+}
 function sessionLocationLabel(session) { return session.location || 'Location not saved in this session'; }
-function sessionCourtsLabel(session) { return (session.courtNames || []).join(', ') || 'Court details not saved'; }
+function sessionLocationMatchTokens(value) {
+  const ignored = new Set(['the', 'and', 'at', 'of', 'in', 'on', 'by', 'near', 'to', 'a', 'an', 'pickleball', 'court', 'courts', 'sports', 'sport', 'center', 'centre', 'club', 'general', 'santos', 'city', 'south', 'cotabato', 'philippines', 'barangay', 'brgy', 'purok', 'street', 'st', 'road', 'rd', 'avenue', 'ave', 'zone', 'compound']);
+  return [...new Set(String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(token => token && !ignored.has(token)))];
+}
+function registeredCourtForSession(session) {
+  const courts = asArray(state.data?.registeredCourts).filter(court => registeredCourtLogo(court));
+  if (!courts.length) return null;
+  const location = String(session?.location || '').trim();
+  if (!location) return null;
+  const normalizeLocation = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+  const locationKey = normalizeLocation(location);
+  if (!locationKey) return null;
+
+  // Prefer an exact saved venue name/address before attempting a fuzzy match.
+  for (const court of courts) {
+    const keys = [court?.name, court?.location, court?.locationCoordinates?.label]
+      .map(normalizeLocation).filter(Boolean);
+    if (keys.includes(locationKey)) return court;
+  }
+
+  // Session coordinates are the most reliable fallback when the display
+  // location text has been shortened or formatted differently.
+  const sessionCoordinates = session?.locationCoordinates || {};
+  const sessionLat = Number(sessionCoordinates.lat);
+  const sessionLon = Number(sessionCoordinates.lon ?? sessionCoordinates.lng);
+  if (Number.isFinite(sessionLat) && Number.isFinite(sessionLon)) {
+    const nearby = courts.map(court => {
+      const coordinates = court?.locationCoordinates || {};
+      const lat = Number(coordinates.lat);
+      const lon = Number(coordinates.lon ?? coordinates.lng);
+      return { court, distance: Number.isFinite(lat) && Number.isFinite(lon) ? Math.hypot(lat - sessionLat, lon - sessionLon) : Infinity };
+    }).filter(item => item.distance <= 0.002).sort((a, b) => a.distance - b.distance);
+    if (nearby.length && (nearby.length === 1 || nearby[0].distance + 0.00001 < nearby[1].distance)) return nearby[0].court;
+  }
+
+  const locationTokens = sessionLocationMatchTokens(location);
+  if (!locationTokens.length) return null;
+  const scored = courts.map(court => {
+    const keys = [court?.name, court?.location, court?.locationCoordinates?.label]
+      .map(value => sessionLocationMatchTokens(value)).filter(tokens => tokens.length);
+    let score = 0;
+    let overlapCount = 0;
+    for (const tokens of keys) {
+      const overlap = locationTokens.filter(token => tokens.includes(token)).length;
+      const candidateScore = overlap / Math.min(locationTokens.length, tokens.length);
+      if (candidateScore > score || (candidateScore === score && overlap > overlapCount)) {
+        score = candidateScore;
+        overlapCount = overlap;
+      }
+    }
+    return { court, score, overlapCount };
+  }).filter(item => item.overlapCount > 0)
+    .sort((a, b) => b.score - a.score || b.overlapCount - a.overlapCount);
+  if (!scored.length || scored[0].score < 0.75) return null;
+  const tied = scored.filter(item => Math.abs(item.score - scored[0].score) < 0.001 && item.overlapCount === scored[0].overlapCount);
+  if (tied.length > 1) {
+    // Some registered locations share a brand logo (for example, Summer's
+    // Alabel and Bula branches). Only use a tied match when the logos agree.
+    const tiedLogos = new Set(tied.map(item => registeredCourtLogo(item.court)));
+    if (tiedLogos.size > 1) return null;
+  }
+  return scored[0].court;
+}
+function sessionCourtsLabel(session) {
+  const courts = (session.courtNames || []).map(value => String(value || '').trim()).filter(Boolean);
+  courts.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+  return courts.join(', ') || 'Court details not saved';
+}
 function sessionPlayersLabel(session) { return `${(session.attendees || []).length} player${(session.attendees || []).length === 1 ? '' : 's'}`; }
 function getLiveSession() { return state.data?.sessions.find(session => session.isLive) || null; }
 function isDuprRegistrationSession(session) {
@@ -1245,24 +1535,76 @@ function panelTitle(title, iconName, action = '') {
 function emptyState(title, message, actionLabel = '', action = '') {
   return `<div class="empty-state"><span class="empty-icon">${icon('info')}</span><strong>${escapeHTML(title)}</strong><p>${escapeHTML(message)}</p>${actionLabel ? `<button class="btn btn-primary btn-sm" data-action="${escapeHTML(action)}">${escapeHTML(actionLabel)}</button>` : ''}</div>`;
 }
-function chartMarkup(sessions) {
+function attendanceTrendCountForSession(session, matches) {
+  const actualAttendees = asArray(session?.attendees).length;
+  const savedCount = Math.max(0, Number(session?.playerCount) || 0);
+  if (actualAttendees > 0) {
+    // Keep a larger saved session total when it includes queue/left-player
+    // check-ins that are not present in an older attendance snapshot.
+    if (savedCount > actualAttendees) return { count: savedCount, source: 'session' };
+    return { count: actualAttendees, source: 'attendance' };
+  }
+
+  // Some older imported sessions have a valid match history but no archived
+  // attendance snapshot. Prefer a saved session count when one exists, then
+  // use unique participants in that session's match logs rather than drawing
+  // a misleading zero-height bar.
+  if (savedCount > 0) return { count: savedCount, source: 'session' };
+
+  const identities = new Set();
+  const addParticipant = (person, queueId, fallbackName) => {
+    const name = String(person?.name || fallbackName || '').trim();
+    const normalized = normalizeName(name);
+    const isPlaceholder = !normalized || ['unspecified', 'unnamed player', 'unknown player'].includes(normalized);
+    const cloudId = String(person?.registeredCloudId || person?.registrationCloudId || person?.cloudId || person?.playerId || '').trim();
+    const duprId = normalizeDuprId(person?.duprId || person?.duprID || person?.dupr_id);
+    const localId = String(person?.id ?? queueId ?? '').trim();
+    const identity = !isPlaceholder ? `name:${normalized}`
+      : cloudId ? `cloud:${cloudId}`
+        : duprId ? `dupr:${duprId}`
+          : localId ? `id:${localId}` : '';
+    if (identity) identities.add(identity);
+  };
+
+  for (const match of asArray(matches)) {
+    if (String(match?.sessionId || '') !== String(session?.id || '')) continue;
+    for (const [side, ids, names] of [
+      ['team1', asArray(match?.teamA), asArray(match?.teamANames)],
+      ['team2', asArray(match?.teamB), asArray(match?.teamBNames)]
+    ]) {
+      const snapshots = asArray(match?.raw?.[`${side}Players`]);
+      const count = Math.max(ids.length, names.length, snapshots.length);
+      for (let index = 0; index < count; index += 1) {
+        addParticipant(snapshots[index] || null, ids[index], names[index] || snapshots[index]?.name || '');
+      }
+    }
+  }
+  return { count: identities.size, source: identities.size ? 'matches' : 'none' };
+}
+function chartMarkup(sessions, matches = []) {
   // Session data is newest-first. Render the full completed history oldest-to-newest
   // so the latest five bars can be the default rightmost viewport on every device.
-  const history = sessions.filter(session => !session.isLive).slice().reverse();
+  const history = asArray(sessions).filter(session => !session.isLive).slice().reverse();
   if (!history.length) return '<div class="chart-empty">Attendance activity will appear after an open-play session is completed.</div>';
-  const values = history.map(session => (session.attendees || []).length);
-  const max = values.reduce((current, value) => Math.max(current, value), 4) + 1;
+  const trend = history.map(session => attendanceTrendCountForSession(session, matches));
+  const values = trend.map(item => item.count);
+  const maximum = values.reduce((current, value) => Math.max(current, value), 0);
+  const max = Math.max(4, Math.ceil(maximum / 4) * 4);
   const bars = history.map((session, index) => {
     const value = values[index];
+    const source = trend[index].source;
     const height = value ? Math.max(5, (value / max) * 100) : 0;
     const label = fmtDate(session.date, { month: 'short', day: 'numeric' });
+    const sourceLabel = source === 'matches'
+      ? 'unique players estimated from match records; attendance snapshot unavailable'
+      : source === 'session' ? 'saved session attendance total' : 'players checked in';
     const countKey = `attendance-bar:${String(session.id ?? index)}`;
-    return `<div class="attendance-bar-item" title="${escapeHTML(label)}: ${value} players"><div class="attendance-bar-visual" style="--bar-height:${height}%;--bar-scale:0"><span class="attendance-bar-value" data-count-target="${value}" data-count-key="${escapeHTML(countKey)}" aria-hidden="true">0</span><span class="attendance-bar-fill"></span></div><span class="attendance-bar-date">${escapeHTML(label)}</span></div>`;
+    return `<div class="attendance-bar-item" title="${escapeHTML(label)}: ${value} players (${escapeHTML(sourceLabel)})"><div class="attendance-bar-visual" style="--bar-height:${height}%;--bar-scale:0"><span class="attendance-bar-value" data-count-target="${value}" data-count-key="${escapeHTML(countKey)}" aria-hidden="true">0</span><span class="attendance-bar-fill"></span></div><span class="attendance-bar-date">${escapeHTML(label)}</span></div>`;
   }).join('');
   // Each bar gets one-fifth of the visible plot width. Older bars extend to
   // the left, while scrolling to the end shows exactly the five newest entries.
   const trackWidth = Math.max(100, history.length * 20);
-  return `<div class="attendance-chart" role="group" aria-label="Bar chart showing player attendance across completed open-play sessions"><div class="attendance-y-axis"><span>${max}</span><span>${Math.round(max / 2)}</span><span>0</span></div><div class="attendance-plot" style="--bar-track-width:${trackWidth}%" role="region" aria-label="Attendance history. Swipe, drag or use the arrow keys horizontally to see previous attendance bars." tabindex="0"><span class="attendance-grid-line grid-top"></span><span class="attendance-grid-line grid-middle"></span><span class="attendance-grid-line grid-bottom"></span><div class="attendance-bars" style="--bar-count:${history.length};--bar-track-width:${trackWidth}%">${bars}</div></div></div>`;
+  return `<div class="attendance-chart" role="group" aria-label="Attendance per completed open-play session. Missing archived attendance is estimated from unique recorded match participants."><div class="attendance-y-axis"><span>${max}</span><span>${Math.round(max / 2)}</span><span>0</span></div><div class="attendance-plot" style="--bar-track-width:${trackWidth}%" role="region" aria-label="Attendance history. Swipe, drag or use the arrow keys horizontally to see previous attendance bars." tabindex="0"><span class="attendance-grid-line grid-top"></span><span class="attendance-grid-line grid-middle"></span><span class="attendance-grid-line grid-bottom"></span><div class="attendance-bars" style="--bar-count:${history.length};--bar-track-width:${trackWidth}%">${bars}</div></div></div>`;
 }
 
 function scrollAttendanceChartToLatest(viewport = $('.page-dashboard .attendance-plot')) {
@@ -1302,11 +1644,20 @@ function mergeDuplicateRankProfiles(current, incoming) {
   const incomingName = normalizeName(incoming?.name);
   const currentAliases = (Array.isArray(current?.nameAliases) ? current.nameAliases : []).map(normalizeName);
   const incomingAliases = (Array.isArray(incoming?.nameAliases) ? incoming.nameAliases : []).map(normalizeName);
-  const linkedByPreviousName = currentName !== incomingName && (
-    currentAliases.includes(incomingName) || incomingAliases.includes(currentName)
-  );
+  const currentLinksToIncoming = currentName !== incomingName && currentAliases.includes(incomingName);
+  const incomingLinksToCurrent = currentName !== incomingName && incomingAliases.includes(currentName);
+  const linkedByPreviousName = currentLinksToIncoming || incomingLinksToCurrent;
+
+  // The profile that stores the other spelling as an alias is the profile
+  // that was actually renamed. Its current name must win even when it is
+  // shorter than the old name (for example, correcting a misspelled name).
+  // Name length is not a reliable way to decide which profile is canonical.
   const preferred = linkedByPreviousName
-    ? (String(incoming?.name || '').trim().length > String(current?.name || '').trim().length ? incoming : current)
+    ? (currentLinksToIncoming && !incomingLinksToCurrent
+        ? current
+        : incomingLinksToCurrent && !currentLinksToIncoming
+          ? incoming
+          : (rankProfileQuality(incoming) > rankProfileQuality(current) ? incoming : current))
     : (rankProfileQuality(incoming) > rankProfileQuality(current) ? incoming : current);
   const fallback = preferred === current ? incoming : current;
   const merged = { ...fallback, ...preferred };
@@ -1325,6 +1676,30 @@ function mergeDuplicateRankProfiles(current, incoming) {
   ].map(name => String(name || '').trim()).filter(name => name && normalizeName(name) !== normalizeName(merged.name)))].slice(-20);
   merged.historicalOnly = current.historicalOnly === true && incoming.historicalOnly === true;
   return merged;
+}
+function getCanonicalRankProfileForName(name, profiles = state.data?.players || []) {
+  const key = normalizeName(name);
+  if (!key) return null;
+  const matches = profiles.filter(profile => {
+    const primaryName = normalizeName(profile?.name);
+    const aliases = (Array.isArray(profile?.nameAliases) ? profile.nameAliases : []).map(normalizeName);
+    return primaryName === key || aliases.includes(key);
+  });
+  if (!matches.length) return null;
+
+  // When a session or match still carries an old spelling, prefer the profile
+  // that explicitly records that spelling as an alias. This resolves history
+  // to the renamed Registered Player entry instead of reviving a stale name.
+  const renamedProfiles = matches.filter(profile =>
+    normalizeName(profile?.name) !== key
+    && (Array.isArray(profile?.nameAliases) ? profile.nameAliases : []).some(alias => normalizeName(alias) === key)
+  );
+  const candidates = renamedProfiles.length
+    ? renamedProfiles
+    : matches.filter(profile => normalizeName(profile?.name) === key);
+  return candidates.reduce((best, profile) =>
+    rankProfileQuality(profile) > rankProfileQuality(best) ? profile : best
+  , candidates[0]) || matches[0];
 }
 function getUniqueRankablePlayers() {
   const players = state.data?.players || [];
@@ -3288,7 +3663,7 @@ function renderDashboard() {
     ${liveBanner()}
     <div class="stats-grid">${statCard('Registered Players', String(players.filter(player => !player.historicalOnly).length), 'Registered Player', 'users')}${statCard('Recorded Matches', String(matches.length), 'Queueing match logs', 'trophy', true)}${statCard('Attendance Records', String(attendanceCount), 'Session check-ins', 'users', true)}${statCard('Registered Courts', String(asArray(state.data.registeredCourts).length), 'Registered court pins on 3D map', 'court')}</div>
     <div class="dashboard-grid">
-      <section class="panel panel-pad trend-panel">${panelTitle('Attendance Trend', 'chart')}<div class="chart-meta"><strong data-count-target="${attendanceCount}" data-count-key="attendance-total">0</strong><span>attendance entries loaded from queueing history</span></div><div class="chart-box">${chartMarkup(sessions)}</div></section>
+      <section class="panel panel-pad trend-panel">${panelTitle('Attendance Trend', 'chart')}<div class="chart-meta"><strong data-count-target="${attendanceCount}" data-count-key="attendance-total">0</strong><span>attendance entries loaded from queueing history</span></div><div class="chart-box">${chartMarkup(sessions, matches)}</div></section>
       <section class="panel panel-pad ranking-panel">${panelTitle('Overall Player Rankings', 'trophy', '<button class="text-link" data-page="rankings">View all →</button>')}<div class="ranking-list" id="dashboardTopRankings"><div class="ranking-loading">Preparing player rankings…</div></div></section>
       <div class="side-stack">${mapCard(live || lastSession, 'dashboardCourtMap')}<section class="panel panel-pad court-panel">${panelTitle('Court Status', 'court', '<a class="text-link" href="/queueing" target="_blank" rel="noopener">Open Queueing →</a>')}<div class="court-status-grid" role="region" aria-label="Court status. Swipe horizontally to view each court"><div class="court-status-track ${live && activeCourts.length ? '' : 'is-empty'}">${courtsMarkup}</div></div></section></div>
       <section class="panel panel-pad recent-panel">${panelTitle('Recent Matches', 'trophy', recentAction)}${recentMarkup}</section>
@@ -3297,7 +3672,12 @@ function renderDashboard() {
 }
 function sessionCard(session) {
   const count = (session.attendees || []).length;
-  return `<article class="session-card ${session.isLive ? 'is-live' : ''}"><div class="session-main"><h3 class="session-name">${sessionStatusBadge(sessionStatus(session))}<span>${escapeHTML(session.title)}</span></h3><div class="session-meta"><span>${icon('calendar')}${escapeHTML(sessionDateLabel(session))}</span><span>${icon('clock')}${escapeHTML(sessionTimeLabel(session))}</span><span>${icon('pin')}${escapeHTML(sessionLocationLabel(session))}</span><span>${icon('court')}${escapeHTML(sessionCourtsLabel(session))}</span><span>${count} player${count === 1 ? '' : 's'}</span></div></div><div class="session-actions"><button class="btn btn-sm" data-session-view="${escapeHTML(session.id)}">Details</button>${session.isLive ? `<a class="btn btn-sm btn-primary" href="/queueing" target="_blank" rel="noopener">Open Queue</a>` : `<button class="btn btn-sm" data-session-edit="${escapeHTML(session.id)}">Rename</button><button class="icon-action danger" title="Delete session" data-session-delete="${escapeHTML(session.id)}">${icon('trash')}</button>`}${session.isLive && getRegistrationUrl(session) ? `<a class="btn btn-sm btn-soft" href="${escapeHTML(getRegistrationUrl(session))}" target="_blank" rel="noopener">Register</a>` : ''}</div></article>`;
+  const card = `<article class="session-card ${session.isLive ? 'is-live' : ''}"><div class="session-main"><h3 class="session-name">${sessionStatusBadge(sessionStatus(session))}<span>${escapeHTML(session.title)}</span></h3><div class="session-meta"><div class="session-meta-row session-meta-date">${icon('calendar')}<span>${escapeHTML(sessionDateLabel(session))}</span></div><div class="session-meta-row session-meta-time">${icon('clock')}<span>${escapeHTML(sessionTimeLabel(session))}</span></div><div class="session-meta-row session-meta-courts">${icon('court')}<span>Court: ${escapeHTML(sessionCourtsLabel(session))}</span></div><div class="session-meta-row session-meta-attendees"><span>Attendees: ${count} Players</span></div><div class="session-meta-row session-meta-location">${icon('pin')}<span>Location: ${escapeHTML(sessionLocationLabel(session))}</span></div></div></div><div class="session-actions"><button class="btn btn-sm" data-session-view="${escapeHTML(session.id)}">Details</button>${session.isLive ? `<a class="btn btn-sm btn-primary" href="/queueing" target="_blank" rel="noopener">Open Queue</a>` : `<button class="btn btn-sm" data-session-edit="${escapeHTML(session.id)}">Rename</button><button class="icon-action danger" title="Delete session" data-session-delete="${escapeHTML(session.id)}">${icon('trash')}</button>`}${session.isLive && getRegistrationUrl(session) ? `<a class="btn btn-sm btn-soft" href="${escapeHTML(getRegistrationUrl(session))}" target="_blank" rel="noopener">Register</a>` : ''}</div></article>`;
+  const registeredCourt = registeredCourtForSession(session);
+  const logo = registeredCourt ? registeredCourtLogo(registeredCourt) : '';
+  return logo
+    ? `<div class="session-card-with-location-logo">${card}<div class="session-card-location-logo"><img src="${escapeHTML(logo)}" alt="${escapeHTML(registeredCourt.name || 'Registered location')} logo" loading="lazy" decoding="async"></div></div>`
+    : card;
 }
 function filteredSessions() {
   const selectedSessionId = currentRankingSessionId();
@@ -3339,10 +3719,10 @@ function playersTable(players) {
   const showPlayerActions = showEditAction || showDeleteAction;
   const tableClass = `data-table players-table${showPlayerActions ? ' has-player-actions' : ' no-player-actions'}`;
   const columnWidths = showPlayerActions
-    ? [4, 27, 14, 9, 13, 10, 10, 13]
-    : [4, 31, 15, 9, 14, 13, 14];
+    ? [4, 12, 24, 7, 12, 10, 12, 8, 11]
+    : [4, 13, 27, 7, 13, 11, 14, 11];
 
-  return `<div class="table-wrap players-table-wrap"><table class="${tableClass}"><colgroup>${columnWidths.map(width => `<col style="width:${width}%">`).join('')}</colgroup><thead><tr><th scope="col">#</th><th scope="col">Player's Fullname (Nickname)</th><th scope="col">Category</th><th scope="col">Gender</th><th scope="col">DUPR ID</th><th scope="col">Attendance</th><th scope="col">Match Records</th>${showPlayerActions ? '<th scope="col">Action</th>' : ''}</tr></thead><tbody>${players.map((player, index) => {
+  return `<div class="table-wrap players-table-wrap"><table class="${tableClass}"><colgroup>${columnWidths.map(width => `<col style="width:${width}%">`).join('')}</colgroup><thead><tr><th scope="col">#</th><th scope="col">Player ID</th><th scope="col">Player Fullname</th><th scope="col">Gender</th><th scope="col">Skill Category</th><th scope="col">DUPR ID</th><th scope="col">Matches</th><th scope="col" class="player-attendance-column">Attendance</th>${showPlayerActions ? '<th scope="col">Action</th>' : ''}</tr></thead><tbody>${players.map((player, index) => {
     const stats = playerStats(player);
     const category = categoryName(player.category);
     const categoryClass = `category-${categoryCode(player.category).toLowerCase()}`;
@@ -3354,10 +3734,12 @@ function playersTable(players) {
     const fullDisplayName = `${player.name || 'Unnamed Player'}${player.nickname ? ` (${player.nickname})` : ''}`;
     const registeredOn = formatPlayerRegisteredOn(player);
     const playerId = String(player.cloudId || player.id || '');
+    const publicPlayerId = String(player.ppmId || '—');
     const playerActions = showPlayerActions
       ? `<td><div class="table-actions">${showEditAction ? `<button class="btn btn-sm" type="button" data-player-edit="${escapeHTML(playerId)}">Edit</button>` : ''}${showDeleteAction ? `<button class="btn btn-sm btn-danger" type="button" title="Delete player" data-player-delete="${escapeHTML(playerId)}">${icon('trash')} Delete</button>` : ''}</div></td>`
       : '';
-    return `<tr><td class="player-number">${index + 1}</td><td class="primary-cell"><span class="table-player"><span class="player-avatar">${initials(player.name)}</span><span class="player-name-copy"><span class="player-name-text">${escapeHTML(fullDisplayName)}</span>${registeredOn ? `<span class="player-registered-date">${escapeHTML(registeredOn)}</span>` : ''}</span></span></td><td><span class="player-category-badge ${escapeHTML(categoryClass)}">${escapeHTML(category.toUpperCase())}</span></td><td>${genderCell}</td><td><strong>${escapeHTML(player.duprId || '—')}</strong></td><td class="player-count-cell">${stats.attendance}</td><td class="player-count-cell">${stats.matches}</td>${playerActions}</tr>`;
+    const matchSummaryLabel = `${stats.wins} wins, ${stats.losses} losses, ${stats.matches} total matches`;
+    return `<tr><td class="player-number">${index + 1}</td><td class="player-id-cell"><strong>${escapeHTML(publicPlayerId)}</strong></td><td class="primary-cell"><span class="table-player"><span class="player-avatar">${initials(player.name)}</span><span class="player-name-copy"><span class="player-name-text">${escapeHTML(fullDisplayName)}</span>${registeredOn ? `<span class="player-registered-date">${escapeHTML(registeredOn)}</span>` : ''}</span></span></td><td>${genderCell}</td><td><span class="player-category-badge ${escapeHTML(categoryClass)}">${escapeHTML(category.toUpperCase())}</span></td><td><strong>${escapeHTML(player.duprId || '—')}</strong></td><td class="player-count-cell player-match-summary" title="${escapeHTML(matchSummaryLabel)}" aria-label="${escapeHTML(matchSummaryLabel)}"><span class="player-match-wins">${stats.wins}W</span><span class="player-match-losses">${stats.losses}L</span><span class="player-match-total">(${stats.matches})</span></td><td class="player-count-cell player-attendance-column">${stats.attendance}</td>${playerActions}</tr>`;
   }).join('')}</tbody></table></div>`;
 }
 function renderPlayers() {
@@ -3387,9 +3769,26 @@ function renderPlayers() {
     <section class="panel panel-pad"><div class="panel-heading filter-panel-heading">${panelTitle('Registered Player', 'users')}<div class="toolbar"><select class="select-control" id="playerCategoryFilter"><option value="all">All categories</option>${['Beginner','Novice','Intermediate','Advanced','Expert'].map(cat => `<option value="${cat}" ${state.filters.playerCategory === cat ? 'selected' : ''}>${cat}</option>`).join('')}</select></div></div><div id="playersTableWrap">${playersTable(players)}</div></section>
     <p class="page-note">Player profiles are stored in the existing Registered Player. Register new players through the live session registration page so they enter the real queue.</p></div>`;
 }
+function highlightMatchPlayerName(value) {
+  const name = String(value ?? '');
+  const query = String(state.query || '').trim();
+  if (!query || !name.toLocaleLowerCase().includes(query.toLocaleLowerCase())) return escapeHTML(name);
+
+  // Escape the query before using it as a regular expression, then escape
+  // every rendered text fragment so a searched player name cannot inject HTML.
+  const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const parts = name.split(new RegExp(`(${escapedQuery})`, 'ig'));
+  return parts.map(part => part.toLocaleLowerCase() === query.toLocaleLowerCase()
+    ? `<mark class="match-player-highlight">${escapeHTML(part)}</mark>`
+    : escapeHTML(part)).join('');
+}
 function matchesTable(matches) {
   if (!matches.length) return emptyState('No matches recorded', 'Completed matches saved by the queueing system will appear here.');
-  return `<div class="table-wrap match-records-wrap"><table class="data-table match-records-table"><colgroup><col style="width:15%"><col style="width:9%"><col style="width:13%"><col style="width:16%"><col style="width:16%"><col style="width:9%"><col style="width:10%"><col style="width:12%"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Court</th><th scope="col">Duration</th><th scope="col">Team 1</th><th scope="col">Team 2</th><th scope="col">Result</th><th scope="col">Type</th><th scope="col">Action</th></tr></thead><tbody>${matches.map(match => `<tr><td class="match-date-cell"><strong>${escapeHTML(fmtDate(match.date))}</strong><span class="muted-cell match-time">${escapeHTML(match.timeLabel || match.time || '—')}</span></td><td>${escapeHTML(match.courtName || '—')}</td><td class="match-duration-cell">${escapeHTML(match.durationLabel || '—')}</td><td class="primary-cell match-team-cell">${escapeHTML(match.teamANames.join(' / ') || '—')}</td><td class="primary-cell match-team-cell">${escapeHTML(match.teamBNames.join(' / ') || '—')}</td><td><span class="score-pill">${escapeHTML(match.scoreLabel || '—')}</span></td><td>${match.duprMatch ? '<span class="status-pill dupr">DUPR</span>' : '<span class="status-pill gray">NON-DUPR</span>'}</td><td><div class="table-actions">${match.isScored ? `<button class="btn btn-sm" data-match-edit="${escapeHTML(match.key)}">Edit</button>` : '<button class="btn btn-sm" type="button" disabled title="Only matches with a recorded score can be edited">Edit</button>'}<button class="btn btn-sm btn-danger" type="button" title="Delete match" data-match-delete="${escapeHTML(match.key)}">${icon('trash')} Delete</button></div></td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="table-wrap match-records-wrap"><table class="data-table match-records-table"><colgroup><col style="width:15%"><col style="width:9%"><col style="width:13%"><col style="width:16%"><col style="width:16%"><col style="width:9%"><col style="width:10%"><col style="width:12%"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Court</th><th scope="col">Duration</th><th scope="col">Team 1</th><th scope="col">Team 2</th><th scope="col">Result</th><th scope="col">Type</th><th scope="col">Action</th></tr></thead><tbody>${matches.map(match => {
+    const teamA = asArray(match.teamANames);
+    const teamB = asArray(match.teamBNames);
+    return `<tr><td class="match-date-cell"><strong>${escapeHTML(fmtDate(match.date))}</strong><span class="muted-cell match-time">${escapeHTML(match.timeLabel || match.time || '—')}</span></td><td>${escapeHTML(match.courtName || '—')}</td><td class="match-duration-cell">${escapeHTML(match.durationLabel || '—')}</td><td class="primary-cell match-team-cell">${teamA.length ? teamA.map(highlightMatchPlayerName).join(' / ') : '—'}</td><td class="primary-cell match-team-cell">${teamB.length ? teamB.map(highlightMatchPlayerName).join(' / ') : '—'}</td><td><span class="score-pill">${escapeHTML(match.scoreLabel || '—')}</span></td><td>${match.duprMatch ? '<span class="status-pill dupr">DUPR</span>' : '<span class="status-pill gray">NON-DUPR</span>'}</td><td><div class="table-actions">${match.isScored ? `<button class="btn btn-sm" data-match-edit="${escapeHTML(match.key)}">Edit</button>` : '<button class="btn btn-sm" type="button" disabled title="Only matches with a recorded score can be edited">Edit</button>'}<button class="btn btn-sm btn-danger" type="button" title="Delete match" data-match-delete="${escapeHTML(match.key)}">${icon('trash')} Delete</button></div></td></tr>`;
+  }).join('')}</tbody></table></div>`;
 }
 function filteredMatchRecords() {
   const selectedSessionId = currentRankingSessionId();
@@ -3451,16 +3850,273 @@ function renderMatches() {
     <section class="panel panel-pad"><div class="panel-heading filter-panel-heading">${panelTitle('All Match Records', 'trophy')}<div class="toolbar">${rankingSessionFilterMarkup(currentRankingSessionId())}<div class="match-type-filter" data-active="${escapeHTML(matchType)}" role="group" aria-label="Filter match records by type"><button class="match-type-option" type="button" data-match-type-filter="all" aria-pressed="${matchType === 'all'}">ALL</button><button class="match-type-option" type="button" data-match-type-filter="dupr" aria-pressed="${matchType === 'dupr'}">DUPR</button><button class="match-type-option" type="button" data-match-type-filter="non-dupr" aria-pressed="${matchType === 'non-dupr'}">NON-DUPR</button></div></div></div><div id="matchRecordsTableWrap">${matchesTable(matches)}</div></section>
     <p class="page-note">Match creation and player lineups remain in the original Queueing page, which updates this history automatically.</p></div>`;
 }
+function rankingDurationSeconds(match) {
+  const rawValue = match?.raw?.duration ?? match?.duration ?? '';
+  const raw = String(rawValue ?? '').trim();
+  let seconds = NaN;
+  let matchParts = raw.match(/^(\d+):(\d{1,2}):(\d{1,2})$/);
+  if (matchParts) seconds = Number(matchParts[1]) * 3600 + Number(matchParts[2]) * 60 + Number(matchParts[3]);
+  if (!Number.isFinite(seconds)) {
+    matchParts = raw.match(/^(\d+):(\d{1,2})$/);
+    if (matchParts) seconds = Number(matchParts[1]) * 60 + Number(matchParts[2]);
+  }
+  if (!Number.isFinite(seconds) && /^\d+(?:\.\d+)?$/.test(raw)) seconds = Number(raw);
+  if (!Number.isFinite(seconds)) {
+    const hours = raw.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hours?)/i);
+    const minutes = raw.match(/(\d+(?:\.\d+)?)\s*(?:m|min|mins|minutes?)/i);
+    const remaining = raw.match(/(\d+(?:\.\d+)?)\s*(?:s|sec|secs|seconds?)/i);
+    if (hours || minutes || remaining) seconds = (Number(hours?.[1]) || 0) * 3600 + (Number(minutes?.[1]) || 0) * 60 + (Number(remaining?.[1]) || 0);
+  }
+  // Some legacy match records stored a placeholder such as 00:00 even though
+  // their start/end timestamps are valid. Prefer the real elapsed timestamps
+  // whenever the parsed duration is missing or zero.
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    const start = dateObj(match?.raw?.startedAt ?? match?.startedAt);
+    const end = dateObj(match?.raw?.endedAt ?? match?.endedAt);
+    if (start && end && !Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) {
+      const timestampDuration = Math.floor((end.getTime() - start.getTime()) / 1000);
+      if (timestampDuration > 0) seconds = timestampDuration;
+    }
+  }
+  return Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
+}
+function rankingDurationLabel(seconds) {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0));
+  if (!total) return '—';
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const remainder = total % 60;
+  if (hours) return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
+  if (minutes) return `${minutes}m`;
+  return `${remainder}s`;
+}
+function rankingCheckInLabel(value) {
+  if (value === null || value === undefined || value === '') return '—';
+  const text = String(value).trim();
+  if (!text) return '—';
+  if (/^\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?$/i.test(text)) return sessionClockLabel(text);
+  let date;
+  if (typeof value === 'number' || /^\d{10,13}$/.test(text)) {
+    const numeric = Number(value);
+    date = new Date(numeric < 1000000000000 ? numeric * 1000 : numeric);
+  } else {
+    date = new Date(text);
+  }
+  return date && !Number.isNaN(date.getTime())
+    ? new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true }).format(date)
+    : '—';
+}
+function rankingMatchContainsPlayer(player, match, queueIdsBySession = null) {
+  const nameKeys = new Set([player?.name, ...(Array.isArray(player?.nameAliases) ? player.nameAliases : [])]
+    .map(normalizeName).filter(Boolean));
+  const playerPpmIds = new Set([
+    player?.ppmId,
+    player?.registeredPlayerId
+  ].map(value => String(value ?? '').trim().toUpperCase()).filter(value => /^PPM-\d{4,}$/.test(value)));
+  const playerDuprIds = new Set([player?.duprId, player?.duprID, player?.dupr_id]
+    .map(normalizeDuprId).filter(Boolean));
+  const playerCloudIds = new Set([
+    player?.cloudId,
+    player?.registeredCloudId,
+    player?.registrationCloudId,
+    player?.id
+  ].map(value => String(value ?? '').trim()).filter(Boolean));
+
+  const raw = match?.raw || {};
+  const snapshots = [...asArray(raw.team1Players), ...asArray(raw.team2Players)];
+  const teamNames = [...asArray(match?.teamANames), ...asArray(match?.teamBNames)];
+
+  // PPM ID is the permanent registered-player identity. Prefer it over names,
+  // nicknames, queue-local IDs, or DUPR values when a historical snapshot has it.
+  const snapshotPpmIds = snapshots.map(snapshot => String(snapshot?.ppmId || snapshot?.registeredPlayerId || '').trim().toUpperCase()).filter(Boolean);
+  if (snapshotPpmIds.some(id => playerPpmIds.has(id))) return true;
+
+  const snapshotMatchesPlayer = snapshot => {
+    if (!snapshot || typeof snapshot !== 'object') return false;
+    const snapshotPpmId = String(snapshot.ppmId || snapshot.registeredPlayerId || '').trim().toUpperCase();
+    if (snapshotPpmId) return playerPpmIds.has(snapshotPpmId);
+
+    const snapshotCloudIds = [
+      snapshot.registeredCloudId,
+      snapshot.registrationCloudId,
+      snapshot.cloudId,
+      snapshot.playerId
+    ].map(value => String(value ?? '').trim()).filter(Boolean);
+    if (snapshotCloudIds.some(id => playerCloudIds.has(id))) return true;
+
+    const snapshotDuprIds = [snapshot.duprId, snapshot.duprID, snapshot.dupr_id, snapshot.dupr]
+      .map(normalizeDuprId).filter(Boolean);
+    if (snapshotDuprIds.length) {
+      const snapshotGender = normalizeName(snapshot.gender || snapshot.sex);
+      const playerGender = normalizeName(player?.gender || player?.sex);
+      const genderConflicts = snapshotGender && playerGender && snapshotGender !== playerGender;
+      if (!genderConflicts && playerDuprIds.size) {
+        // A populated DUPR ID is authoritative when it agrees with gender.
+        // Do not fall through to a same-name player with another DUPR ID.
+        return snapshotDuprIds.some(id => playerDuprIds.has(id));
+      }
+      // If the snapshot DUPR value contradicts gender (or this profile has no
+      // DUPR value), allow a unique exact historical name to resolve it.
+    }
+
+    const snapshotName = normalizeName(snapshot.name);
+    return !!snapshotName && nameKeys.has(snapshotName);
+  };
+  if (snapshots.some(snapshotMatchesPlayer)) return true;
+  // Team-name fallback is reserved for legacy logs without player snapshots.
+  if (!snapshots.length && teamNames.some(name => nameKeys.has(normalizeName(name)))) return true;
+
+  // Legacy queue matches often store only queue-local IDs in team1Ids /
+  // team2Ids. The archived session roster is the authoritative crosswalk from
+  // those queue IDs to the registered player, so resolve within this exact
+  // session (never globally, where queue-local IDs can be reused).
+  const sessionId = String(match?.sessionId || '').trim();
+  if (!sessionId) return false;
+
+  const matchQueueIds = new Set([
+    ...asArray(match?.teamA),
+    ...asArray(match?.teamB),
+    ...asArray(raw.team1Ids),
+    ...asArray(raw.team2Ids)
+  ].map(value => String(value ?? '').trim()).filter(Boolean));
+  if (!matchQueueIds.size) return false;
+
+  // Build the player-to-queue-ID crosswalk only once per session while a
+  // player's total duration is being calculated across many match records.
+  let attendeeQueueIds = queueIdsBySession?.get(sessionId);
+  if (!attendeeQueueIds) {
+    attendeeQueueIds = new Set();
+    const session = asArray(state.data?.sessions).find(item => String(item?.id || '') === sessionId);
+    for (const attendee of asArray(session?.attendees)) {
+      const attendeeCloudIds = [
+        attendee?.registeredCloudId,
+        attendee?.registrationCloudId,
+        attendee?.cloudId,
+        attendee?.playerId
+      ].map(value => String(value ?? '').trim()).filter(Boolean);
+      const attendeePpmId = String(attendee?.ppmId || attendee?.registeredPlayerId || '').trim().toUpperCase();
+      const attendeeDuprIds = [attendee?.duprId, attendee?.duprID, attendee?.dupr_id]
+        .map(normalizeDuprId).filter(Boolean);
+      const attendeeNames = [attendee?.name, attendee?.playerName, attendee?.displayName]
+        .map(normalizeName).filter(Boolean);
+
+      const attendeeGender = normalizeName(attendee?.gender || attendee?.sex);
+      const playerGender = normalizeName(player?.gender || player?.sex);
+      const attendeeGenderConflicts = attendeeGender && playerGender && attendeeGender !== playerGender;
+      let attendeeDuprMatches = attendeeDuprIds.some(id => playerDuprIds.has(id));
+      if (attendeeDuprIds.length && playerDuprIds.size && !attendeeGenderConflicts && !attendeeDuprMatches) {
+        attendeeDuprMatches = false;
+      }
+      let belongsToPlayer = attendeePpmId
+        ? playerPpmIds.has(attendeePpmId)
+        : attendeeCloudIds.some(id => playerCloudIds.has(id))
+          || (!attendeeGenderConflicts && attendeeDuprMatches)
+          || ((!attendeeDuprIds.length || attendeeGenderConflicts || !playerDuprIds.size) && attendeeNames.some(name => nameKeys.has(name)));
+
+      // Imported DUPR profiles may have a full current name (e.g. "Angie
+      // Espida") while older Queueing logs only saved the player's short
+      // registered name ("Angie"). Resolve that old queue identity through
+      // the nickname only when category and gender agree and the nickname
+      // identifies exactly one registered profile in that category/gender.
+      // This avoids assigning another player's matches when nicknames collide.
+      if (!belongsToPlayer) {
+        const nicknameKey = normalizeName(player?.nickname);
+        const attendeeNameKey = attendeeNames[0] || '';
+        const playerCategoryKey = categoryCode(player?.category);
+        const playerGenderKey = normalizeName(player?.gender);
+        if (nicknameKey && attendeeNameKey === nicknameKey && playerCategoryKey && playerGenderKey) {
+          const nicknameCandidates = asArray(state.data?.players).filter(candidate =>
+            normalizeName(candidate?.nickname) === nicknameKey
+            && categoryCode(candidate?.category) === playerCategoryKey
+            && normalizeName(candidate?.gender) === playerGenderKey
+          );
+          const candidateIdentityKeys = new Set(nicknameCandidates.map(candidate =>
+            normalizeDuprId(candidate?.duprId || candidate?.duprID || candidate?.dupr_id)
+            || String(candidate?.cloudId || candidate?.registeredCloudId || candidate?.id || normalizeName(candidate?.name))
+          ));
+          belongsToPlayer = candidateIdentityKeys.size === 1
+            && nicknameCandidates.some(candidate =>
+              normalizeDuprId(candidate?.duprId || candidate?.duprID || candidate?.dupr_id) === [...playerDuprIds][0]
+              || String(candidate?.cloudId || candidate?.registeredCloudId || candidate?.id || '') === String(player?.cloudId || player?.registeredCloudId || player?.registrationCloudId || player?.id || '')
+              || normalizeName(candidate?.name) === normalizeName(player?.name)
+            );
+        }
+      }
+      if (!belongsToPlayer) continue;
+
+      [attendee?.id, attendee?._attendanceKey].forEach(value => {
+        const id = String(value ?? '').trim();
+        if (!id) return;
+        attendeeQueueIds.add(id);
+        if (id.startsWith('id:')) attendeeQueueIds.add(id.slice(3));
+      });
+    }
+    if (queueIdsBySession instanceof Map) queueIdsBySession.set(sessionId, attendeeQueueIds);
+  }
+
+  return [...attendeeQueueIds].some(id => matchQueueIds.has(id));
+}
+function rankingSessionPlayerMetrics(player, session = null) {
+  const nameKeys = new Set([player?.name, ...(Array.isArray(player?.nameAliases) ? player.nameAliases : [])].map(normalizeName).filter(Boolean));
+  const sessionId = session ? String(session.id) : 'all';
+  const queueIdsBySession = new Map();
+  const playedMatches = asArray(state.data?.matches).filter(match => {
+    if (sessionId !== 'all' && String(match?.sessionId || '') !== sessionId) return false;
+    return rankingMatchContainsPlayer(player, match, queueIdsBySession);
+  });
+  const gameDurationSeconds = playedMatches.reduce((total, match) => total + rankingDurationSeconds(match), 0);
+  let checkInValue = null;
+  if (session) {
+    const profileIds = new Set([player?.cloudId, player?.registeredCloudId, player?.registrationCloudId, player?.id]
+      .map(value => String(value ?? '').trim()).filter(Boolean));
+    const playerPpmId = String(player?.ppmId || player?.registeredPlayerId || '').trim().toUpperCase();
+    const playerDuprId = String(player?.duprId || player?.duprID || player?.dupr_id || '').trim().toUpperCase();
+    const attendee = asArray(session.attendees).find(person => {
+      const attendeeIds = [person?.registeredCloudId, person?.registrationCloudId, person?.playerId, person?.cloudId]
+        .map(value => String(value ?? '').trim()).filter(Boolean);
+      const attendeePpmId = String(person?.ppmId || person?.registeredPlayerId || '').trim().toUpperCase();
+      const attendeeDuprId = String(person?.duprId || person?.duprID || person?.dupr_id || '').trim().toUpperCase();
+      if (attendeePpmId) return !!playerPpmId && attendeePpmId === playerPpmId;
+      if (attendeeIds.some(id => profileIds.has(id))) return true;
+      const attendeeGender = normalizeName(person?.gender || person?.sex);
+      const playerGender = normalizeName(player?.gender || player?.sex);
+      const genderConflicts = attendeeGender && playerGender && attendeeGender !== playerGender;
+      if (playerDuprId && attendeeDuprId && !genderConflicts) return playerDuprId === attendeeDuprId;
+      return nameKeys.has(normalizeName(person?.name || person?.playerName || person?.displayName));
+    });
+    checkInValue = attendee?.checkInTimestamp ?? attendee?.checkedInAt ?? attendee?.checkInAt ?? attendee?.checkinAt ?? attendee?.queuedAt ?? attendee?.checkInTime ?? attendee?.checkinTime ?? null;
+  }
+  return {
+    gameDurationSeconds,
+    gameDurationLabel: rankingDurationLabel(gameDurationSeconds),
+    checkInTimeLabel: session ? rankingCheckInLabel(checkInValue) : '',
+    showCheckInTime: !!session
+  };
+}
+function rankingGenderIcon(player) {
+  const gender = String(player?.gender || '').trim().toLowerCase();
+  if (gender === 'female' || gender === 'f') {
+    return '<svg class="ranking-gender-icon gender-female" viewBox="0 0 24 24" role="img" aria-label="Female" title="Female"><circle cx="11" cy="8.5" r="5.5"></circle><path d="M11 14v7m-3.5-3.5h7"></path></svg>';
+  }
+  if (gender === 'male' || gender === 'm') {
+    return '<svg class="ranking-gender-icon gender-male" viewBox="0 0 24 24" role="img" aria-label="Male" title="Male"><circle cx="9" cy="15" r="5.5"></circle><path d="m13 11 7-7m-5 0h5v5"></path></svg>';
+  }
+  return '';
+}
 function rankingRowMarkup(player, index) {
   const stats = player.rankingStats || playerStats(player);
   const rate = stats.matches ? `${Math.round(stats.wins / stats.matches * 100)}%` : '—';
-  const rank = ['🥇', '🥈', '🥉'][index] || `#${index + 1}`;
-  const rankLabel = `Rank ${index + 1}`;
+  const rankNumber = Number(player.rankingPosition) || index + 1;
+  const rank = ['🥇', '🥈', '🥉'][rankNumber - 1] || `#${rankNumber}`;
+  const rankLabel = `Rank ${rankNumber}`;
   const playerName = player.name || 'Unnamed Player';
-  const fullDisplayName = `${playerName}${player.nickname ? ` (${player.nickname})` : ''}`;
+  const genderIcon = rankingGenderIcon(player);
+  const nicknameMarkup = player.nickname ? `<span class="ranking-player-nickname">(${escapeHTML(player.nickname)})</span>` : '';
+  const ppmIdMarkup = player.ppmId ? `<small class="ranking-player-id">${escapeHTML(player.ppmId)}</small>` : '';
   const category = categoryName(player.category);
   const categoryClass = `category-${categoryCode(player.category).toLowerCase()}`;
-  return `<tr><td class="ranking-rank-cell"><span class="ranking-rank-mark" aria-label="${rankLabel}">${rank}</span></td><td class="primary-cell ranking-player-cell"><span class="ranking-player-name">${escapeHTML(fullDisplayName)}</span></td><td><span class="player-category-badge ${escapeHTML(categoryClass)}">${escapeHTML(category.toUpperCase())}</span></td><td class="ranking-stat-cell"><strong>${stats.wins}</strong></td><td class="ranking-stat-cell">${stats.losses}</td><td class="ranking-stat-cell">${stats.matches}</td><td class="ranking-stat-cell">${rate}</td><td class="ranking-dupr-cell"><strong>${escapeHTML(player.duprId || '-')}</strong></td></tr>`;
+  const checkInCell = player.showCheckInTime ? `<td class="ranking-checkin-cell">${escapeHTML(player.checkInTimeLabel || '—')}</td>` : '';
+  return `<tr><td class="ranking-rank-cell"><span class="ranking-rank-mark" aria-label="${rankLabel}">${rank}</span></td><td class="primary-cell ranking-player-cell"><span class="ranking-player-name"><span class="ranking-player-line"><span class="ranking-player-full-name">${escapeHTML(playerName)}</span>${nicknameMarkup}${genderIcon}</span>${ppmIdMarkup}</span></td><td><span class="player-category-badge ${escapeHTML(categoryClass)}">${escapeHTML(category.toUpperCase())}</span></td><td class="ranking-dupr-cell"><strong>${escapeHTML(player.duprId || '-')}</strong></td><td class="ranking-duration-cell">${escapeHTML(player.gameDurationLabel || '—')}</td>${checkInCell}<td class="ranking-stat-cell"><strong>${stats.wins}</strong></td><td class="ranking-stat-cell">${stats.losses}</td><td class="ranking-stat-cell">${stats.matches}</td><td class="ranking-stat-cell ranking-win-rate-cell">${rate}</td></tr>`;
 }
 function appendRankingRowsInChunks(token, cursor = 0) {
   const batchSize = 60;
@@ -3490,7 +4146,8 @@ function appendRankingRowsInChunks(token, cursor = 0) {
     }
 
     if (!players.length) {
-      stagedTbody.innerHTML = '<tr><td colspan="8" class="ranking-empty">No ranking data yet. Rankings will appear when players have saved match results.</td></tr>';
+      const columnCount = currentRankingSessionId() === 'all' ? 9 : 10;
+      stagedTbody.innerHTML = `<tr><td colspan="${columnCount}" class="ranking-empty">No ranking data yet. Rankings will appear when players have saved match results.</td></tr>`;
     }
     currentTbody.replaceWith(stagedTbody);
     $('#rankingsTableWrap')?.setAttribute('aria-busy', 'false');
@@ -3565,26 +4222,36 @@ function getRankingPlayersForCurrentView() {
   const selectedSessionId = currentRankingSessionId();
   let players;
   if (selectedSessionId === 'all') {
-    players = getOverallRankedPlayers();
+    players = getOverallRankedPlayers().map((player, index) => ({
+      ...player,
+      rankingPosition: index + 1,
+      ...rankingSessionPlayerMetrics(player)
+    }));
   } else {
     const session = (state.data?.sessions || []).find(item => String(item.id) === selectedSessionId);
-    players = session ? buildSessionRanking(session).map(entry => {
-      const profile = state.data.players.find(player => normalizeName(player.name) === normalizeName(entry.name)) || {};
-      return {
+    players = session ? buildSessionRanking(session).map((entry, index) => {
+      const profile = getCanonicalRankProfileForName(entry.name) || {};
+      const nameKeys = [entry.name, ...(Array.isArray(profile.nameAliases) ? profile.nameAliases : [])].map(normalizeName);
+      const attendee = asArray(session.attendees).find(person => nameKeys.includes(normalizeName(person?.name || person?.playerName || person?.displayName)));
+      const rankingPlayer = {
         ...profile,
-        name: entry.name,
-        nickname: entry.nickname || profile.nickname || '',
-        category: entry.category || profile.category || 'Unspecified',
-        duprId: profile.duprId || '',
+        name: profile.name || entry.name,
+        nickname: profile.nickname || entry.nickname || attendee?.nickname || '',
+        gender: profile.gender || entry.gender || attendee?.gender || '',
+        category: profile.category && profile.category !== 'Unspecified' ? profile.category : (entry.category || attendee?.category || 'Unspecified'),
+        duprId: profile.duprId || entry.duprId || attendee?.duprId || '',
+        cloudId: profile.cloudId || profile.id || attendee?.registeredCloudId || attendee?.cloudId || '',
+        registeredCloudId: profile.registeredCloudId || profile.cloudId || profile.id || attendee?.registeredCloudId || '',
+        ppmId: profile.ppmId || attendee?.ppmId || '',
+        rankingPosition: index + 1,
         rankingStats: {
           wins: entry.wins,
           losses: entry.losses,
           matches: entry.matches,
-          attendance: (session.attendees || []).some(person =>
-            [entry.name, ...(Array.isArray(profile.nameAliases) ? profile.nameAliases : [])].some(value => normalizeName(value) === normalizeName(person.name))
-          ) ? 1 : 0
+          attendance: attendee ? 1 : 0
         }
       };
+      return { ...rankingPlayer, ...rankingSessionPlayerMetrics(rankingPlayer, session) };
     }) : [];
   }
   return visibleRows(players.filter(player => state.filters.rankingCategory === 'all' || player.category === state.filters.rankingCategory));
@@ -3609,10 +4276,21 @@ function scheduleRankingsPage() {
 function renderRankings() {
   state.rankingRenderPlayers = [];
   const selectedSessionId = currentRankingSessionId();
-  const rankingPageActions = menuActionVisible('rankingsExport') ? `<button class="btn" type="button" data-action="export-rankings">${icon('download')} Export</button>` : '';
+  const rankingExportAction = menuActionVisible('rankingsExport') ? `<button class="btn" type="button" data-action="export-rankings">${icon('download')} Export</button>` : '';
+  const rankingImageAction = selectedSessionId !== 'all'
+    ? `<button class="btn ranking-download-image" type="button" data-action="download-ranking-image" title="Download the selected session's top 10 ranking positions as an image">${icon('download')} Download Image</button>`
+    : '';
+  const rankingPageActions = rankingExportAction || rankingImageAction
+    ? `<div class="ranking-header-actions">${rankingExportAction}${rankingImageAction}</div>`
+    : '';
+  const checkInColumn = selectedSessionId !== 'all';
+  const rankingColWidths = checkInColumn
+    ? ['7%','19%','11%','10%','13%','12%','7%','7%','7%','7%']
+    : ['8%','21%','12%','11%','16%','8%','8%','8%','8%'];
+  const rankingHeaders = ['Rank','Player','Skill Category','DUPR ID','Game Duration', ...(checkInColumn ? ['Check-in Time'] : []), 'Wins','Losses','Matches','Win rate'];
   return `<div class="page-stack">${pageHeading('HUSAY DINKERS / LEADERBOARD', 'Player Rankings', 'Rank players using their wins, losses, total matches and win rate from the existing system.', rankingPageActions)}
     <div class="metric-grid"><div class="metric-tile"><span>Players ranked</span>${metricCount('rankings', 'players-ranked', getUniqueRankablePlayers().filter(player => !player.historicalOnly).length, 'rankingPlayerCount')}</div><div class="metric-tile"><span>Matches recorded</span>${metricCount('rankings', 'matches-recorded', state.data.matches.length)}</div><div class="metric-tile"><span>Attendance entries</span>${metricCount('rankings', 'attendance-entries', countAttendanceEntries())}</div><div class="metric-tile"><span>DUPR IDs recorded</span>${metricCount('rankings', 'dupr-ids-recorded', getUniqueRankablePlayers().filter(player => player.duprId).length)}</div></div>
-    <section class="panel panel-pad"><div class="panel-heading filter-panel-heading">${panelTitle('Community Leaderboard', 'trophy')}<div class="toolbar">${rankingSessionFilterMarkup(selectedSessionId)}<select class="select-control" id="rankingCategoryFilter"><option value="all">All categories</option>${['Beginner','Novice','Intermediate','Advanced','Expert'].map(cat => `<option value="${cat}" ${state.filters.rankingCategory === cat ? 'selected' : ''}>${cat}</option>`).join('')}</select></div></div><div class="table-wrap rankings-table-wrap" id="rankingsTableWrap" aria-busy="true"><table class="data-table rankings-table"><colgroup><col style="width:8%"><col style="width:25%"><col style="width:15%"><col style="width:8%"><col style="width:8%"><col style="width:9%"><col style="width:11%"><col style="width:16%"></colgroup><thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Category</th><th scope="col">Wins</th><th scope="col">Losses</th><th scope="col">Matches</th><th scope="col">Win rate</th><th scope="col">DUPR ID</th></tr></thead><tbody id="rankingTableBody"><tr><td colspan="8" class="ranking-loading-row">Preparing player rankings…</td></tr></tbody></table></div></section>
+    <section class="panel panel-pad"><div class="panel-heading filter-panel-heading">${panelTitle('Community Leaderboard', 'trophy')}<div class="toolbar rankings-toolbar">${rankingSessionFilterMarkup(selectedSessionId)}<select class="select-control" id="rankingCategoryFilter"><option value="all">All categories</option>${['Beginner','Novice','Intermediate','Advanced','Expert'].map(cat => `<option value="${cat}" ${state.filters.rankingCategory === cat ? 'selected' : ''}>${cat}</option>`).join('')}</select></div></div><div class="table-wrap rankings-table-wrap" id="rankingsTableWrap" aria-busy="true"><table class="data-table rankings-table${checkInColumn ? ' has-checkin-column' : ''}"><colgroup>${rankingColWidths.map(width => `<col style="width:${width}">`).join('')}</colgroup><thead><tr>${rankingHeaders.map(header => `<th scope="col"${header === 'Win rate' ? ' class="ranking-win-rate-heading"' : ''}>${header}</th>`).join('')}</tr></thead><tbody id="rankingTableBody"><tr><td colspan="${checkInColumn ? 10 : 9}" class="ranking-loading-row">Preparing player rankings…</td></tr></tbody></table></div></section>
     <p class="page-note">DUPR ID is shown as an identifier only. This dashboard does not treat a DUPR ID as a numeric DUPR rating.</p></div>`;
 }
 function renderCourts() {
@@ -4769,7 +5447,161 @@ function exportDuprMatches() {
 }
 function exportRankings() {
   const players = getRankingPlayersForCurrentView();
-  downloadCSV('husay-dinkers-rankings.csv', ['Rank', 'Player', 'Category', 'Wins', 'Losses', 'Matches', 'Attendance', 'DUPR ID'], players.map((player, index) => { const s = player.rankingStats || playerStats(player); return [index + 1, player.name, player.category, s.wins, s.losses, s.matches, s.attendance, player.duprId]; }));
+  const showCheckInTime = currentRankingSessionId() !== 'all';
+  const headers = ['Rank', 'Player', 'Nickname', 'Gender', 'Category', 'DUPR ID', 'Game Duration', ...(showCheckInTime ? ['Check-in Time'] : []), 'Wins', 'Losses', 'Matches', 'Win Rate', 'Attendance'];
+  downloadCSV('husay-dinkers-rankings.csv', headers, players.map((player, index) => {
+    const stats = player.rankingStats || playerStats(player);
+    const rate = stats.matches ? `${Math.round(stats.wins / stats.matches * 100)}%` : '—';
+    return [player.rankingPosition || index + 1, player.name, player.nickname, player.gender, player.category, player.duprId, player.gameDurationLabel || '—', ...(showCheckInTime ? [player.checkInTimeLabel || '—'] : []), stats.wins, stats.losses, stats.matches, rate, stats.attendance];
+  }));
+}
+function downloadRankingSessionImage() {
+  const sessionId = currentRankingSessionId();
+  if (sessionId === 'all') {
+    toast('Choose a session first to download its ranking image.', 'error');
+    return;
+  }
+  const session = asArray(state.data?.sessions).find(item => String(item.id) === sessionId);
+  if (!session) {
+    toast('The selected session could not be found. Refresh and try again.', 'error');
+    return;
+  }
+  const players = getRankingPlayersForCurrentView()
+    .filter(player => Number(player.rankingPosition) >= 1 && Number(player.rankingPosition) <= 10)
+    .slice(0, 10);
+  if (!players.length) {
+    toast('No ranked players from 1 to 10 match the current filters.', 'error');
+    return;
+  }
+
+  const width = 1480;
+  const padding = 48;
+  const rowHeight = 72;
+  const headerHeight = 278;
+  const footerHeight = 76;
+  const height = headerHeight + players.length * rowHeight + footerHeight;
+  const pixelRatio = 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = width * pixelRatio;
+  canvas.height = height * pixelRatio;
+  const context = canvas.getContext('2d');
+  if (!context) {
+    toast('Your browser could not create the ranking image.', 'error');
+    return;
+  }
+  context.scale(pixelRatio, pixelRatio);
+  context.fillStyle = '#f3f7f1';
+  context.fillRect(0, 0, width, height);
+  context.fillStyle = '#174d2b';
+  context.fillRect(0, 0, width, 206);
+  context.fillStyle = '#d8f0d8';
+  context.font = '700 17px Arial, sans-serif';
+  context.fillText('PICKLE POINT MATCH', padding, 48);
+  context.fillStyle = '#ffffff';
+  context.font = '800 42px Arial, sans-serif';
+  context.fillText('PLAYER RANKINGS', padding, 108);
+  context.font = '600 20px Arial, sans-serif';
+  context.fillStyle = '#e3f0e3';
+  const sessionTitle = rankingSessionTitle(session);
+  context.fillText(sessionTitle.length > 68 ? `${sessionTitle.slice(0, 65)}…` : sessionTitle, padding, 148, width - padding * 2);
+  context.font = '500 16px Arial, sans-serif';
+  context.fillStyle = '#c6dfc8';
+  context.fillText(`${sessionDateLabel(session)}  •  TOP ${players.length}  •  ${rankingSessionType(session)}`, padding, 179);
+
+  const columns = [
+    { title: 'RANK', x: 54, width: 65 },
+    { title: 'PLAYER', x: 132, width: 330 },
+    { title: 'CATEGORY', x: 480, width: 170 },
+    { title: 'DUPR ID', x: 665, width: 130 },
+    { title: 'GAME DURATION', x: 810, width: 165 },
+    { title: 'CHECK-IN', x: 990, width: 150 },
+    { title: 'W / L', x: 1155, width: 105 },
+    { title: 'MATCHES', x: 1275, width: 80 },
+    { title: 'WIN RATE', x: 1370, width: 90 }
+  ];
+  const tableTop = 222;
+  context.fillStyle = '#e7eee4';
+  context.fillRect(padding, tableTop, width - padding * 2, 48);
+  context.fillStyle = '#607063';
+  context.font = '700 13px Arial, sans-serif';
+  columns.forEach(column => context.fillText(column.title, column.x, tableTop + 30, column.width));
+
+  players.forEach((player, index) => {
+    const y = tableTop + 48 + index * rowHeight;
+    context.fillStyle = index % 2 === 0 ? '#ffffff' : '#f9fbf8';
+    context.fillRect(padding, y, width - padding * 2, rowHeight);
+    context.strokeStyle = '#e9eee7';
+    context.beginPath();
+    context.moveTo(padding, y + rowHeight);
+    context.lineTo(width - padding, y + rowHeight);
+    context.stroke();
+    const stats = player.rankingStats || playerStats(player);
+    const rate = stats.matches ? `${Math.round(stats.wins / stats.matches * 100)}%` : '—';
+    const rankNumber = Number(player.rankingPosition) || index + 1;
+    const displayName = String(player.name || 'Unnamed Player');
+    const displayNickname = String(player.nickname || '').trim();
+    context.fillStyle = rankNumber <= 3 ? '#1b6a38' : '#425348';
+    context.font = rankNumber <= 3 ? '800 22px Arial, sans-serif' : '700 18px Arial, sans-serif';
+    context.fillText(`#${rankNumber}`, columns[0].x, y + 42, columns[0].width);
+    context.fillStyle = '#26372b';
+    context.font = '700 17px Arial, sans-serif';
+    context.fillText(displayName, columns[1].x, y + (displayNickname ? 31 : 42), columns[1].width);
+    if (displayNickname) {
+      context.fillStyle = '#7a887d';
+      context.font = '500 13px Arial, sans-serif';
+      context.fillText(`(${displayNickname})`, columns[1].x, y + 51, columns[1].width);
+    }
+    context.fillStyle = '#536458';
+    context.font = '600 14px Arial, sans-serif';
+    context.fillText(categoryName(player.category), columns[2].x, y + 42, columns[2].width);
+    context.font = '700 14px Arial, sans-serif';
+    context.fillText(player.duprId || '—', columns[3].x, y + 42, columns[3].width);
+    context.font = '600 14px Arial, sans-serif';
+    context.fillText(player.gameDurationLabel || '—', columns[4].x, y + 42, columns[4].width);
+    context.fillText(player.checkInTimeLabel || '—', columns[5].x, y + 42, columns[5].width);
+    context.font = '700 15px Arial, sans-serif';
+    context.fillText(`${stats.wins}W / ${stats.losses}L`, columns[6].x, y + 42, columns[6].width);
+    context.fillText(String(stats.matches), columns[7].x, y + 42, columns[7].width);
+    context.fillStyle = '#1d713e';
+    context.fillText(rate, columns[8].x, y + 42, columns[8].width);
+  });
+
+  const footerY = tableTop + 48 + players.length * rowHeight + 42;
+  context.fillStyle = '#758278';
+  context.font = '500 13px Arial, sans-serif';
+  context.fillText('Session leaderboard • Showing ranked positions 1–10 only', padding, footerY);
+  context.fillText('PICKLE POINT MATCH', width - padding - 190, footerY);
+
+  const safeSessionName = sessionTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'session';
+  const fileName = `pickle-point-match-ranking-${safeSessionName}.png`;
+  const downloadUrl = dataUrl => {
+    const link = document.createElement('a');
+    link.href = dataUrl;
+    link.download = fileName;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    toast(`Downloaded the top ${players.length} ranking positions for this session.`);
+  };
+  if (typeof canvas.toBlob === 'function') {
+    canvas.toBlob(blob => {
+      if (!blob) {
+        downloadUrl(canvas.toDataURL('image/png'));
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast(`Downloaded the top ${players.length} ranking positions for this session.`);
+    }, 'image/png');
+  } else {
+    downloadUrl(canvas.toDataURL('image/png'));
+  }
 }
 function reportDisplayValue(value, fallback = '—') {
   if (value === null || value === undefined) return fallback;
@@ -4832,7 +5664,7 @@ function menuActionFilterModalMarkup() {
     <section class="menu-action-filter-group" aria-labelledby="menuActionGroup-${group.page}">
       <div class="menu-action-filter-heading"><h3 id="menuActionGroup-${group.page}">${escapeHTML(group.title)}</h3><span>${group.actions.length} action${group.actions.length === 1 ? '' : 's'}</span></div>
       <div class="menu-action-chip-list">${group.actions.map(action => `
-        <label class="menu-action-chip">
+        <label class="menu-action-chip" data-checked="${visibility[action.key] ? 'true' : 'false'}">
           <input type="checkbox" data-menu-action-toggle="${action.key}" ${visibility[action.key] ? 'checked' : ''}>
           <span class="menu-action-chip-check" aria-hidden="true">${icon('check')}</span>
           <span class="menu-action-chip-label">${escapeHTML(action.label)}</span>
@@ -4854,27 +5686,47 @@ function openMenuActionFilters() {
 }
 async function saveMenuActionFilters(button) {
   const root = $('#modalRoot');
-  const submitted = Object.fromEntries($$('[data-menu-action-toggle]', root).map(input => [input.dataset.menuActionToggle, input.checked]));
+  const toggles = $$('[data-menu-action-toggle]', root);
+  const submitted = Object.fromEntries(toggles.map(input => [input.dataset.menuActionToggle, input.checked === true]));
   const visibility = normalizeMenuActionVisibility(submitted);
   if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
   try {
-    const response = await api('/api/organizer-settings', {
+    await api('/api/organizer-settings', {
       method: 'PATCH',
       body: JSON.stringify({ menuActionVisibility: visibility })
     });
+
+    // Read the values back from the server before closing the dialog. This
+    // catches an older backend deployment or a persistence failure instead
+    // of displaying a false “saved” message and silently hiding the Edit action.
+    const verification = await api('/api/organizer-settings');
+    const savedVisibility = normalizeMenuActionVisibility(verification.organizer?.menuActionVisibility);
+    const mismatch = MENU_ACTION_KEYS.find(key => savedVisibility[key] !== visibility[key]);
+    if (mismatch) {
+      throw new Error('The server did not keep your Menu Action Filter changes. Deploy the latest project files to the same Render service, then try again.');
+    }
+
     state.organizer = {
       ...(state.organizer || {}),
-      ...(response.organizer || {}),
-      menuActionVisibility: normalizeMenuActionVisibility(response.organizer?.menuActionVisibility || visibility)
+      ...(verification.organizer || {}),
+      menuActionVisibility: savedVisibility
     };
     closeModal();
     renderPage(true);
-    toast('Menu action settings saved and synced across devices.');
+    toast('Menu action settings saved and verified on the server. They will be available on your other devices after refresh.');
   } catch (error) {
     toast(error.message || 'Menu action settings could not be saved.', 'error');
     if (button?.isConnected) { button.disabled = false; button.removeAttribute('aria-busy'); }
   }
 }
+
+// Keep the visible checkbox chip in sync on touch devices and browsers that do
+// not fully support the CSS :has() selector used by the visual treatment.
+document.addEventListener('change', event => {
+  const toggle = event.target?.closest?.('[data-menu-action-toggle]');
+  if (!toggle) return;
+  toggle.closest('.menu-action-chip')?.setAttribute('data-checked', String(toggle.checked === true));
+});
 
 function renderSettings() {
   const organizer = state.organizer || {};
@@ -5324,9 +6176,7 @@ function buildSessionRanking(session) {
     const clean = String(name || '').trim();
     const key = normalizeName(clean);
     if (!key) return null;
-    const profile = state.data.players.find(player =>
-      [player?.name, ...(Array.isArray(player?.nameAliases) ? player.nameAliases : [])].some(value => normalizeName(value) === key)
-    ) || {};
+    const profile = getCanonicalRankProfileForName(clean) || {};
     const canonicalName = String(profile.name || clean);
     const canonicalKey = normalizeName(canonicalName) || key;
     if (!ranked.has(canonicalKey)) {
@@ -5559,9 +6409,21 @@ function openParticipantEdit(sessionId, index) {
   const categories = ['BEG', 'NOV', 'INT', 'ADV', 'EXP'];
   modal('Edit Attendance Record', `<form id="participantEditForm" data-session-id="${escapeHTML(sessionId)}" data-index="${index}"><div class="participant-edit-grid"><div class="field full"><label for="participantName">Full name</label><input id="participantName" name="name" maxlength="100" required value="${escapeHTML(person.name)}"></div><div class="field"><label for="participantNickname">Nickname</label><input id="participantNickname" name="nickname" maxlength="60" value="${escapeHTML(person.nickname)}"></div><div class="field"><label for="participantGender">Gender</label><select id="participantGender" name="gender"><option value="">Not specified</option><option ${person.gender === 'Male' ? 'selected' : ''}>Male</option><option ${person.gender === 'Female' ? 'selected' : ''}>Female</option></select></div><div class="field full"><label for="participantCategory">Category</label><select id="participantCategory" name="category"><option value="">Not specified</option>${categories.map(code => `<option value="${code}" ${person.categoryCode === code ? 'selected' : ''}>${CATEGORY_NAMES[code]}</option>`).join('')}</select></div></div><div class="modal-footer form-footer"><button type="button" class="btn" data-action="close-modal">Cancel</button><button type="submit" class="btn btn-primary">Save attendance</button></div></form>`);
 }
-function openPlayerEdit(playerId) {
-  const player = state.data.players.find(item => !item.historicalOnly && String(item.cloudId || item.id) === String(playerId));
-  if (!player) { toast('This player is no longer in Registered Player. Refresh the page and try again.', 'error'); return; }
+async function openPlayerEdit(playerId) {
+  const findPlayer = () => asArray(state.data?.players).find(item =>
+    !item.historicalOnly && String(item.cloudId || item.id) === String(playerId)
+  );
+  let player = findPlayer();
+  // The dashboard can receive a live Registered Player update just before a
+  // click. Refresh once before declaring the selected player unavailable.
+  if (!player) {
+    await refreshData({ silent: true });
+    player = findPlayer();
+  }
+  if (!player) {
+    toast('This player is no longer in Registered Player. Refresh the page and try again.', 'error');
+    return;
+  }
   const currentCategory = String(player.categoryCode || categoryCode(player.category) || '').trim();
   const categoryOptions = [
     ['BEG', 'Beginner'], ['NOV', 'Novice'], ['INT', 'Intermediate'],
@@ -5954,6 +6816,7 @@ document.addEventListener('click', async event => {
       return;
     }
     if (action === 'export-rankings') { exportRankings(); return; }
+    if (action === 'download-ranking-image') { downloadRankingSessionImage(); return; }
     if (action === 'export-report') { exportReport(); return; }
     if (action === 'export-backup') { exportBackup(); return; }
     if (action === 'logout') {
@@ -6033,7 +6896,11 @@ document.addEventListener('click', async event => {
     return;
   }
   const playerEdit = event.target.closest('[data-player-edit]');
-  if (playerEdit) { openPlayerEdit(playerEdit.dataset.playerEdit); return; }
+  if (playerEdit) {
+    event.preventDefault();
+    await openPlayerEdit(playerEdit.dataset.playerEdit);
+    return;
+  }
   const playerDelete = event.target.closest('[data-player-delete]');
   if (playerDelete) {
     const player = state.data.players.find(item => !item.historicalOnly && String(item.cloudId || item.id) === String(playerDelete.dataset.playerDelete));
@@ -6511,7 +7378,7 @@ document.addEventListener('change', async event => {
   if (target.id === 'rankingCategoryFilter') { state.filters.rankingCategory = target.value; scheduleRankingsPage(); }
   if (target.id === 'rankingSessionFilter') {
     state.filters.rankingSession = target.value;
-    if (state.page === 'rankings') scheduleRankingsPage();
+    if (state.page === 'rankings') renderPage(true);
     else if (state.page === 'matches') {
       const recordsWrap = $('#matchRecordsTableWrap');
       if (recordsWrap) recordsWrap.innerHTML = matchesTable(filteredMatchRecords());

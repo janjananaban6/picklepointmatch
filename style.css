@@ -22234,3 +22234,17 @@ html.queueing-desktop-ipad body[data-page="queueing"] #endSessionModal .end-sess
     will-change: auto !important;
   }
 }
+
+
+/* Registered Player Cloud: permanent PPM ID between the name and skill details. */
+html body #cloudRecordsModal .cloud-player-ident .cloud-player-ppm-id {
+  display:block !important;
+  margin:-2px 0 0 !important;
+  color:#82938a !important;
+  font:750 9px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace !important;
+  letter-spacing:.18px !important;
+  white-space:nowrap !important;
+}
+@media (max-width:620px) {
+  html body #cloudRecordsModal .cloud-player-ident .cloud-player-ppm-id { font-size:8px !important; }
+}
