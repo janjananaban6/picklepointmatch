@@ -402,6 +402,9 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 .form-footer { padding: 0; border: 0; background: transparent; }
+.modal-card.wide #organizerSettingsForm > .modal-footer.form-footer { margin-top: 16px; }
+.settings-workspace-actions .btn.btn-primary.edit-settings,
+.btn[data-action="export-backup"] { border-radius: 99px; }
 .popover-heading { padding: 8px 10px 4px; color: #2a392f; font-size: 10px; }
 .popover-empty { padding: 8px 10px; color: #88948b; font-size: 10px; }
 @media (max-height: 680px) and (min-width: 841px) {
@@ -849,6 +852,41 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
   min-height: 112px;
   place-items: center;
 }
+.ranking-loading-text {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+}
+.ranking-loading-dots {
+  display: inline-block;
+  width: 2.4em;
+  text-align: left;
+}
+.ranking-loading-dots::after {
+  content: "";
+  animation: ranking-loading-dots 1.25s steps(1, end) infinite;
+}
+@keyframes ranking-loading-dots {
+  0%, 19.9% { content: ""; }
+  20%, 39.9% { content: "."; }
+  40%, 59.9% { content: ".."; }
+  60%, 79.9% { content: "..."; }
+  80%, 99.9% { content: "...."; }
+  100% { content: ""; }
+}
+.ranking-loading-table {
+  /* The table loading label should use normal table-cell height, not a fixed loader height. */
+  display: inline-block;
+  min-height: 0 !important;
+}
+
+/* Keep only the Player Rankings loading cell at normal table padding and natural height. */
+#rankingsTableWrap > table.data-table.rankings-table td.ranking-loading-row {
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 9px 11px !important;
+  line-height: 1.4;
+}
 .ranking-loading-row td,
 .ranking-empty {
   padding: 24px 12px;
@@ -1142,7 +1180,6 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
     table-layout: fixed;
   }
 }
-
 
 /* Player Rankings: match-stat columns with medal placements and category badges. */
 .table-wrap.rankings-table-wrap {
@@ -4057,7 +4094,6 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
 
 
 /* Session-specific DUPR export review. Reuses the Registered Player CSV import modal design. */
-.dupr-export-modal .modal-body { }
 .dupr-export-layout { width: 100%; }
 .dupr-export-sessionbar {
   flex: 0 0 auto;
@@ -5421,21 +5457,11 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
 @media screen and (min-width: 700px) and (max-width: 1366px) {
   .table-wrap.players-table-wrap,
   .table-wrap.rankings-table-wrap {
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    overflow-x: auto;
-    overflow-y: visible;
-    overscroll-behavior-x: contain;
-    -webkit-overflow-scrolling: touch;
-    touch-action: pan-x pan-y;
     scrollbar-width: thin;
   }
 
   .data-table.players-table:not(.player-import-table) {
-    width: 100%;
     min-width: 780px;
-    table-layout: fixed;
   }
   .data-table.players-table.no-player-actions:not(.player-import-table) {
     min-width: 700px;
@@ -5449,16 +5475,13 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
   }
 
   .data-table.rankings-table {
-    width: 100%;
     min-width: 840px;
-    table-layout: fixed;
   }
   .data-table.rankings-table th,
   .data-table.rankings-table td {
     min-width: 0;
     padding: 7px 3px;
     font-size: 8px;
-    overflow-wrap: anywhere;
   }
   .data-table.rankings-table th {
     font-size: 8px;
@@ -5479,8 +5502,6 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
   .data-table.rankings-table .ranking-win-rate-heading,
   .data-table.rankings-table .ranking-win-rate-cell {
     background-color: #eaf5e6;
-    color: #245f36;
-    font-weight: 900;
   }
 }
 
@@ -5510,29 +5531,10 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
   .data-table.players-table.has-player-actions:not(.player-import-table) {
     min-width: 900px;
   }
-  .data-table.players-table.no-player-actions:not(.player-import-table) col:nth-child(1) { width: 4% !important; }
-  .data-table.players-table.no-player-actions:not(.player-import-table) col:nth-child(2) { width: 13% !important; }
-  .data-table.players-table.no-player-actions:not(.player-import-table) col:nth-child(3) { width: 26% !important; }
-  .data-table.players-table.no-player-actions:not(.player-import-table) col:nth-child(4) { width: 7% !important; }
-  .data-table.players-table.no-player-actions:not(.player-import-table) col:nth-child(5) { width: 13% !important; }
-  .data-table.players-table.no-player-actions:not(.player-import-table) col:nth-child(6) { width: 10% !important; }
-  .data-table.players-table.no-player-actions:not(.player-import-table) col:nth-child(7) { width: 15% !important; }
-  .data-table.players-table.no-player-actions:not(.player-import-table) col:nth-child(8) { width: 12% !important; }
-
-  .data-table.players-table.has-player-actions:not(.player-import-table) col:nth-child(1) { width: 4% !important; }
-  .data-table.players-table.has-player-actions:not(.player-import-table) col:nth-child(2) { width: 12% !important; }
-  .data-table.players-table.has-player-actions:not(.player-import-table) col:nth-child(3) { width: 24% !important; }
-  .data-table.players-table.has-player-actions:not(.player-import-table) col:nth-child(4) { width: 7% !important; }
-  .data-table.players-table.has-player-actions:not(.player-import-table) col:nth-child(5) { width: 12% !important; }
-  .data-table.players-table.has-player-actions:not(.player-import-table) col:nth-child(6) { width: 10% !important; }
-  .data-table.players-table.has-player-actions:not(.player-import-table) col:nth-child(7) { width: 12% !important; }
-  .data-table.players-table.has-player-actions:not(.player-import-table) col:nth-child(8) { width: 8% !important; }
-  .data-table.players-table.has-player-actions:not(.player-import-table) col:nth-child(9) { width: 11% !important; }
 
   .data-table.players-table .player-attendance-column {
     background-color: transparent !important;
     color: inherit;
-    white-space: nowrap;
   }
 
   /* Player Ranking: reserve a normal, compact column for Win rate. */
@@ -5541,26 +5543,6 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
     min-width: 960px;
     table-layout: fixed;
   }
-  .data-table.rankings-table:not(.has-checkin-column) col:nth-child(1) { width: 6% !important; }
-  .data-table.rankings-table:not(.has-checkin-column) col:nth-child(2) { width: 24% !important; }
-  .data-table.rankings-table:not(.has-checkin-column) col:nth-child(3) { width: 11% !important; }
-  .data-table.rankings-table:not(.has-checkin-column) col:nth-child(4) { width: 11% !important; }
-  .data-table.rankings-table:not(.has-checkin-column) col:nth-child(5) { width: 14% !important; }
-  .data-table.rankings-table:not(.has-checkin-column) col:nth-child(6) { width: 7% !important; }
-  .data-table.rankings-table:not(.has-checkin-column) col:nth-child(7) { width: 7% !important; }
-  .data-table.rankings-table:not(.has-checkin-column) col:nth-child(8) { width: 11% !important; }
-  .data-table.rankings-table:not(.has-checkin-column) col:nth-child(9) { width: 9% !important; }
-
-  .data-table.rankings-table.has-checkin-column col:nth-child(1) { width: 6% !important; }
-  .data-table.rankings-table.has-checkin-column col:nth-child(2) { width: 22% !important; }
-  .data-table.rankings-table.has-checkin-column col:nth-child(3) { width: 9% !important; }
-  .data-table.rankings-table.has-checkin-column col:nth-child(4) { width: 9% !important; }
-  .data-table.rankings-table.has-checkin-column col:nth-child(5) { width: 11% !important; }
-  .data-table.rankings-table.has-checkin-column col:nth-child(6) { width: 11% !important; }
-  .data-table.rankings-table.has-checkin-column col:nth-child(7) { width: 7% !important; }
-  .data-table.rankings-table.has-checkin-column col:nth-child(8) { width: 7% !important; }
-  .data-table.rankings-table.has-checkin-column col:nth-child(9) { width: 9% !important; }
-  .data-table.rankings-table.has-checkin-column col:nth-child(10) { width: 9% !important; }
 
   .data-table.rankings-table .ranking-win-rate-heading,
   .data-table.rankings-table .ranking-win-rate-cell {
@@ -5577,14 +5559,7 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
 @media screen and (min-width: 700px) and (max-width: 1366px) {
   .table-wrap.players-table-wrap,
   .table-wrap.rankings-table-wrap {
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    overflow-x: hidden !important;
-    overflow-y: visible !important;
     overscroll-behavior-x: auto;
-    -webkit-overflow-scrolling: auto;
-    touch-action: pan-y;
     scrollbar-width: none;
   }
 
@@ -5595,23 +5570,14 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
 
   /* Player menu: fit identity, statistics, attendance and actions together. */
   .data-table.players-table:not(.player-import-table) {
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-    table-layout: fixed !important;
     font-size: 7px !important;
   }
   .data-table.players-table:not(.player-import-table) th,
   .data-table.players-table:not(.player-import-table) td {
-    min-width: 0 !important;
     padding: 5px 2px !important;
     font-size: 7px !important;
     line-height: 1.2 !important;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    word-break: normal;
   }
-  .data-table.players-table.no-player-actions:not(.player-import-table) col:nth-child(1) { width: 4% !important; }
   .data-table.players-table.no-player-actions:not(.player-import-table) col:nth-child(2) { width: 10% !important; }
   .data-table.players-table.no-player-actions:not(.player-import-table) col:nth-child(3) { width: 30% !important; }
   .data-table.players-table.no-player-actions:not(.player-import-table) col:nth-child(4) { width: 6% !important; }
@@ -5619,15 +5585,11 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
   .data-table.players-table.no-player-actions:not(.player-import-table) col:nth-child(6) { width: 9% !important; }
   .data-table.players-table.no-player-actions:not(.player-import-table) col:nth-child(7) { width: 13% !important; }
   .data-table.players-table.no-player-actions:not(.player-import-table) col:nth-child(8) { width: 16% !important; }
-
-  .data-table.players-table.has-player-actions:not(.player-import-table) col:nth-child(1) { width: 4% !important; }
   .data-table.players-table.has-player-actions:not(.player-import-table) col:nth-child(2) { width: 10% !important; }
   .data-table.players-table.has-player-actions:not(.player-import-table) col:nth-child(3) { width: 25% !important; }
   .data-table.players-table.has-player-actions:not(.player-import-table) col:nth-child(4) { width: 6% !important; }
-  .data-table.players-table.has-player-actions:not(.player-import-table) col:nth-child(5) { width: 12% !important; }
   .data-table.players-table.has-player-actions:not(.player-import-table) col:nth-child(6) { width: 8% !important; }
   .data-table.players-table.has-player-actions:not(.player-import-table) col:nth-child(7) { width: 9% !important; }
-  .data-table.players-table.has-player-actions:not(.player-import-table) col:nth-child(8) { width: 8% !important; }
   .data-table.players-table.has-player-actions:not(.player-import-table) col:nth-child(9) { width: 18% !important; }
 
   .data-table.players-table:not(.player-import-table) th:nth-child(2),
@@ -5680,7 +5642,6 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
   .data-table.players-table .player-match-summary span {
     margin: 0 1px;
     min-height: 0;
-    font-size: 8px !important;
     line-height: 1.1;
   }
   .data-table.players-table .player-count-cell {
@@ -5691,32 +5652,20 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
     letter-spacing: 0;
   }
   .data-table.players-table .player-attendance-column {
-    background: transparent !important;
     color: #31463a !important;
     font-weight: 800;
-    white-space: nowrap;
   }
   .data-table.players-table th.player-attendance-column {
-    background: #f8faf7 !important;
-    color: #78837a !important;
     font-weight: 750;
   }
   .data-table.players-table .table-actions {
     width: 100%;
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    justify-content: center;
     gap: 2px;
-    white-space: nowrap;
   }
   .data-table.players-table .table-actions .btn {
-    min-width: 0;
     min-height: 21px;
     padding: 3px 4px;
     font-size: 6.5px;
-    line-height: 1;
-    white-space: nowrap;
   }
   .data-table.players-table .table-actions .btn svg {
     width: 9px;
@@ -5724,36 +5673,22 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
   }
 
   /* Player Ranking: all nine/ten columns fit in the available iPad width. */
-  .data-table.rankings-table {
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-    table-layout: fixed !important;
-  }
   .data-table.rankings-table th,
   .data-table.rankings-table td {
-    min-width: 0 !important;
     padding: 5px 2px !important;
     font-size: 7px !important;
     line-height: 1.15 !important;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    word-break: normal;
   }
   .data-table.rankings-table:not(.has-checkin-column) col:nth-child(1) { width: 5% !important; }
   .data-table.rankings-table:not(.has-checkin-column) col:nth-child(2) { width: 25% !important; }
   .data-table.rankings-table:not(.has-checkin-column) col:nth-child(3) { width: 12% !important; }
   .data-table.rankings-table:not(.has-checkin-column) col:nth-child(4) { width: 10% !important; }
   .data-table.rankings-table:not(.has-checkin-column) col:nth-child(5) { width: 13% !important; }
-  .data-table.rankings-table:not(.has-checkin-column) col:nth-child(6) { width: 7% !important; }
-  .data-table.rankings-table:not(.has-checkin-column) col:nth-child(7) { width: 7% !important; }
   .data-table.rankings-table:not(.has-checkin-column) col:nth-child(8) { width: 8% !important; }
   .data-table.rankings-table:not(.has-checkin-column) col:nth-child(9) { width: 13% !important; }
 
   .data-table.rankings-table.has-checkin-column col:nth-child(1) { width: 5% !important; }
-  .data-table.rankings-table.has-checkin-column col:nth-child(2) { width: 22% !important; }
   .data-table.rankings-table.has-checkin-column col:nth-child(3) { width: 10% !important; }
-  .data-table.rankings-table.has-checkin-column col:nth-child(4) { width: 9% !important; }
   .data-table.rankings-table.has-checkin-column col:nth-child(5) { width: 10% !important; }
   .data-table.rankings-table.has-checkin-column col:nth-child(6) { width: 12% !important; }
   .data-table.rankings-table.has-checkin-column col:nth-child(7) { width: 6% !important; }
@@ -5809,21 +5744,10 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
   .data-table.rankings-table .ranking-stat-cell {
     font-weight: 750;
   }
-  .data-table.rankings-table .ranking-win-rate-heading {
-    background: #f8faf7 !important;
-    color: #78837a !important;
-    font-weight: 750 !important;
-  }
-  .data-table.rankings-table .ranking-win-rate-cell {
-    background: transparent !important;
-    color: #31463a !important;
-    font-weight: 800 !important;
-  }
 }
 
 /* iPad-only table refinement: restore the previous readable type scale and balance the final columns. */
 @media screen and (min-width: 700px) and (max-width: 1366px) {
-  .table-wrap.players-table-wrap,
   .table-wrap.rankings-table-wrap {
     width: 100% !important;
     max-width: 100% !important;
@@ -5832,6 +5756,17 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
     overflow-y: visible !important;
     -webkit-overflow-scrolling: auto;
     touch-action: pan-y;
+  }
+
+  /* Player Menu keeps its own horizontal overflow available; do not clip Action. */
+  .table-wrap.players-table-wrap {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: visible !important;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
   }
 
   /* Player menu: use a consistent 8px type scale on iPad only. */
@@ -6006,3 +5941,428 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
   }
 }
 
+/* Player Menu — balanced iPad-only column widths and inset action buttons. */
+@supports (-webkit-touch-callout: none) {
+  @media screen and (min-width: 700px) and (max-width: 1366px) {
+    #playersTableWrap .table-wrap.players-table-wrap {
+      width: 100% !important;
+      max-width: 100% !important;
+      min-width: 0 !important;
+      overflow-x: auto !important;
+      overflow-y: visible !important;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x pan-y;
+    }
+
+    #playersTableWrap .data-table.players-table.has-player-actions:not(.player-import-table) {
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+      table-layout: fixed !important;
+    }
+
+    /* Total = 100%: compact #, balanced identity/stat columns, and a smaller Action column. */
+    #playersTableWrap .data-table.players-table.has-player-actions colgroup col:nth-child(1) { width: 3% !important; }
+    #playersTableWrap .data-table.players-table.has-player-actions colgroup col:nth-child(2) { width: 11% !important; }
+    #playersTableWrap .data-table.players-table.has-player-actions colgroup col:nth-child(3) { width: 23% !important; }
+    #playersTableWrap .data-table.players-table.has-player-actions colgroup col:nth-child(4) { width: 7% !important; }
+    #playersTableWrap .data-table.players-table.has-player-actions colgroup col:nth-child(5) { width: 12% !important; }
+    #playersTableWrap .data-table.players-table.has-player-actions colgroup col:nth-child(6) { width: 9% !important; }
+    #playersTableWrap .data-table.players-table.has-player-actions colgroup col:nth-child(7) { width: 10% !important; }
+    #playersTableWrap .data-table.players-table.has-player-actions colgroup col:nth-child(8) { width: 8% !important; }
+    #playersTableWrap .data-table.players-table.has-player-actions colgroup col:nth-child(9) { width: 17% !important; }
+
+    /* Keep Attendance on one line and remove the excessive right-side inset. */
+    #playersTableWrap .data-table.players-table.has-player-actions th.player-attendance-column,
+    #playersTableWrap .data-table.players-table.has-player-actions td.player-attendance-column {
+      white-space: nowrap !important;
+      padding-left: 2px !important;
+      padding-right: 2px !important;
+    }
+
+    #playersTableWrap .data-table.players-table.has-player-actions th:last-child,
+    #playersTableWrap .data-table.players-table.has-player-actions td:last-child {
+      padding: 5px 6px !important;
+      white-space: nowrap !important;
+      box-sizing: border-box;
+    }
+
+    #playersTableWrap .data-table.players-table.has-player-actions .table-actions {
+      display: flex !important;
+      width: 100% !important;
+      box-sizing: border-box;
+      flex-wrap: nowrap !important;
+      align-items: center;
+      justify-content: center !important;
+      gap: 4px !important;
+      white-space: nowrap !important;
+    }
+
+    #playersTableWrap .data-table.players-table.has-player-actions .table-actions .btn {
+      flex: 0 0 auto !important;
+      min-width: 0;
+      min-height: 24px;
+      padding: 3px 5px !important;
+      font-size: 7px !important;
+      line-height: 1;
+      white-space: nowrap !important;
+    }
+  }
+}
+/* Cross-device stability pass — 30 November 2026.
+   These final rules intentionally override the older tablet/table-layout patches above. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+.main-area,
+.page-content,
+#pageContent,
+.page-dashboard,
+.page-stack,
+.panel,
+.panel-pad {
+  min-width: 0;
+  max-width: 100%;
+}
+.page-content {
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 840px) {
+  .topbar {
+    padding-left: max(8px, env(safe-area-inset-left));
+    padding-right: max(8px, env(safe-area-inset-right));
+  }
+
+  .page-content {
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+
+  .sidebar {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  /* Avoid iOS Safari's automatic page zoom when a small dashboard form field
+     receives focus. The native control remains the source of truth. */
+  .field input:not([type="checkbox"]):not([type="radio"]),
+  .field select,
+  .field textarea,
+  .global-search input {
+    font-size: 16px !important;
+  }
+}
+/* The older iPad ranking rule hid horizontal overflow. Keep every column
+   reachable instead of clipping the last statistics/action cells. */
+@media screen and (min-width: 700px) and (max-width: 1366px) {
+  .table-wrap.rankings-table-wrap {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+    scrollbar-width: thin;
+  }
+
+  .data-table.rankings-table {
+    width: 100% !important;
+    min-width: 900px !important;
+    max-width: none !important;
+    table-layout: fixed !important;
+  }
+
+  .data-table.rankings-table th,
+  .data-table.rankings-table td {
+    padding: 7px 4px !important;
+    font-size: 9px !important;
+    line-height: 1.25 !important;
+  }
+
+  .data-table.rankings-table .ranking-player-name,
+  .data-table.rankings-table .ranking-player-nickname,
+  .data-table.rankings-table .ranking-player-id {
+    font-size: 9px !important;
+    line-height: 1.25 !important;
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  button,
+  .btn,
+  .icon-action {
+    touch-action: manipulation;
+  }
+}
+
+
+/* Final iPad / tablet table layout — portrait and landscape.
+   Keep this block LAST: it overrides older responsive table rules above. */
+@media screen and (min-width: 700px) and (max-width: 1600px) and (min-height: 600px) and (any-pointer: coarse),
+       screen and (min-width: 700px) and (max-width: 1600px) and (min-height: 600px) and (hover: none) {
+  /* PLAYERS: first screen shows only the requested eight columns.
+     The Action column remains available after a horizontal swipe. */
+  #playersTableWrap .table-wrap.players-table-wrap {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+    scrollbar-width: thin;
+  }
+
+  #playersTableWrap table.data-table.players-table:not(.player-import-table) {
+    box-sizing: border-box !important;
+    table-layout: fixed !important;
+    max-width: none !important;
+    border-spacing: 0;
+  }
+
+  #playersTableWrap table.data-table.players-table.has-player-actions:not(.player-import-table) {
+    width: 125% !important;
+    min-width: 125% !important;
+  }
+
+  /* The first eight columns use exactly 80% of the full table width (100%
+     of the visible wrapper). The final 20% is the swipe-to-reveal Action. */
+  #playersTableWrap table.data-table.players-table.has-player-actions colgroup col:nth-child(1) { width: 3.5% !important; }
+  #playersTableWrap table.data-table.players-table.has-player-actions colgroup col:nth-child(2) { width: 10.5% !important; }
+  #playersTableWrap table.data-table.players-table.has-player-actions colgroup col:nth-child(3) { width: 23% !important; }
+  #playersTableWrap table.data-table.players-table.has-player-actions colgroup col:nth-child(4) { width: 7% !important; }
+  #playersTableWrap table.data-table.players-table.has-player-actions colgroup col:nth-child(5) { width: 12% !important; }
+  #playersTableWrap table.data-table.players-table.has-player-actions colgroup col:nth-child(6) { width: 9% !important; }
+  #playersTableWrap table.data-table.players-table.has-player-actions colgroup col:nth-child(7) { width: 7% !important; }
+  #playersTableWrap table.data-table.players-table.has-player-actions colgroup col:nth-child(8) { width: 8% !important; }
+  #playersTableWrap table.data-table.players-table.has-player-actions colgroup col:nth-child(9) { width: 20% !important; }
+
+  #playersTableWrap table.data-table.players-table.no-player-actions:not(.player-import-table) {
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
+  }
+  /* Action OFF: there are only eight real columns. Normalize the ON-state
+     visible widths to 100%, so Attendance does not absorb a large blank gap. */
+  #playersTableWrap table.data-table.players-table.no-player-actions colgroup col:nth-child(1) { width: 4.375% !important; }
+  #playersTableWrap table.data-table.players-table.no-player-actions colgroup col:nth-child(2) { width: 13.125% !important; }
+  #playersTableWrap table.data-table.players-table.no-player-actions colgroup col:nth-child(3) { width: 28.75% !important; }
+  #playersTableWrap table.data-table.players-table.no-player-actions colgroup col:nth-child(4) { width: 8.75% !important; }
+  #playersTableWrap table.data-table.players-table.no-player-actions colgroup col:nth-child(5) { width: 15% !important; }
+  #playersTableWrap table.data-table.players-table.no-player-actions colgroup col:nth-child(6) { width: 11.25% !important; }
+  #playersTableWrap table.data-table.players-table.no-player-actions colgroup col:nth-child(7) { width: 8.75% !important; }
+  #playersTableWrap table.data-table.players-table.no-player-actions colgroup col:nth-child(8) { width: 10% !important; }
+
+  #playersTableWrap table.data-table.players-table:not(.player-import-table) th,
+  #playersTableWrap table.data-table.players-table:not(.player-import-table) td {
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+    padding: 8px 4px !important;
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal;
+    vertical-align: middle;
+  }
+  #playersTableWrap table.data-table.players-table .player-id-cell,
+  #playersTableWrap table.data-table.players-table .player-id-cell strong,
+  #playersTableWrap table.data-table.players-table .player-match-summary,
+  #playersTableWrap table.data-table.players-table .player-attendance-column {
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+  }
+  #playersTableWrap table.data-table.players-table .table-player {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 4px;
+  }
+  #playersTableWrap table.data-table.players-table .player-avatar {
+    width: 22px;
+    height: 22px;
+    flex: 0 0 22px;
+    font-size: 8px !important;
+  }
+  #playersTableWrap table.data-table.players-table .player-name-copy { min-width: 0; }
+  #playersTableWrap table.data-table.players-table .player-name-text {
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+    overflow-wrap: anywhere !important;
+  }
+  #playersTableWrap table.data-table.players-table .player-registered-date {
+    font-size: 7px !important;
+    line-height: 1.15 !important;
+  }
+  #playersTableWrap table.data-table.players-table .player-category-badge {
+    max-width: 100%;
+    padding: 3px 4px !important;
+    font-size: 7.5px !important;
+    line-height: 1.1 !important;
+    white-space: normal !important;
+  }
+  #playersTableWrap table.data-table.players-table .player-match-summary,
+  #playersTableWrap table.data-table.players-table .player-count-cell {
+    font-size: 8px !important;
+  }
+  #playersTableWrap table.data-table.players-table .table-actions {
+    display: flex !important;
+    width: 100%;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
+    white-space: nowrap !important;
+  }
+  #playersTableWrap table.data-table.players-table .table-actions .btn {
+    min-width: 0;
+    min-height: 24px;
+    padding: 3px 5px !important;
+    font-size: 8px !important;
+    white-space: nowrap !important;
+  }
+
+  /* PLAYER RANKINGS: all nine requested columns fit without horizontal scroll.
+     A selected-session Check-in Time (column 6) is hidden only on tablets. */
+  #rankingsTableWrap.table-wrap.rankings-table-wrap {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: hidden !important;
+    overscroll-behavior-x: none;
+    -webkit-overflow-scrolling: auto;
+    touch-action: pan-y;
+    scrollbar-width: none;
+  }
+
+  #rankingsTableWrap > table.data-table.rankings-table {
+    display: table !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
+    margin: 0 !important;
+  }
+  #rankingsTableWrap > table.data-table.rankings-table th,
+  #rankingsTableWrap > table.data-table.rankings-table td {
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+    padding: 7px 4px !important;
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal;
+    vertical-align: middle;
+  }
+
+  /* Nine-column, all-sessions view. */
+  #rankingsTableWrap > table.data-table.rankings-table:not(.has-checkin-column) col:nth-child(1) { width: 6% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table:not(.has-checkin-column) col:nth-child(2) { width: 21% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table:not(.has-checkin-column) col:nth-child(3) { width: 13% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table:not(.has-checkin-column) col:nth-child(4) { width: 11% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table:not(.has-checkin-column) col:nth-child(5) { width: 13% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table:not(.has-checkin-column) col:nth-child(6) { width: 8% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table:not(.has-checkin-column) col:nth-child(7) { width: 8% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table:not(.has-checkin-column) col:nth-child(8) { width: 10% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table:not(.has-checkin-column) col:nth-child(9) { width: 10% !important; }
+
+  /* Ten-column selected-session variant: completely remove Check-in Time. */
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(6),
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column thead th:nth-child(6),
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column tbody td:nth-child(6) {
+    display: none !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(1) { width: 6% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(2) { width: 21% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(3) { width: 13% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(4) { width: 11% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(5) { width: 13% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(7) { width: 8% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(8) { width: 8% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(9) { width: 10% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(10) { width: 10% !important; }
+
+  /* Keep ordinary ranks (#4 onward) at their previous compact tablet size.
+     The top-three medal marks keep their original larger podium styling. */
+  #rankingsTableWrap > table.data-table.rankings-table .ranking-rank-mark:not([aria-label="Rank 1"]):not([aria-label="Rank 2"]):not([aria-label="Rank 3"]) {
+    min-width: 20px;
+    min-height: 20px;
+    font-size: 8px !important;
+  }
+  #rankingsTableWrap > table.data-table.rankings-table .ranking-player-cell {
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+  }
+  #rankingsTableWrap > table.data-table.rankings-table .ranking-player-name {
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+    align-items: flex-start;
+    gap: 2px;
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+    overflow-wrap: anywhere !important;
+  }
+  #rankingsTableWrap > table.data-table.rankings-table .ranking-player-line {
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+    gap: 2px 3px;
+  }
+  #rankingsTableWrap > table.data-table.rankings-table .ranking-player-full-name,
+  #rankingsTableWrap > table.data-table.rankings-table .ranking-player-nickname,
+  #rankingsTableWrap > table.data-table.rankings-table .ranking-player-id {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 8px !important;
+    overflow-wrap: anywhere !important;
+    white-space: normal !important;
+  }
+  #rankingsTableWrap > table.data-table.rankings-table .ranking-dupr-cell,
+  #rankingsTableWrap > table.data-table.rankings-table .ranking-duration-cell,
+  #rankingsTableWrap > table.data-table.rankings-table .ranking-stat-cell,
+  #rankingsTableWrap > table.data-table.rankings-table .ranking-win-rate-heading,
+  #rankingsTableWrap > table.data-table.rankings-table .ranking-win-rate-cell {
+    padding-left: 3px !important;
+    padding-right: 3px !important;
+    font-size: 8.5px !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    font-variant-numeric: tabular-nums;
+  }
+  #rankingsTableWrap > table.data-table.rankings-table .player-category-badge {
+    max-width: 100%;
+    padding: 3px 4px !important;
+    font-size: 7px !important;
+    line-height: 1.1 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+}
+
+
+/* Action OFF on iPad/tablet means the Action column is not rendered at all.
+   The eight remaining columns fill the wrapper with normalized widths above. */
+#playersTableWrap .player-action-reserved-column {
+  display: none !important;
+}

@@ -1852,6 +1852,7 @@ function updateRegisteredCourtMapMarkerBorders() {
   });
 }
 function updateCourtStatusClocks() {
+  if (document.hidden || state.page !== 'dashboard') return;
   updateRegisteredCourtMapMarkerBorders();
   // Per-second timer text can change card dimensions while the page is being
   // read. Pause these tiny visual updates until the dashboard is back at top.
@@ -3627,6 +3628,10 @@ function initializeInteractiveMaps() {
     });
   });
 }
+function rankingLoadingMarkup(extraClass = '') {
+  const modifier = extraClass ? ` ${extraClass}` : '';
+  return `<div class="ranking-loading${modifier}" role="status" aria-label="Preparing player rankings"><span class="ranking-loading-text">prepring player ranking<span class="ranking-loading-dots" aria-hidden="true"></span></span></div>`;
+}
 function renderDashboard() {
   const players = state.data.players;
   const sessions = state.data.sessions;
@@ -3664,7 +3669,7 @@ function renderDashboard() {
     <div class="stats-grid">${statCard('Registered Players', String(players.filter(player => !player.historicalOnly).length), 'Registered Player', 'users')}${statCard('Recorded Matches', String(matches.length), 'Queueing match logs', 'trophy', true)}${statCard('Attendance Records', String(attendanceCount), 'Session check-ins', 'users', true)}${statCard('Registered Courts', String(asArray(state.data.registeredCourts).length), 'Registered court pins on 3D map', 'court')}</div>
     <div class="dashboard-grid">
       <section class="panel panel-pad trend-panel">${panelTitle('Attendance Trend', 'chart')}<div class="chart-meta"><strong data-count-target="${attendanceCount}" data-count-key="attendance-total">0</strong><span>attendance entries loaded from queueing history</span></div><div class="chart-box">${chartMarkup(sessions, matches)}</div></section>
-      <section class="panel panel-pad ranking-panel">${panelTitle('Overall Player Rankings', 'trophy', '<button class="text-link" data-page="rankings">View all →</button>')}<div class="ranking-list" id="dashboardTopRankings"><div class="ranking-loading">Preparing player rankings…</div></div></section>
+      <section class="panel panel-pad ranking-panel">${panelTitle('Overall Player Rankings', 'trophy', '<button class="text-link" data-page="rankings">View all →</button>')}<div class="ranking-list" id="dashboardTopRankings">${rankingLoadingMarkup()}</div></section>
       <div class="side-stack">${mapCard(live || lastSession, 'dashboardCourtMap')}<section class="panel panel-pad court-panel">${panelTitle('Court Status', 'court', '<a class="text-link" href="/queueing" target="_blank" rel="noopener">Open Queueing →</a>')}<div class="court-status-grid" role="region" aria-label="Court status. Swipe horizontally to view each court"><div class="court-status-track ${live && activeCourts.length ? '' : 'is-empty'}">${courtsMarkup}</div></div></section></div>
       <section class="panel panel-pad recent-panel">${panelTitle('Recent Matches', 'trophy', recentAction)}${recentMarkup}</section>
     </div>
@@ -3718,11 +3723,23 @@ function playersTable(players) {
   const showDeleteAction = menuActionVisible('playersDelete');
   const showPlayerActions = showEditAction || showDeleteAction;
   const tableClass = `data-table players-table${showPlayerActions ? ' has-player-actions' : ' no-player-actions'}`;
+  // On iPad/tablet, render only the columns that are enabled. When Action is
+  // OFF, remove that column completely and let the eight visible columns fill
+  // the table using the same relative widths as the visible part of the ON grid.
+  const isTabletPlayerTable = typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia(
+      '(min-width: 700px) and (max-width: 1600px) and (min-height: 600px) and (any-pointer: coarse), '
+      + '(min-width: 700px) and (max-width: 1600px) and (min-height: 600px) and (hover: none)'
+    ).matches;
+  const renderActionColumn = showPlayerActions || !isTabletPlayerTable;
   const columnWidths = showPlayerActions
     ? [4, 12, 24, 7, 12, 10, 12, 8, 11]
-    : [4, 13, 27, 7, 13, 11, 14, 11];
+    : isTabletPlayerTable
+      ? [4.375, 13.125, 28.75, 8.75, 15, 11.25, 8.75, 10]
+      : [4, 13, 27, 7, 13, 11, 14, 11, 0];
 
-  return `<div class="table-wrap players-table-wrap"><table class="${tableClass}"><colgroup>${columnWidths.map(width => `<col style="width:${width}%">`).join('')}</colgroup><thead><tr><th scope="col">#</th><th scope="col">Player ID</th><th scope="col">Player Fullname</th><th scope="col">Gender</th><th scope="col">Skill Category</th><th scope="col">DUPR ID</th><th scope="col">Matches</th><th scope="col" class="player-attendance-column">Attendance</th>${showPlayerActions ? '<th scope="col">Action</th>' : ''}</tr></thead><tbody>${players.map((player, index) => {
+  return `<div class="table-wrap players-table-wrap"><table class="${tableClass}"><colgroup>${columnWidths.map(width => `<col style="width:${width}%">`).join('')}</colgroup><thead><tr><th scope="col">#</th><th scope="col">Player ID</th><th scope="col">Player Fullname</th><th scope="col">Gender</th><th scope="col">Skill Category</th><th scope="col">DUPR ID</th><th scope="col">Matches</th><th scope="col" class="player-attendance-column">Attendance</th>${showPlayerActions ? '<th scope="col">Action</th>' : renderActionColumn ? '<th scope="col" class="player-action-reserved-column" aria-hidden="true"></th>' : ''}</tr></thead><tbody>${players.map((player, index) => {
     const stats = playerStats(player);
     const category = categoryName(player.category);
     const categoryClass = `category-${categoryCode(player.category).toLowerCase()}`;
@@ -3737,7 +3754,7 @@ function playersTable(players) {
     const publicPlayerId = String(player.ppmId || '—');
     const playerActions = showPlayerActions
       ? `<td><div class="table-actions">${showEditAction ? `<button class="btn btn-sm" type="button" data-player-edit="${escapeHTML(playerId)}">Edit</button>` : ''}${showDeleteAction ? `<button class="btn btn-sm btn-danger" type="button" title="Delete player" data-player-delete="${escapeHTML(playerId)}">${icon('trash')} Delete</button>` : ''}</div></td>`
-      : '';
+      : renderActionColumn ? '<td class="player-action-reserved-column" aria-hidden="true"></td>' : '';
     const matchSummaryLabel = `${stats.wins} wins, ${stats.losses} losses, ${stats.matches} total matches`;
     return `<tr><td class="player-number">${index + 1}</td><td class="player-id-cell"><strong>${escapeHTML(publicPlayerId)}</strong></td><td class="primary-cell"><span class="table-player"><span class="player-avatar">${initials(player.name)}</span><span class="player-name-copy"><span class="player-name-text">${escapeHTML(fullDisplayName)}</span>${registeredOn ? `<span class="player-registered-date">${escapeHTML(registeredOn)}</span>` : ''}</span></span></td><td>${genderCell}</td><td><span class="player-category-badge ${escapeHTML(categoryClass)}">${escapeHTML(category.toUpperCase())}</span></td><td><strong>${escapeHTML(player.duprId || '—')}</strong></td><td class="player-count-cell player-match-summary" title="${escapeHTML(matchSummaryLabel)}" aria-label="${escapeHTML(matchSummaryLabel)}"><span class="player-match-wins">${stats.wins}W</span><span class="player-match-losses">${stats.losses}L</span><span class="player-match-total">(${stats.matches})</span></td><td class="player-count-cell player-attendance-column">${stats.attendance}</td>${playerActions}</tr>`;
   }).join('')}</tbody></table></div>`;
@@ -4290,7 +4307,7 @@ function renderRankings() {
   const rankingHeaders = ['Rank','Player','Skill Category','DUPR ID','Game Duration', ...(checkInColumn ? ['Check-in Time'] : []), 'Wins','Losses','Matches','Win rate'];
   return `<div class="page-stack">${pageHeading('HUSAY DINKERS / LEADERBOARD', 'Player Rankings', 'Rank players using their wins, losses, total matches and win rate from the existing system.', rankingPageActions)}
     <div class="metric-grid"><div class="metric-tile"><span>Players ranked</span>${metricCount('rankings', 'players-ranked', getUniqueRankablePlayers().filter(player => !player.historicalOnly).length, 'rankingPlayerCount')}</div><div class="metric-tile"><span>Matches recorded</span>${metricCount('rankings', 'matches-recorded', state.data.matches.length)}</div><div class="metric-tile"><span>Attendance entries</span>${metricCount('rankings', 'attendance-entries', countAttendanceEntries())}</div><div class="metric-tile"><span>DUPR IDs recorded</span>${metricCount('rankings', 'dupr-ids-recorded', getUniqueRankablePlayers().filter(player => player.duprId).length)}</div></div>
-    <section class="panel panel-pad"><div class="panel-heading filter-panel-heading">${panelTitle('Community Leaderboard', 'trophy')}<div class="toolbar rankings-toolbar">${rankingSessionFilterMarkup(selectedSessionId)}<select class="select-control" id="rankingCategoryFilter"><option value="all">All categories</option>${['Beginner','Novice','Intermediate','Advanced','Expert'].map(cat => `<option value="${cat}" ${state.filters.rankingCategory === cat ? 'selected' : ''}>${cat}</option>`).join('')}</select></div></div><div class="table-wrap rankings-table-wrap" id="rankingsTableWrap" aria-busy="true"><table class="data-table rankings-table${checkInColumn ? ' has-checkin-column' : ''}"><colgroup>${rankingColWidths.map(width => `<col style="width:${width}">`).join('')}</colgroup><thead><tr>${rankingHeaders.map(header => `<th scope="col"${header === 'Win rate' ? ' class="ranking-win-rate-heading"' : ''}>${header}</th>`).join('')}</tr></thead><tbody id="rankingTableBody"><tr><td colspan="${checkInColumn ? 10 : 9}" class="ranking-loading-row">Preparing player rankings…</td></tr></tbody></table></div></section>
+    <section class="panel panel-pad"><div class="panel-heading filter-panel-heading">${panelTitle('Community Leaderboard', 'trophy')}<div class="toolbar rankings-toolbar">${rankingSessionFilterMarkup(selectedSessionId)}<select class="select-control" id="rankingCategoryFilter"><option value="all">All categories</option>${['Beginner','Novice','Intermediate','Advanced','Expert'].map(cat => `<option value="${cat}" ${state.filters.rankingCategory === cat ? 'selected' : ''}>${cat}</option>`).join('')}</select></div></div><div class="table-wrap rankings-table-wrap" id="rankingsTableWrap" aria-busy="true"><table class="data-table rankings-table${checkInColumn ? ' has-checkin-column' : ''}"><colgroup>${rankingColWidths.map(width => `<col style="width:${width}">`).join('')}</colgroup><thead><tr>${rankingHeaders.map(header => `<th scope="col"${header === 'Win rate' ? ' class="ranking-win-rate-heading"' : ''}>${header}</th>`).join('')}</tr></thead><tbody id="rankingTableBody"><tr><td colspan="${checkInColumn ? 10 : 9}" class="ranking-loading-row">${rankingLoadingMarkup("ranking-loading-table")}</td></tr></tbody></table></div></section>
     <p class="page-note">DUPR ID is shown as an identifier only. This dashboard does not treat a DUPR ID as a numeric DUPR rating.</p></div>`;
 }
 function renderCourts() {
@@ -5455,6 +5472,67 @@ function exportRankings() {
     return [player.rankingPosition || index + 1, player.name, player.nickname, player.gender, player.category, player.duprId, player.gameDurationLabel || '—', ...(showCheckInTime ? [player.checkInTimeLabel || '—'] : []), stats.wins, stats.losses, stats.matches, rate, stats.attendance];
   }));
 }
+function rankingImageCourtName(session) {
+  const rawLocation = String(session?.location || session?.raw?.duprLocation || session?.raw?.location || '').trim();
+  const normalizeLocation = value => String(value || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+  const locationKey = normalizeLocation(rawLocation);
+  const registeredCourts = asArray(state.data?.registeredCourts);
+
+  if (locationKey) {
+    const exactCourt = registeredCourts.find(court =>
+      [court?.name, court?.location, court?.locationCoordinates?.label]
+        .some(value => normalizeLocation(value) === locationKey)
+    );
+    if (exactCourt?.name) return String(exactCourt.name).trim();
+
+    const sessionCoordinates = session?.locationCoordinates || {};
+    const sessionLat = Number(sessionCoordinates.lat);
+    const sessionLon = Number(sessionCoordinates.lon ?? sessionCoordinates.lng);
+    if (Number.isFinite(sessionLat) && Number.isFinite(sessionLon)) {
+      const nearbyCourts = registeredCourts.map(court => {
+        const coordinates = court?.locationCoordinates || {};
+        const lat = Number(coordinates.lat);
+        const lon = Number(coordinates.lon ?? coordinates.lng);
+        return {
+          court,
+          distance: Number.isFinite(lat) && Number.isFinite(lon)
+            ? Math.hypot(lat - sessionLat, lon - sessionLon)
+            : Infinity
+        };
+      }).filter(item => item.distance <= 0.002).sort((a, b) => a.distance - b.distance);
+      if (nearbyCourts.length && (nearbyCourts.length === 1 || nearbyCourts[0].distance + 0.00001 < nearbyCourts[1].distance)) {
+        if (nearbyCourts[0].court?.name) return String(nearbyCourts[0].court.name).trim();
+      }
+    }
+
+    const locationTokens = sessionLocationMatchTokens(rawLocation);
+    if (locationTokens.length) {
+      const matches = registeredCourts.map(court => {
+        const candidateTokens = [court?.name, court?.location, court?.locationCoordinates?.label]
+          .flatMap(value => sessionLocationMatchTokens(value));
+        const overlap = locationTokens.filter(token => candidateTokens.includes(token));
+        return {
+          court,
+          score: overlap.length / Math.max(1, Math.min(locationTokens.length, candidateTokens.length)),
+          overlap: overlap.length
+        };
+      }).filter(item => item.overlap > 0)
+        .sort((a, b) => b.score - a.score || b.overlap - a.overlap);
+      if (matches.length && matches[0].score >= 0.75 && matches[0].court?.name) {
+        const tied = matches.filter(item => Math.abs(item.score - matches[0].score) < 0.001 && item.overlap === matches[0].overlap);
+        if (tied.length === 1) return String(matches[0].court.name).trim();
+      }
+    }
+  }
+
+  // If no registered venue matches the saved address, use only the session's
+  // court label(s). Never print a full street address into the share image.
+  const courtNames = asArray(session?.courtNames)
+    .map(value => String(value || '').trim()).filter(Boolean);
+  return courtNames.join(', ') || 'Court name unavailable';
+}
 function downloadRankingSessionImage() {
   const sessionId = currentRankingSessionId();
   if (sessionId === 'all') {
@@ -5474,134 +5552,324 @@ function downloadRankingSessionImage() {
     return;
   }
 
-  const width = 1480;
-  const padding = 48;
-  const rowHeight = 72;
-  const headerHeight = 278;
-  const footerHeight = 76;
-  const height = headerHeight + players.length * rowHeight + footerHeight;
-  const pixelRatio = 2;
-  const canvas = document.createElement('canvas');
-  canvas.width = width * pixelRatio;
-  canvas.height = height * pixelRatio;
-  const context = canvas.getContext('2d');
-  if (!context) {
-    toast('Your browser could not create the ranking image.', 'error');
-    return;
-  }
-  context.scale(pixelRatio, pixelRatio);
-  context.fillStyle = '#f3f7f1';
-  context.fillRect(0, 0, width, height);
-  context.fillStyle = '#174d2b';
-  context.fillRect(0, 0, width, 206);
-  context.fillStyle = '#d8f0d8';
-  context.font = '700 17px Arial, sans-serif';
-  context.fillText('PICKLE POINT MATCH', padding, 48);
-  context.fillStyle = '#ffffff';
-  context.font = '800 42px Arial, sans-serif';
-  context.fillText('PLAYER RANKINGS', padding, 108);
-  context.font = '600 20px Arial, sans-serif';
-  context.fillStyle = '#e3f0e3';
   const sessionTitle = rankingSessionTitle(session);
-  context.fillText(sessionTitle.length > 68 ? `${sessionTitle.slice(0, 65)}…` : sessionTitle, padding, 148, width - padding * 2);
-  context.font = '500 16px Arial, sans-serif';
-  context.fillStyle = '#c6dfc8';
-  context.fillText(`${sessionDateLabel(session)}  •  TOP ${players.length}  •  ${rankingSessionType(session)}`, padding, 179);
+  const sessionType = rankingSessionType(session) === 'DUPR' ? 'DUPR MATCH' : 'NON-DUPR MATCH';
+  const sessionHeading = `(${sessionType}) ${sessionTitle}`;
+  const sessionMeta = `${sessionDateLabel(session)}  •  ${rankingImageCourtName(session)}`;
+  const organizerName = String(state.organizer?.displayName || state.organizer?.username || 'Organizer').trim() || 'Organizer';
+  const organizerLogoSource = String(state.organizer?.logo || state.organizer?.profileImage || '').trim();
+  const brandLogoSource = new URL('/pickleball-p-emblem.png', window.location.origin).href;
 
-  const columns = [
-    { title: 'RANK', x: 54, width: 65 },
-    { title: 'PLAYER', x: 132, width: 330 },
-    { title: 'CATEGORY', x: 480, width: 170 },
-    { title: 'DUPR ID', x: 665, width: 130 },
-    { title: 'GAME DURATION', x: 810, width: 165 },
-    { title: 'CHECK-IN', x: 990, width: 150 },
-    { title: 'W / L', x: 1155, width: 105 },
-    { title: 'MATCHES', x: 1275, width: 80 },
-    { title: 'WIN RATE', x: 1370, width: 90 }
-  ];
-  const tableTop = 222;
-  context.fillStyle = '#e7eee4';
-  context.fillRect(padding, tableTop, width - padding * 2, 48);
-  context.fillStyle = '#607063';
-  context.font = '700 13px Arial, sans-serif';
-  columns.forEach(column => context.fillText(column.title, column.x, tableTop + 30, column.width));
-
-  players.forEach((player, index) => {
-    const y = tableTop + 48 + index * rowHeight;
-    context.fillStyle = index % 2 === 0 ? '#ffffff' : '#f9fbf8';
-    context.fillRect(padding, y, width - padding * 2, rowHeight);
-    context.strokeStyle = '#e9eee7';
-    context.beginPath();
-    context.moveTo(padding, y + rowHeight);
-    context.lineTo(width - padding, y + rowHeight);
-    context.stroke();
-    const stats = player.rankingStats || playerStats(player);
-    const rate = stats.matches ? `${Math.round(stats.wins / stats.matches * 100)}%` : '—';
-    const rankNumber = Number(player.rankingPosition) || index + 1;
-    const displayName = String(player.name || 'Unnamed Player');
-    const displayNickname = String(player.nickname || '').trim();
-    context.fillStyle = rankNumber <= 3 ? '#1b6a38' : '#425348';
-    context.font = rankNumber <= 3 ? '800 22px Arial, sans-serif' : '700 18px Arial, sans-serif';
-    context.fillText(`#${rankNumber}`, columns[0].x, y + 42, columns[0].width);
-    context.fillStyle = '#26372b';
-    context.font = '700 17px Arial, sans-serif';
-    context.fillText(displayName, columns[1].x, y + (displayNickname ? 31 : 42), columns[1].width);
-    if (displayNickname) {
-      context.fillStyle = '#7a887d';
-      context.font = '500 13px Arial, sans-serif';
-      context.fillText(`(${displayNickname})`, columns[1].x, y + 51, columns[1].width);
+  const loadImage = source => new Promise(resolve => {
+    if (!source) {
+      resolve(null);
+      return;
     }
-    context.fillStyle = '#536458';
-    context.font = '600 14px Arial, sans-serif';
-    context.fillText(categoryName(player.category), columns[2].x, y + 42, columns[2].width);
-    context.font = '700 14px Arial, sans-serif';
-    context.fillText(player.duprId || '—', columns[3].x, y + 42, columns[3].width);
-    context.font = '600 14px Arial, sans-serif';
-    context.fillText(player.gameDurationLabel || '—', columns[4].x, y + 42, columns[4].width);
-    context.fillText(player.checkInTimeLabel || '—', columns[5].x, y + 42, columns[5].width);
-    context.font = '700 15px Arial, sans-serif';
-    context.fillText(`${stats.wins}W / ${stats.losses}L`, columns[6].x, y + 42, columns[6].width);
-    context.fillText(String(stats.matches), columns[7].x, y + 42, columns[7].width);
-    context.fillStyle = '#1d713e';
-    context.fillText(rate, columns[8].x, y + 42, columns[8].width);
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = source;
+    if (image.complete && image.naturalWidth > 0) resolve(image);
   });
 
-  const footerY = tableTop + 48 + players.length * rowHeight + 42;
-  context.fillStyle = '#758278';
-  context.font = '500 13px Arial, sans-serif';
-  context.fillText('Session leaderboard • Showing ranked positions 1–10 only', padding, footerY);
-  context.fillText('PICKLE POINT MATCH', width - padding - 190, footerY);
+  // Wait for the brand and organizer marks so both are included in the PNG.
+  Promise.all([loadImage(brandLogoSource), loadImage(organizerLogoSource)]).then(([brandLogo, organizerLogo]) => {
+    const width = 1800;
+    const padding = 56;
+    const tableTop = 176;
+    const headerRowHeight = 64;
+    const rowHeight = 78;
+    const tableWidth = width - padding * 2;
+    const columns = [
+      { title: 'Rank', width: 100 },
+      { title: 'Player', width: 410, align: 'left' },
+      { title: 'Skill Category', width: 180 },
+      { title: 'DUPR ID', width: 155 },
+      { title: 'Game Duration', width: 190 },
+      { title: 'Check-in Time', width: 185 },
+      { title: 'Wins', width: 110 },
+      { title: 'Losses', width: 110 },
+      { title: 'Matches', width: 115 },
+      { title: 'Win rate', width: 133 }
+    ];
+    let columnCursor = padding;
+    columns.forEach(column => {
+      column.x = columnCursor;
+      columnCursor += column.width;
+    });
+    const tableHeight = headerRowHeight + players.length * rowHeight;
+    const height = tableTop + tableHeight + 58;
+    const pixelRatio = 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = width * pixelRatio;
+    canvas.height = height * pixelRatio;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      toast('Your browser could not create the ranking image.', 'error');
+      return;
+    }
+    context.scale(pixelRatio, pixelRatio);
 
-  const safeSessionName = sessionTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'session';
-  const fileName = `pickle-point-match-ranking-${safeSessionName}.png`;
-  const downloadUrl = dataUrl => {
-    const link = document.createElement('a');
-    link.href = dataUrl;
-    link.download = fileName;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    toast(`Downloaded the top ${players.length} ranking positions for this session.`);
-  };
-  if (typeof canvas.toBlob === 'function') {
-    canvas.toBlob(blob => {
-      if (!blob) {
-        downloadUrl(canvas.toDataURL('image/png'));
-        return;
+    const roundedPath = (x, y, w, h, radius) => {
+      const r = Math.min(radius, w / 2, h / 2);
+      context.beginPath();
+      context.moveTo(x + r, y);
+      context.arcTo(x + w, y, x + w, y + h, r);
+      context.arcTo(x + w, y + h, x, y + h, r);
+      context.arcTo(x, y + h, x, y, r);
+      context.arcTo(x, y, x + w, y, r);
+      context.closePath();
+    };
+    const imageContain = (image, x, y, maxWidth, maxHeight) => {
+      if (!image || !image.naturalWidth || !image.naturalHeight) return false;
+      const scale = Math.min(maxWidth / image.naturalWidth, maxHeight / image.naturalHeight);
+      const drawWidth = image.naturalWidth * scale;
+      const drawHeight = image.naturalHeight * scale;
+      context.drawImage(image, x + (maxWidth - drawWidth) / 2, y + (maxHeight - drawHeight) / 2, drawWidth, drawHeight);
+      return true;
+    };
+    const fitText = (value, maxWidth, font) => {
+      const text = String(value ?? '');
+      context.font = font;
+      if (context.measureText(text).width <= maxWidth) return text;
+      let shortened = text;
+      while (shortened.length && context.measureText(`${shortened}…`).width > maxWidth) shortened = shortened.slice(0, -1);
+      return shortened ? `${shortened}…` : '…';
+    };
+    const centeredText = (value, centerX, y, maxWidth, font, color) => {
+      context.font = font;
+      context.fillStyle = color;
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(fitText(value, maxWidth, font), centerX, y, maxWidth);
+    };
+    const drawMedal = (centerX, centerY, rankNumber) => {
+      const medalColors = {
+        1: { face: '#f2c44e', edge: '#c58b19', ribbon: '#d95746', dark: '#80560b' },
+        2: { face: '#d6dee6', edge: '#8796a7', ribbon: '#597da6', dark: '#465768' },
+        3: { face: '#d99a70', edge: '#a65d36', ribbon: '#477c62', dark: '#714128' }
+      };
+      const colors = medalColors[rankNumber];
+      context.save();
+      context.fillStyle = colors.ribbon;
+      context.beginPath();
+      context.moveTo(centerX - 12, centerY + 4);
+      context.lineTo(centerX - 10, centerY + 24);
+      context.lineTo(centerX, centerY + 18);
+      context.lineTo(centerX + 10, centerY + 24);
+      context.lineTo(centerX + 12, centerY + 4);
+      context.closePath();
+      context.fill();
+      context.beginPath();
+      context.arc(centerX, centerY - 2, 18, 0, Math.PI * 2);
+      context.fillStyle = colors.edge;
+      context.fill();
+      context.beginPath();
+      context.arc(centerX, centerY - 3, 14, 0, Math.PI * 2);
+      context.fillStyle = colors.face;
+      context.fill();
+      context.fillStyle = colors.dark;
+      context.font = '700 15px Arial, sans-serif';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(String(rankNumber), centerX, centerY - 3);
+      context.restore();
+    };
+
+    // Screenshot-matched header: ranking details on the left, organizer mark on the right.
+    // Keep the canvas background continuous so the table and header feel like one export.
+    context.fillStyle = '#f3f7f2';
+    context.fillRect(0, 0, width, height);
+
+    const organizerLogoBox = { x: width - padding - 220, y: 24, width: 220, height: 112 };
+    if (organizerLogo) {
+      // Draw the organizer's original image as-is; transparent pixels remain transparent.
+      imageContain(organizerLogo, organizerLogoBox.x, organizerLogoBox.y, organizerLogoBox.width, organizerLogoBox.height);
+    } else {
+      const initialsText = organizerName.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'OR';
+      context.fillStyle = '#e9f2e9';
+      context.beginPath();
+      context.arc(organizerLogoBox.x + organizerLogoBox.width / 2, 78, 34, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#1d6b3d';
+      context.font = '800 22px Arial, sans-serif';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(initialsText, organizerLogoBox.x + organizerLogoBox.width / 2, 78);
+      context.fillStyle = '#315c40';
+      context.font = '700 14px Arial, sans-serif';
+      context.fillText(fitText(organizerName.toUpperCase(), organizerLogoBox.width, '700 14px Arial, sans-serif'), organizerLogoBox.x + organizerLogoBox.width / 2, 126);
+    }
+
+    const headerTextMaxWidth = width - padding * 2 - 285;
+    context.fillStyle = '#17472e';
+    context.font = '800 34px Arial, sans-serif';
+    context.textAlign = 'left';
+    context.textBaseline = 'alphabetic';
+    context.fillText('PLAYER RANKING', padding, 52);
+    context.fillStyle = '#253b2d';
+    context.font = '700 23px Arial, sans-serif';
+    context.fillText(fitText(sessionHeading, headerTextMaxWidth, '700 23px Arial, sans-serif'), padding, 96);
+    context.fillStyle = '#66776a';
+    context.font = '600 16px Arial, sans-serif';
+    context.fillText(fitText(sessionMeta, headerTextMaxWidth, '600 16px Arial, sans-serif'), padding, 132);
+
+    // Rounded table shell, clipped header, row stripes and subtle separators.
+    context.save();
+    context.shadowColor = 'rgba(23, 59, 35, 0.12)';
+    context.shadowBlur = 22;
+    context.shadowOffsetY = 7;
+    roundedPath(padding, tableTop, tableWidth, tableHeight, 18);
+    context.fillStyle = '#ffffff';
+    context.fill();
+    context.restore();
+    context.save();
+    roundedPath(padding, tableTop, tableWidth, tableHeight, 18);
+    context.clip();
+    context.fillStyle = '#1d5a36';
+    context.fillRect(padding, tableTop, tableWidth, headerRowHeight);
+
+    columns.forEach((column, columnIndex) => {
+      const centerX = column.x + column.width / 2;
+      centeredText(column.title, centerX, tableTop + headerRowHeight / 2, column.width - 14, '700 14px Arial, sans-serif', '#ffffff');
+      if (columnIndex > 0) {
+        context.strokeStyle = 'rgba(255,255,255,0.16)';
+        context.lineWidth = 1;
+        context.beginPath();
+        context.moveTo(column.x, tableTop + 15);
+        context.lineTo(column.x, tableTop + headerRowHeight - 15);
+        context.stroke();
       }
-      const url = URL.createObjectURL(blob);
+    });
+
+    players.forEach((player, index) => {
+      const rowTop = tableTop + headerRowHeight + index * rowHeight;
+      const rowCenter = rowTop + rowHeight / 2;
+      context.fillStyle = index % 2 === 0 ? '#ffffff' : '#f8faf7';
+      context.fillRect(padding, rowTop, tableWidth, rowHeight);
+      context.strokeStyle = '#e6ede6';
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(padding, rowTop + rowHeight);
+      context.lineTo(width - padding, rowTop + rowHeight);
+      context.stroke();
+
+      const stats = player.rankingStats || playerStats(player);
+      const rate = stats.matches ? `${Math.round(stats.wins / stats.matches * 100)}%` : '—';
+      const rankNumber = Number(player.rankingPosition) || index + 1;
+      const rankColumn = columns[0];
+      if (rankNumber <= 3) {
+        drawMedal(rankColumn.x + rankColumn.width / 2, rowCenter - 2, rankNumber);
+      } else {
+        centeredText(`#${rankNumber}`, rankColumn.x + rankColumn.width / 2, rowCenter, rankColumn.width - 12, '700 18px Arial, sans-serif', '#425548');
+      }
+
+      const playerColumn = columns[1];
+      const displayName = String(player.name || 'Unnamed Player').trim();
+      const displayNickname = String(player.nickname || '').trim();
+      const playerLabel = `${displayName}${displayNickname ? ` (${displayNickname})` : ''}`;
+      const gender = String(player.gender || '').trim().toLowerCase();
+      const genderSymbol = gender === 'female' || gender === 'f' ? '♀' : gender === 'male' || gender === 'm' ? '♂' : '';
+      let playerFontSize = 17;
+      let playerFont = `700 ${playerFontSize}px Arial, sans-serif`;
+      const playerTextMaxWidth = playerColumn.width - 42 - (genderSymbol ? 24 : 0);
+      while (playerFontSize > 13) {
+        playerFont = `700 ${playerFontSize}px Arial, sans-serif`;
+        context.font = playerFont;
+        if (context.measureText(playerLabel).width <= playerTextMaxWidth) break;
+        playerFontSize -= 1;
+      }
+      context.font = playerFont;
+      context.textAlign = 'left';
+      context.textBaseline = 'middle';
+      context.fillStyle = '#27392d';
+      const playerText = fitText(playerLabel, playerTextMaxWidth, playerFont);
+      const playerTextX = playerColumn.x + 20;
+      context.fillText(playerText, playerTextX, rowCenter);
+      if (genderSymbol) {
+        context.font = '700 20px "Segoe UI Symbol", "Arial Unicode MS", Arial, sans-serif';
+        context.fillStyle = genderSymbol === '♀' ? '#b65d86' : '#4779b8';
+        const genderX = Math.min(playerColumn.x + playerColumn.width - 22, playerTextX + context.measureText(playerText).width + 8);
+        context.fillText(genderSymbol, genderX, rowCenter + 1);
+      }
+
+      centeredText(categoryName(player.category).toUpperCase(), columns[2].x + columns[2].width / 2, rowCenter, columns[2].width - 18, '700 14px Arial, sans-serif', '#52675a');
+      centeredText(player.duprId || '—', columns[3].x + columns[3].width / 2, rowCenter, columns[3].width - 16, '700 14px Arial, sans-serif', '#34483a');
+      centeredText(player.gameDurationLabel || '—', columns[4].x + columns[4].width / 2, rowCenter, columns[4].width - 16, '600 14px Arial, sans-serif', '#53675a');
+      centeredText(player.checkInTimeLabel || '—', columns[5].x + columns[5].width / 2, rowCenter, columns[5].width - 16, '600 14px Arial, sans-serif', '#53675a');
+      centeredText(String(stats.wins), columns[6].x + columns[6].width / 2, rowCenter, columns[6].width - 14, '800 16px Arial, sans-serif', '#1e6c40');
+      centeredText(String(stats.losses), columns[7].x + columns[7].width / 2, rowCenter, columns[7].width - 14, '700 16px Arial, sans-serif', '#a14b43');
+      centeredText(String(stats.matches), columns[8].x + columns[8].width / 2, rowCenter, columns[8].width - 14, '700 16px Arial, sans-serif', '#405448');
+      centeredText(rate, columns[9].x + columns[9].width / 2, rowCenter, columns[9].width - 14, '800 16px Arial, sans-serif', '#1d713e');
+    });
+
+    context.restore();
+    context.save();
+    roundedPath(padding, tableTop, tableWidth, tableHeight, 18);
+    context.strokeStyle = '#d8e4d8';
+    context.lineWidth = 1.5;
+    context.stroke();
+    context.restore();
+
+    // Compact centered brand signature at the bottom, matching the reference export.
+    const footerY = tableTop + tableHeight + 32;
+    const footerIconWidth = 28;
+    const footerIconHeight = 32;
+    const footerGap = 8;
+    context.font = '800 22px Arial, sans-serif';
+    const footerTitle = 'PICKLE POINT MATCH';
+    const footerTitleWidth = context.measureText(footerTitle).width;
+    const footerGroupWidth = footerIconWidth + footerGap + footerTitleWidth;
+    const footerLeft = (width - footerGroupWidth) / 2;
+    if (!imageContain(brandLogo, footerLeft, footerY - footerIconHeight / 2, footerIconWidth, footerIconHeight)) {
+      context.fillStyle = '#72d91b';
+      context.font = '800 30px Arial, sans-serif';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText('P', footerLeft + footerIconWidth / 2, footerY);
+    }
+    context.fillStyle = '#17472e';
+    context.font = '800 22px Arial, sans-serif';
+    context.textAlign = 'left';
+    context.textBaseline = 'middle';
+    context.fillText(footerTitle, footerLeft + footerIconWidth + footerGap, footerY);
+
+    const safeSessionName = sessionTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'session';
+    const fileName = `pickle-point-match-ranking-${safeSessionName}.png`;
+    const downloadDataUrl = dataUrl => {
       const link = document.createElement('a');
-      link.href = url;
+      link.href = dataUrl;
       link.download = fileName;
       document.body.append(link);
       link.click();
       link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast(`Downloaded the top ${players.length} ranking positions for this session.`);
-    }, 'image/png');
-  } else {
-    downloadUrl(canvas.toDataURL('image/png'));
-  }
+    };
+    try {
+      if (typeof canvas.toBlob === 'function') {
+        canvas.toBlob(blob => {
+          if (!blob) {
+            try { downloadDataUrl(canvas.toDataURL('image/png')); }
+            catch (error) { toast('Your browser could not save the ranking image.', 'error'); }
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = fileName;
+          document.body.append(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+          toast(`Downloaded the top ${players.length} ranking positions for this session.`);
+        }, 'image/png');
+      } else {
+        downloadDataUrl(canvas.toDataURL('image/png'));
+      }
+    } catch (error) {
+      toast('Your browser could not save the ranking image.', 'error');
+    }
+  }).catch(() => toast('Your browser could not prepare the ranking image.', 'error'));
 }
 function reportDisplayValue(value, fallback = '—') {
   if (value === null || value === undefined) return fallback;
@@ -5759,7 +6027,7 @@ function renderSettings() {
             <div class="detail-row"><span>DUPR ID</span><strong>${escapeHTML(organizer.duprId || '—')}</strong></div>
           </div>
         </div>
-        <div class="settings-workspace-actions"><p>Update your club name, logo, DUPR ID or account password.</p><button class="btn btn-primary" data-action="edit-settings">${icon('edit')} Edit workspace profile</button></div>
+        <div class="settings-workspace-actions"><p>Update your club name, logo, DUPR ID or account password.</p><button class="btn btn-primary edit-settings" data-action="edit-settings">${icon('edit')} Edit workspace profile</button></div>
       </div>
     </section>
 
@@ -5798,7 +6066,7 @@ function renderSettings() {
             </div>
           </section>
 
-          <div class="settings-live-actions"><span class="settings-save-hint">Changes are shared with connected Live View devices.</span><button class="btn btn-primary" type="submit">${icon('check')} Save Live View Card</button></div>
+          <div class="settings-live-actions"><span class="settings-save-hint">Changes are shared with connected Live View devices.</span><button class="btn btn-primary" type="submit" disabled>${icon('check')} Save Live View Card</button></div>
         </form>
       </div>
     </section>
@@ -6000,6 +6268,34 @@ function renderDashboardInPlace() {
   initializeInteractiveMaps();
 }
 
+function organizerLiveProfileFormSignature(form) {
+  return JSON.stringify([...form.elements]
+    .filter(control => control.name && !['button', 'submit', 'reset'].includes(String(control.type || '').toLowerCase()))
+    .map(control => {
+      const type = String(control.type || '').toLowerCase();
+      if (type === 'file') {
+        return [control.name, [...(control.files || [])].map(file => [file.name, file.size, file.lastModified, file.type])];
+      }
+      if (type === 'checkbox' || type === 'radio') return [control.name, type, Boolean(control.checked)];
+      return [control.name, String(control.value ?? '')];
+    }));
+}
+
+function initializeOrganizerLiveProfileForm(form) {
+  if (!form) return;
+  form.dataset.initialState = organizerLiveProfileFormSignature(form);
+  const submitButton = form.querySelector('button[type="submit"]');
+  if (submitButton) submitButton.disabled = true;
+}
+
+function syncOrganizerLiveProfileSubmitState(form) {
+  if (!form) return;
+  const submitButton = form.querySelector('button[type="submit"]');
+  if (!submitButton) return;
+  if (typeof form.dataset.initialState !== 'string') initializeOrganizerLiveProfileForm(form);
+  submitButton.disabled = organizerLiveProfileFormSignature(form) === form.dataset.initialState;
+}
+
 function renderPage(preserveScroll = true) {
   if (!state.data) return;
   const container = $('#pageContent');
@@ -6023,6 +6319,7 @@ function renderPage(preserveScroll = true) {
   const renderers = { dashboard: renderDashboard, sessions: renderSessions, players: renderPlayers, matches: renderMatches, rankings: renderRankings, courts: renderCourts, schedule: renderSchedule, reports: renderReports, settings: renderSettings };
   container.innerHTML = (renderers[state.page] || renderDashboard)();
   enhanceSelectControls(container);
+  if (state.page === 'settings') initializeOrganizerLiveProfileForm($('#organizerLiveProfileForm', container));
   animateDashboardCountValues(previousCountValues);
   if (state.page === 'dashboard') {
     animateDashboardAttendanceBars();
@@ -6106,6 +6403,7 @@ function updateNavigation() {
 }
 function setPage(page) {
   if (!['dashboard', 'sessions', 'players', 'matches', 'rankings', 'courts', 'schedule', 'reports', 'settings'].includes(page)) return;
+  cancelGlobalSearchRender();
   $('#sidebar').classList.remove('mobile-open');
   $('#mobileScrim').classList.remove('visible');
   $('#topPopover').hidden = true;
@@ -6980,6 +7278,16 @@ document.addEventListener('change', event => {
   if (fileInput) fileInput.value = '';
 });
 
+document.addEventListener('input', event => {
+  const form = event.target?.closest?.('#organizerLiveProfileForm');
+  if (form) syncOrganizerLiveProfileSubmitState(form);
+});
+
+document.addEventListener('change', event => {
+  const form = event.target?.closest?.('#organizerLiveProfileForm');
+  if (form) syncOrganizerLiveProfileSubmitState(form);
+});
+
 document.addEventListener('submit', async event => {
   const form = event.target;
   if (form.id === 'registerCourtForm' || form.id === 'editRegisteredCourtForm') {
@@ -7091,6 +7399,10 @@ document.addEventListener('submit', async event => {
   }
   if (form.id === 'organizerLiveProfileForm') {
     event.preventDefault();
+    if (organizerLiveProfileFormSignature(form) === form.dataset.initialState) {
+      syncOrganizerLiveProfileSubmitState(form);
+      return;
+    }
     const fd = new FormData(form);
     const submitButton = form.querySelector('button[type="submit"]');
     if (submitButton) { submitButton.disabled = true; submitButton.textContent = 'Saving…'; }
@@ -7111,7 +7423,10 @@ document.addEventListener('submit', async event => {
       toast('Live View organizer card settings saved and shared with connected devices.');
     } catch (error) {
       toast(error.message || 'Live View organizer card settings could not be saved.', 'error');
-      if (submitButton && submitButton.isConnected) { submitButton.disabled = false; submitButton.innerHTML = `${icon('check')} Save Live View Card`; }
+      if (submitButton && submitButton.isConnected) {
+        submitButton.innerHTML = `${icon('check')} Save Live View Card`;
+        syncOrganizerLiveProfileSubmitState(form);
+      }
     }
     return;
   }
@@ -7321,8 +7636,37 @@ document.addEventListener('keydown', event => {
   });
 });
 
-$('#globalSearch').addEventListener('input', event => { state.query = event.target.value.trim(); renderPage(true); });
-$('#globalSearch').addEventListener('keydown', event => { if (event.key === 'Escape') { event.target.value = ''; state.query = ''; renderPage(true); } });
+// Search filtering can rebuild large tables and cards. Wait briefly until
+// typing pauses so mobile and tablet devices do not repeat that work per key.
+let globalSearchRenderTimer = null;
+function cancelGlobalSearchRender() {
+  if (globalSearchRenderTimer) window.clearTimeout(globalSearchRenderTimer);
+  globalSearchRenderTimer = null;
+}
+function scheduleGlobalSearchRender(immediate = false) {
+  cancelGlobalSearchRender();
+  if (immediate) {
+    renderPage(true);
+    return;
+  }
+  globalSearchRenderTimer = window.setTimeout(() => {
+    globalSearchRenderTimer = null;
+    renderPage(true);
+  }, 140);
+}
+$('#globalSearch').addEventListener('input', event => {
+  const nextQuery = event.target.value.trim();
+  if (nextQuery === state.query) return;
+  state.query = nextQuery;
+  scheduleGlobalSearchRender(!nextQuery);
+});
+$('#globalSearch').addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    event.target.value = '';
+    state.query = '';
+    scheduleGlobalSearchRender(true);
+  }
+});
 $('#mobileMenu').addEventListener('click', () => { $('#sidebar').classList.add('mobile-open'); $('#mobileScrim').classList.add('visible'); });
 $('#mobileScrim').addEventListener('click', closeMobileNav);
 $('#notificationsBtn').addEventListener('click', () => {
@@ -7421,7 +7765,11 @@ async function init() {
     updateCourtStatusClocks();
     window.setInterval(updateCourtStatusClocks, 1000);
     window.setInterval(() => scheduleDashboardRefresh(0), 30000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && !state.modal) scheduleDashboardRefresh(0); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      updateCourtStatusClocks();
+      if (!state.modal) scheduleDashboardRefresh(0);
+    });
   } catch (error) {
     $('#pageContent').innerHTML = `<div class="empty-state"><span class="empty-icon">${icon('info')}</span><strong>Unable to connect to the Pickle Point Match server</strong><p>${escapeHTML(error.message || 'Please sign in again or check the server.')}</p><a class="btn btn-primary btn-sm" href="/?next=manage">Organizer sign in</a></div>`;
   }

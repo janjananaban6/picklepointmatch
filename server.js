@@ -3,9 +3,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { URL } = require('node:url');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 
 const ROOT = __dirname;
-const APP_BUILD_VERSION = 'ppm-stable-player-id-20261129-v3';
+const APP_BUILD_VERSION = 'ppm-dashboard-performance-20261130-v1';
 const SESSION_IMPORT_API_PATH = '/api/organizer-dashboard/sessions/import';
 const DATA_DIR = process.env.PICKLE_DATA_DIR ? path.resolve(process.env.PICKLE_DATA_DIR) : path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'live-state.json');
@@ -1113,6 +1114,29 @@ function persistSharedCloudRecords(additionalEntries = []) {
 function sendJson(res, status, data) {
   res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
   res.end(JSON.stringify(data));
+}
+function sendDashboardJson(req, res, status, data) {
+  const body = JSON.stringify(data);
+  const acceptsGzip = String(req.headers['accept-encoding'] || '').split(',').some(entry => {
+    const [name, ...parameters] = entry.trim().toLowerCase().split(';');
+    if (name !== 'gzip') return false;
+    const quality = parameters.map(parameter => parameter.trim()).find(parameter => parameter.startsWith('q='));
+    return quality === undefined || Number(quality.slice(2)) > 0;
+  });
+  if (!acceptsGzip || Buffer.byteLength(body, 'utf8') < 1024) {
+    res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Vary':'Accept-Encoding'});
+    return res.end(body);
+  }
+  const compressed = zlib.gzipSync(body, {level:zlib.constants.Z_BEST_SPEED});
+  res.writeHead(status, {
+    'Content-Type':'application/json; charset=utf-8',
+    'Cache-Control':'no-store',
+    'X-Content-Type-Options':'nosniff',
+    'Content-Encoding':'gzip',
+    'Vary':'Accept-Encoding',
+    'Content-Length':compressed.length
+  });
+  res.end(compressed);
 }
 function setSecurityHeaders(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -2642,6 +2666,22 @@ async function handle(req, res) {
     const logs = allLogs.filter(log =>
       String(log?.organizerId || '') === organizerId || (log?.sessionId && sessionIds.has(String(log.sessionId)))
     );
+    // Group logs once instead of rescanning the full history for every session.
+    // Per-session array order remains identical to the original filtered log list.
+    const logsBySessionId = new Map();
+    for (const log of logs) {
+      const sessionId = String(log?.sessionId || '').trim();
+      if (!sessionId) continue;
+      if (!logsBySessionId.has(sessionId)) logsBySessionId.set(sessionId, []);
+      logsBySessionId.get(sessionId).push(log);
+    }
+    // Preserve Array.find's first-match behavior while avoiding a full search
+    // through the archived sessions for each attendance bucket.
+    const storedSessionsById = new Map();
+    for (const storedSession of (Array.isArray(sharedCloudRecords?.sessions) ? sharedCloudRecords.sessions : [])) {
+      const storedId = String(storedSession?.id || '').trim();
+      if (storedId && !storedSessionsById.has(storedId)) storedSessionsById.set(storedId, storedSession);
+    }
     const appEntry = getOrganizerAppEntry(organizerId);
     const cloudPlayers = await loadRegisteredPlayersCsv();
     const players = Array.isArray(cloudPlayers) ? cloudPlayers : (Array.isArray(sharedCloudRecords?.players) ? sharedCloudRecords.players : []);
@@ -2657,7 +2697,7 @@ async function handle(req, res) {
       // The latter repairs older sessions where a player had already moved
       // out of both live lists before the session archive was created.
       const archivedRoster = Array.isArray(session.participants) ? session.participants : [];
-      const logRoster = sessionLogAttendanceRoster(logs,id);
+      const logRoster = sessionLogAttendanceRoster(logsBySessionId.get(id) || [],id);
       const seed = [...archivedRoster, ...logRoster];
       const existingBucket = attendance.sessions?.[id];
       const previousParticipantCount = Array.isArray(existingBucket?.participants)
@@ -2671,8 +2711,7 @@ async function handle(req, res) {
       }
       // Keep the archived session's displayed total aligned with the repaired
       // attendance bucket, including organizer removals and duplicate merging.
-      const storedSession = (Array.isArray(sharedCloudRecords?.sessions) ? sharedCloudRecords.sessions : [])
-        .find(item => String(item?.id || '').trim() === id);
+      const storedSession = storedSessionsById.get(id);
       if (storedSession && bucket.participants.length && Number(storedSession.playerCount) !== bucket.participants.length) {
         storedSession.playerCount = bucket.participants.length;
         session.playerCount = bucket.participants.length;
@@ -2697,7 +2736,7 @@ async function handle(req, res) {
       broadcastNamedEvent('cloud-records',{revision:sharedCloudRevision,updatedAt:sharedCloudUpdatedAt,clientId:sharedCloudClientId,records:sharedCloudRecords});
     }
     const organizerProfile = organizerProfileDetailsFor(account);
-    return sendJson(res,200,{
+    return sendDashboardJson(req,res,200,{
       ok:true,
       organizer:{id:organizerId,slug:String(account?.slug || ''),username:auth.username || account?.username || '',displayName:account?.displayName || auth.displayName || auth.username || 'Organizer',logo:organizerLogoFor(account),duprId:organizerDuprIdFor(account),showOnLeaderboard:account?.showOnLeaderboard !== false,organizerBackground:organizerProfile.background,organizerNotes:organizerProfile.notes,organizerReclubUrl:organizerProfile.reclubUrl,organizerFacebookUrl:organizerProfile.facebookUrl,menuActionVisibility:organizerMenuActionVisibilityFor(account),registeredCourts:publicRegisteredCourtsFor(organizerId)},
       appState:appEntry.state || null,
