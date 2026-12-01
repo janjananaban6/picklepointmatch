@@ -541,8 +541,23 @@ function attendanceIdentity(person) {
   const name = String(person?.name || person?.displayName || '').normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase();
   return `name:${name}`;
 }
+function attendanceExplicitCheckInTimestamp(person) {
+  const candidates = [
+    person?.checkInTimestamp, person?.check_in_timestamp,
+    person?.checkedInAt, person?.checked_in_at,
+    person?.checkInAt, person?.check_in_at,
+    person?.checkinAt, person?.checkin_at,
+    person?.checkInTime, person?.check_in_time,
+    person?.checkinTime, person?.checkin_time,
+    person?.queuedAt, person?.queued_at
+  ];
+  return candidates.find(value => value !== null && value !== undefined && String(value).trim() !== '') ?? null;
+}
 function attendanceCheckInTimestamp(person) {
-  return person?.checkInTimestamp ?? person?.checkedInAt ?? person?.checkInAt ?? person?.checkinAt ?? person?.queuedAt ?? person?.checkInTime ?? person?.checkinTime ?? null;
+  return attendanceExplicitCheckInTimestamp(person)
+    ?? person?.waitingSince
+    ?? person?.waiting_since
+    ?? null;
 }
 function attendancePersonSnapshot(person, index = 0) {
   const name = String(person?.name || person?.displayName || '').normalize('NFC').trim().replace(/\s+/g,' ').slice(0,100);
@@ -552,7 +567,7 @@ function attendancePersonSnapshot(person, index = 0) {
   clone.nickname = String(person?.nickname || '').trim().slice(0,60);
   clone.gender = String(person?.gender || '').trim();
   clone.category = String(person?.category || '').trim();
-  const checkInTimestamp = attendanceCheckInTimestamp(person);
+  const checkInTimestamp = attendanceExplicitCheckInTimestamp(person);
   if (checkInTimestamp !== null && checkInTimestamp !== '') {
     clone.checkInTimestamp = checkInTimestamp;
     if (clone.queuedAt === undefined || clone.queuedAt === null || clone.queuedAt === '') clone.queuedAt = checkInTimestamp;
@@ -603,9 +618,19 @@ function mergeAttendanceRoster(bucket, incoming) {
       const current = existingEntry.person;
       const currentCheckIn = attendanceCheckInTimestamp(current);
       const incomingCheckIn = attendanceCheckInTimestamp(person);
-      if ((currentCheckIn === null || currentCheckIn === '') && incomingCheckIn !== null && incomingCheckIn !== '') {
-        current.checkInTimestamp = incomingCheckIn;
-        if (current.queuedAt === undefined || current.queuedAt === null || current.queuedAt === '') current.queuedAt = person.queuedAt ?? incomingCheckIn;
+      const currentExplicitCheckIn = attendanceExplicitCheckInTimestamp(current);
+      const incomingExplicitCheckIn = attendanceExplicitCheckInTimestamp(person);
+      // Prefer a real check-in/queue timestamp over waitingSince. Some older
+      // tablet clients saved only waitingSince, while newer clients send
+      // queuedAt or checkInTimestamp. Enrich the existing attendance row rather
+      // than losing the more reliable timestamp during a cross-device merge.
+      const shouldEnrichCheckIn = (!currentExplicitCheckIn && incomingExplicitCheckIn !== null && incomingExplicitCheckIn !== '')
+        || ((currentCheckIn === null || currentCheckIn === '') && incomingCheckIn !== null && incomingCheckIn !== '');
+      if (shouldEnrichCheckIn) {
+        current.checkInTimestamp = incomingExplicitCheckIn ?? incomingCheckIn;
+        if (current.queuedAt === undefined || current.queuedAt === null || current.queuedAt === '') {
+          current.queuedAt = person.queuedAt ?? person.queued_at ?? incomingExplicitCheckIn ?? incomingCheckIn;
+        }
         changed = true;
       }
       if (!String(current.registeredCloudId || '').trim() && String(person.registeredCloudId || '').trim()) {
@@ -721,6 +746,18 @@ function mergeRegisteredQueuePlayersIntoSnapshot(incomingState, currentState) {
     if (existing) {
       if (!registeredCloudIdOf(existing)) {
         existing.registeredCloudId = marker;
+        changed = true;
+      }
+      const existingCheckIn = attendanceExplicitCheckInTimestamp(existing);
+      const serverCheckIn = attendanceExplicitCheckInTimestamp(serverPlayer);
+      if ((existingCheckIn === null || existingCheckIn === '') && serverCheckIn !== null && serverCheckIn !== '') {
+        existing.checkInTimestamp = serverCheckIn;
+        if (existing.queuedAt === undefined || existing.queuedAt === null || existing.queuedAt === '') {
+          existing.queuedAt = serverPlayer.queuedAt ?? serverPlayer.queued_at ?? serverCheckIn;
+        }
+        changed = true;
+      } else if (!existing.waitingSince && (serverPlayer?.waitingSince || serverPlayer?.waiting_since)) {
+        existing.waitingSince = serverPlayer.waitingSince ?? serverPlayer.waiting_since;
         changed = true;
       }
       continue;

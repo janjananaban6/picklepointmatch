@@ -45,6 +45,29 @@ const DEFAULT_DASHBOARD_FILTERS = Object.freeze({
   matchType: 'all'
 });
 
+// Player Rankings optional columns. Rank and Player remain permanently visible.
+// The organizer's requested default is every optional column ON except Check-in Time.
+const DEFAULT_RANKING_COLUMN_VISIBILITY = Object.freeze({
+  category: true,
+  duprId: true,
+  gameDuration: true,
+  checkInTime: false,
+  wins: true,
+  losses: true,
+  matches: true,
+  winRate: true
+});
+const RANKING_COLUMN_DEFINITIONS = Object.freeze([
+  { key: 'category', label: 'Category', header: 'Skill Category', widthWeight: 1.10 },
+  { key: 'duprId', label: 'DUPR ID', header: 'DUPR ID', widthWeight: 1.20 },
+  { key: 'gameDuration', label: 'Game Duration', header: 'Game Duration', widthWeight: 1.25 },
+  { key: 'checkInTime', label: 'Check-in Time', header: 'Check-in Time', widthWeight: 1.30 },
+  { key: 'wins', label: 'Wins', header: 'Wins', widthWeight: 0.72 },
+  { key: 'losses', label: 'Losses', header: 'Losses', widthWeight: 0.72 },
+  { key: 'matches', label: 'Matches', header: 'Matches', widthWeight: 0.82 },
+  { key: 'winRate', label: 'Win rate', header: 'Win rate', widthWeight: 0.90 }
+]);
+
 // Organizer-controlled visibility for import/export and record-management actions.
 // Every option is hidden by default until the organizer enables it in Settings.
 const MENU_ACTION_FILTER_GROUPS = Object.freeze([
@@ -97,6 +120,7 @@ const state = {
   refreshController: null,
   refreshingDashboard: false,
   dataSignature: '',
+  rankingDataSignature: '',
   pendingRender: false,
   navigationRequest: 0,
   pointerInteraction: false,
@@ -105,10 +129,12 @@ const state = {
   mapResolvedLocations: new Map(),
   rankingRenderToken: 0,
   rankingRenderPlayers: [],
+  rankingBasePlayers: [],
+  rankingSearchText: [],
   dashboardRankingToken: 0,
   mapModalSessionId: '',
   mapIncludeRegisteredCourts: false,
-  filters: { ...DEFAULT_DASHBOARD_FILTERS }
+  filters: { ...DEFAULT_DASHBOARD_FILTERS, rankingColumns: { ...DEFAULT_RANKING_COLUMN_VISIBILITY } }
 };
 
 let pendingPlayerImport = null;
@@ -147,8 +173,31 @@ function syncCustomSelect(instance) {
 
 function buildCustomSelectOptions(instance) {
   const { select, menu, id } = instance;
+  const options = [...select.options];
+  const signature = options.map(option => [
+    option.value,
+    String(option.textContent || option.label || '').trim(),
+    Boolean(option.disabled || option.parentElement?.disabled)
+  ].join('\u001f')).join('\u001e');
+
+  // Ranking session/category lists are static during ordinary filtering. Reuse
+  // their existing buttons on every open instead of rebuilding the menu DOM.
+  if (instance.optionSignature === signature && menu.childElementCount === options.length) {
+    options.forEach((option, index) => {
+      const item = menu.children[index];
+      if (!item) return;
+      item.disabled = Boolean(option.disabled || option.parentElement?.disabled);
+      item.setAttribute('aria-selected', String(index === select.selectedIndex));
+      const optionLabel = String(option.textContent || option.label || '').trim();
+      const isDefault = (/^all\s+sessions$/i.test(optionLabel) || /^all\s+categor(?:y|ies)$/i.test(optionLabel))
+        && index !== select.selectedIndex;
+      item.classList.toggle('is-default', isDefault);
+    });
+    return;
+  }
+
   menu.replaceChildren();
-  [...select.options].forEach((option, index) => {
+  options.forEach((option, index) => {
     const item = document.createElement('button');
     item.type = 'button';
     item.className = 'custom-select-option';
@@ -160,18 +209,13 @@ function buildCustomSelectOptions(instance) {
     item.tabIndex = -1;
     item.setAttribute('role', 'option');
     item.setAttribute('aria-selected', String(index === select.selectedIndex));
-    // Keep universal default choices subtly visible whenever another option
-    // is selected. Match by the visible option label, not by a particular
-    // select class or value, so every dashboard custom dropdown is covered.
     const optionLabel = String(option.textContent || option.label || '').trim();
     const isAllSessionsDefault = /^all\s+sessions$/i.test(optionLabel);
     const isAllCategoryDefault = /^all\s+categor(?:y|ies)$/i.test(optionLabel);
-    if ((isAllSessionsDefault || isAllCategoryDefault) && index !== select.selectedIndex) {
-      item.classList.add('is-default');
-    }
+    if ((isAllSessionsDefault || isAllCategoryDefault) && index !== select.selectedIndex) item.classList.add('is-default');
     const text = document.createElement('span');
     text.className = 'custom-select-option-label';
-    text.textContent = String(option.textContent || option.label || '').trim();
+    text.textContent = optionLabel;
     const check = document.createElement('span');
     check.className = 'custom-select-option-check';
     check.setAttribute('aria-hidden', 'true');
@@ -179,6 +223,7 @@ function buildCustomSelectOptions(instance) {
     item.append(text, check);
     menu.append(item);
   });
+  instance.optionSignature = signature;
 }
 
 function positionCustomSelectMenu(instance) {
@@ -287,8 +332,11 @@ function enhanceSelectControls(root = document) {
     trigger.append(label, chevron);
     const menu = document.createElement('div');
     menu.className = 'custom-select-menu';
-    if (select.classList.contains('ranking-session-filter')) {
-      menu.classList.add('custom-select-menu--ranking-session');
+    if (select.classList.contains('ranking-page-session-filter')) {
+      menu.classList.add('custom-select-menu--ranking-page-session');
+    }
+    if (select.classList.contains('ranking-category-filter')) {
+      menu.classList.add('custom-select-menu--ranking-category');
     }
     menu.id = `${id}-listbox`;
     menu.hidden = true;
@@ -312,6 +360,10 @@ function enhanceSelectControls(root = document) {
 // Open/close and option selection are delegated so controls added by page and
 // modal rendering receive the same behavior without per-menu event listeners.
 document.addEventListener('click', event => {
+  const insideRankingColumnFilter = event.target.closest?.('.ranking-column-filter');
+  if (!insideRankingColumnFilter) {
+    $$('.ranking-column-filter[open]').forEach(menu => { menu.open = false; });
+  }
   const trigger = event.target.closest('[data-custom-select-trigger]');
   if (trigger) {
     const instance = trigger._customSelectInstance;
@@ -337,6 +389,13 @@ document.addEventListener('click', event => {
 });
 
 document.addEventListener('keydown', event => {
+  const openRankingColumnFilter = $('.ranking-column-filter[open]');
+  if (event.key === 'Escape' && openRankingColumnFilter) {
+    event.preventDefault();
+    openRankingColumnFilter.open = false;
+    $('summary', openRankingColumnFilter)?.focus();
+    return;
+  }
   const trigger = event.target.closest?.('[data-custom-select-trigger]');
   if (trigger) {
     const instance = trigger._customSelectInstance;
@@ -646,22 +705,88 @@ function scoreParts(log) {
   if (!match) return { scoreA: null, scoreB: null, scoreLabel: score || (log?.recordingMode === 'win-only' ? 'WIN / LOSS' : '—'), isScored: false };
   return { scoreA: Number(match[1]), scoreB: Number(match[2]), scoreLabel: `${Number(match[1])}–${Number(match[2])}`, isScored: true };
 }
+function attendanceExplicitCheckInValue(person) {
+  const candidates = [
+    person?.checkInTimestamp, person?.check_in_timestamp,
+    person?.checkedInAt, person?.checked_in_at,
+    person?.checkInAt, person?.check_in_at,
+    person?.checkinAt, person?.checkin_at,
+    person?.checkInTime, person?.check_in_time,
+    person?.checkinTime, person?.checkin_time,
+    person?.queuedAt, person?.queued_at
+  ];
+  return candidates.find(value => value !== null && value !== undefined && String(value).trim() !== '') ?? null;
+}
+function attendanceCheckInValue(person) {
+  return attendanceExplicitCheckInValue(person) ?? person?.waitingSince ?? person?.waiting_since ?? null;
+}
+function mergeAttendanceSnapshots(...sources) {
+  const rows = [];
+  const rowByIdentity = new Map();
+  const identityKeys = person => {
+    const values = [
+      ['cloud', person?.registeredCloudId || person?.registrationCloudId || person?.cloudId || person?.playerId],
+      ['ppm', person?.ppmId || person?.registeredPlayerId],
+      ['id', person?.id],
+      ['attendance', person?._attendanceKey],
+      ['name', normalizeName(person?.name || person?.playerName || person?.displayName)]
+    ];
+    return values
+      .filter(([, value]) => String(value ?? '').trim())
+      .map(([prefix, value]) => `${prefix}:${String(value).trim()}`);
+  };
+  for (const source of sources) {
+    for (const raw of asArray(source)) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+      const keys = identityKeys(raw);
+      const existing = keys.map(key => rowByIdentity.get(key)).find(Boolean);
+      if (!existing) {
+        const row = { ...raw };
+        rows.push(row);
+        identityKeys(row).forEach(key => rowByIdentity.set(key, row));
+        continue;
+      }
+      // Capture timestamp provenance before filling ordinary missing fields;
+      // otherwise copying queuedAt first would hide that the existing row only
+      // had a less reliable waitingSince fallback.
+      const existingExplicit = attendanceExplicitCheckInValue(existing);
+      const incomingExplicit = attendanceExplicitCheckInValue(raw);
+      const incomingFallback = attendanceCheckInValue(raw);
+      // Earlier sources stay authoritative; later roster/log copies only fill
+      // missing fields and may enrich a missing timestamp.
+      for (const [key, value] of Object.entries(raw)) {
+        if ((existing[key] === null || existing[key] === undefined || existing[key] === '')
+            && value !== null && value !== undefined && value !== '') existing[key] = value;
+      }
+      if ((existingExplicit === null || existingExplicit === '') && incomingExplicit !== null && incomingExplicit !== '') {
+        existing.checkInTimestamp = incomingExplicit;
+        if (existing.queuedAt === null || existing.queuedAt === undefined || existing.queuedAt === '') existing.queuedAt = incomingExplicit;
+      } else if (attendanceCheckInValue(existing) == null && incomingFallback != null) {
+        existing.checkInTimestamp = incomingFallback;
+      }
+      identityKeys(existing).forEach(key => rowByIdentity.set(key, existing));
+      identityKeys(raw).forEach(key => rowByIdentity.set(key, existing));
+    }
+  }
+  return rows;
+}
 function normalizeAttendees(rawPeople) {
   return asArray(rawPeople).map((person, index) => ({
     id: String(person?.id ?? person?._attendanceKey ?? `attendance-${index}`),
     index,
-    playerId: String(person?.registeredCloudId || person?.cloudId || person?.id || ''),
+    playerId: String(person?.registeredCloudId || person?.registrationCloudId || person?.cloudId || person?.playerId || person?.id || ''),
     ppmId: String(person?.ppmId || person?.registeredPlayerId || ''),
     registeredCloudId: String(person?.registeredCloudId || person?.registrationCloudId || person?.cloudId || ''),
-    playerName: String(person?.name || person?.displayName || 'Unnamed player'),
-    name: String(person?.name || person?.displayName || 'Unnamed player'),
+    playerName: String(person?.name || person?.playerName || person?.displayName || 'Unnamed player'),
+    name: String(person?.name || person?.playerName || person?.displayName || 'Unnamed player'),
     nickname: String(person?.nickname || ''),
-    gender: String(person?.gender || ''),
+    gender: String(person?.gender || person?.sex || ''),
     category: categoryName(person?.category),
     categoryCode: categoryCode(person?.category),
     avatarId: String(person?.avatarId || ''),
-    duprId: String(person?.duprId || ''),
-    checkInTimestamp: person?.checkInTimestamp ?? person?.checkedInAt ?? person?.checkInAt ?? person?.checkinAt ?? person?.queuedAt ?? person?.checkInTime ?? person?.checkinTime ?? null,
+    duprId: String(person?.duprId || person?.duprID || person?.dupr_id || ''),
+    checkInTimestamp: attendanceCheckInValue(person),
+    waitingSince: person?.waitingSince ?? person?.waiting_since ?? null,
     checkedIn: true
   }));
 }
@@ -682,11 +807,19 @@ function normalizeLegacyDashboard(payload) {
 
   const archiveSessions = rawArchived.map(session => {
     const id = String(session?.id || '');
-    const people = Array.isArray(attendanceBySession[id]) ? attendanceBySession[id] : asArray(session?.participants);
+    const sessionLogs = logsBySession.get(id) || [];
+    const logAttendancePeople = sessionLogs.flatMap(log => [
+      ...asArray(log?.team1Players),
+      ...asArray(log?.team2Players)
+    ]);
+    const people = mergeAttendanceSnapshots(
+      Array.isArray(attendanceBySession[id]) ? attendanceBySession[id] : [],
+      asArray(session?.participants),
+      logAttendancePeople
+    );
     const start = session?.startedAt || sessionTimestampFromId(id);
     const startParts = localDateParts(start);
     const endParts = localDateParts(session?.endedAt);
-    const sessionLogs = logsBySession.get(id) || [];
     const courts = [...new Set(sessionLogs.map(log => String(log?.court || (log?.courtNumber ? `Court ${log.courtNumber}` : '')).trim()).filter(Boolean))];
     return {
       id,
@@ -714,12 +847,13 @@ function normalizeLegacyDashboard(payload) {
 
   let liveSession = null;
   if (activeSessionId) {
-    const saved = Array.isArray(attendanceBySession[activeSessionId]) ? attendanceBySession[activeSessionId] : null;
+    const saved = Array.isArray(attendanceBySession[activeSessionId]) ? attendanceBySession[activeSessionId] : [];
     const queueRoster = [...asArray(appState?.players), ...asArray(appState?.left)];
-    const people = saved || queueRoster.filter((person, index, all) => {
-      const key = String(person?.id ?? normalizeName(person?.name));
-      return normalizeName(person?.name) && all.findIndex(item => String(item?.id ?? normalizeName(item?.name)) === key) === index;
-    });
+    const liveLogAttendance = asArray(appState?.logs).flatMap(log => [
+      ...asArray(log?.team1Players),
+      ...asArray(log?.team2Players)
+    ]);
+    const people = mergeAttendanceSnapshots(saved, queueRoster, liveLogAttendance);
     const start = sessionTimestampFromId(activeSessionId) || (asArray(appState?.logs)[0]?.startedAt || null);
     const startParts = localDateParts(start);
     const liveLogs = asArray(appState?.logs);
@@ -1093,6 +1227,83 @@ function normalizeLegacyDashboard(payload) {
   };
 }
 
+function rankingDataFingerprint(data) {
+  // Fingerprint only fields consumed by ranking calculations and ranking-page
+  // rows. Avoid walking `raw` source snapshots and unrelated dashboard state;
+  // those objects can be large and are already normalized above.
+  let hashA = 2166136261;
+  let hashB = 0x9e3779b9;
+  const mix = value => {
+    const text = String(value ?? '');
+    for (let index = 0; index < text.length; index += 1) {
+      const code = text.charCodeAt(index);
+      hashA = Math.imul(hashA ^ code, 16777619);
+      hashB = Math.imul(hashB ^ (code + 0x9e), 2246822519);
+    }
+    hashA = Math.imul(hashA ^ 31, 16777619);
+    hashB = Math.imul(hashB ^ 0x7f, 3266489917);
+  };
+  const mixList = values => {
+    const list = asArray(values);
+    mix(`list:${list.length}`);
+    for (const value of list) mix(value);
+  };
+  const mixObjectFields = (object, fields) => {
+    for (const field of fields) mix(object?.[field]);
+  };
+  const profileFields = [
+    'id', 'cloudId', 'registeredCloudId', 'registrationCloudId', 'ppmId', 'registeredPlayerId',
+    'name', 'nickname', 'gender', 'sex', 'category', 'categoryCode', 'duprId', 'duprID',
+    'dupr_id', 'selfRating', 'avatarId', 'registeredAt', 'matches', 'wins', 'losses', 'historicalOnly'
+  ];
+  const attendeeFields = [
+    'id', '_attendanceKey', 'playerId', 'cloudId', 'registeredCloudId', 'registrationCloudId',
+    'ppmId', 'registeredPlayerId', 'name', 'playerName', 'displayName', 'nickname', 'gender',
+    'sex', 'category', 'duprId', 'duprID', 'dupr_id', 'checkInTimestamp', 'check_in_timestamp',
+    'checkedInAt', 'checked_in_at', 'checkInAt', 'check_in_at', 'checkinAt', 'checkin_at',
+    'checkInTime', 'check_in_time', 'checkinTime', 'checkin_time', 'queuedAt', 'queued_at',
+    'waitingSince', 'waiting_since'
+  ];
+  const snapshotFields = [
+    'id', 'ppmId', 'registeredPlayerId', 'registeredCloudId', 'registrationCloudId', 'cloudId',
+    'playerId', 'duprId', 'duprID', 'dupr_id', 'dupr', 'gender', 'sex', 'name'
+  ];
+
+  const players = asArray(data?.players);
+  mix(`players:${players.length}`);
+  for (const player of players) {
+    mixObjectFields(player, profileFields);
+    mixList(player?.nameAliases);
+  }
+
+  const sessions = asArray(data?.sessions);
+  mix(`sessions:${sessions.length}`);
+  for (const session of sessions) {
+    mixObjectFields(session, ['id', 'title', 'sessionName', 'isLive', 'status', 'date', 'startedAt', 'endedAt']);
+    const attendees = asArray(session?.attendees);
+    mix(`attendees:${attendees.length}`);
+    for (const attendee of attendees) mixObjectFields(attendee, attendeeFields);
+  }
+
+  const matches = asArray(data?.matches);
+  mix(`matches:${matches.length}`);
+  for (const match of matches) {
+    mixObjectFields(match, ['id', 'sessionId', 'winner', 'scoreLabel', 'duration', 'startedAt', 'endedAt']);
+    mixList(match?.teamANames);
+    mixList(match?.teamBNames);
+    mixList(match?.teamA);
+    mixList(match?.teamB);
+    const raw = match?.raw || {};
+    mixObjectFields(raw, ['score', 'duration', 'startedAt', 'endedAt']);
+    mixList(raw.team1Ids);
+    mixList(raw.team2Ids);
+    for (const snapshot of [...asArray(raw.team1Players), ...asArray(raw.team2Players)]) {
+      mixObjectFields(snapshot, snapshotFields);
+    }
+  }
+  return `${players.length}:${sessions.length}:${matches.length}:${hashA >>> 0}:${hashB >>> 0}`;
+}
+
 async function refreshData({ silent = false } = {}) {
   if (dashboardRefreshTimer) { window.clearTimeout(dashboardRefreshTimer); dashboardRefreshTimer = null; }
   const requestId = ++state.refreshRequest;
@@ -1141,23 +1352,37 @@ async function refreshData({ silent = false } = {}) {
       }
     });
     const hadSignature = Boolean(state.dataSignature);
-    const changed = nextSignature !== state.dataSignature;
+    const previousRankingDataSignature = state.rankingDataSignature;
+    // Include the compact ranking fingerprint in change detection because a
+    // participant's raw PPM/cloud snapshot can change without changing the
+    // display-name projection used by the general dashboard signature.
+    const nextRankingDataSignature = rankingDataFingerprint(nextData);
+    const changed = nextSignature !== state.dataSignature
+      || nextRankingDataSignature !== previousRankingDataSignature;
 
     state.raw = response;
     state.organizer = nextOrganizer;
     updateOrganizerProfileDisplay(nextOrganizer);
     state.data = nextData;
     state.dataSignature = nextSignature;
+    state.rankingDataSignature = nextRankingDataSignature;
     updateNavigation();
 
     if (!silent) {
       renderPage(true);
     } else if (changed && hadSignature) {
+      const rankingContentChanged = nextRankingDataSignature !== previousRankingDataSignature;
+      if (state.page === 'rankings' && !rankingContentChanged) {
+        // Queue/court heartbeats do not alter leaderboard data. Keep the active
+        // rankings DOM intact instead of rebuilding hundreds of visible cells.
+        state.pendingRender = false;
+      } else {
       // Do not mutate dashboard layout while the organizer is scrolled down.
       // Live data is still fetched and stored; the latest view is applied only
       // after the user returns to the top of the page-content scroller.
       if (state.modal || isDashboardInteractionActive() || isDashboardPageScrolled()) state.pendingRender = true;
       else renderPageStable();
+      }
     }
     return true;
   } catch (error) {
@@ -1188,7 +1413,8 @@ function findPlayer(id) { return state.data?.players.find(player => String(playe
 function playerName(id) { return findPlayer(id)?.name || 'Player'; }
 let playerStatsIndex = null;
 function getPlayerStatsIndex() {
-  if (playerStatsIndex?.signature === state.dataSignature) return playerStatsIndex;
+  const signature = state.rankingDataSignature || state.dataSignature;
+  if (playerStatsIndex?.signature === signature) return playerStatsIndex;
 
   const attendanceByName = new Map();
   for (const session of state.data?.sessions || []) {
@@ -1211,7 +1437,7 @@ function getPlayerStatsIndex() {
     }
   }
 
-  playerStatsIndex = { signature: state.dataSignature, attendanceByName, matchStatsByName, cache: new Map() };
+  playerStatsIndex = { signature, attendanceByName, matchStatsByName, cache: new Map() };
   return playerStatsIndex;
 }
 function playerStats(player) {
@@ -1701,7 +1927,14 @@ function getCanonicalRankProfileForName(name, profiles = state.data?.players || 
     rankProfileQuality(profile) > rankProfileQuality(best) ? profile : best
   , candidates[0]) || matches[0];
 }
+let uniqueRankablePlayersCacheSignature = '';
+let uniqueRankablePlayersCache = [];
+function rankingCacheSignature() {
+  return state.rankingDataSignature || state.dataSignature || 'initial';
+}
 function getUniqueRankablePlayers() {
+  const signature = rankingCacheSignature();
+  if (uniqueRankablePlayersCacheSignature === signature) return uniqueRankablePlayersCache;
   const players = state.data?.players || [];
   const parents = players.map((_, index) => index);
   const findRoot = index => parents[index] === index ? index : (parents[index] = findRoot(parents[index]));
@@ -1723,10 +1956,12 @@ function getUniqueRankablePlayers() {
     const root = findRoot(index);
     grouped.set(root, grouped.has(root) ? mergeDuplicateRankProfiles(grouped.get(root), player) : player);
   });
-  return [...grouped.values()];
+  uniqueRankablePlayersCacheSignature = signature;
+  uniqueRankablePlayersCache = [...grouped.values()];
+  return uniqueRankablePlayersCache;
 }
 function getRankedPlayers() {
-  const signature = state.dataSignature || 'initial';
+  const signature = rankingCacheSignature();
   if (rankedPlayersCacheSignature === signature) return rankedPlayersCache;
   const players = getUniqueRankablePlayers();
   players.sort(compareRankedPlayers);
@@ -1743,6 +1978,376 @@ function getOverallRankedPlayers() {
 function topRankedPlayers(limit = 5) {
   const count = Math.max(0, Math.floor(Number(limit) || 0));
   return getOverallRankedPlayers().slice(0, count);
+}
+
+let rankingPerformanceCache = null;
+function addRankingLookup(map, key, profileIndex) {
+  const clean = String(key ?? '').trim();
+  if (!clean) return;
+  let indexes = map.get(clean);
+  if (!indexes) map.set(clean, indexes = new Set());
+  indexes.add(profileIndex);
+}
+function addRankingLookupValues(map, values, profileIndex) {
+  for (const value of values || []) addRankingLookup(map, value, profileIndex);
+}
+function buildCanonicalRankProfileLookup() {
+  const byName = new Map();
+  const add = (key, profile, isAlias) => {
+    if (!key) return;
+    let candidates = byName.get(key);
+    if (!candidates) byName.set(key, candidates = []);
+    if (!candidates.some(entry => entry.profile === profile)) candidates.push({ profile, isAlias });
+  };
+  for (const profile of asArray(state.data?.players)) {
+    const primary = normalizeName(profile?.name);
+    if (primary) add(primary, profile, false);
+    for (const alias of asArray(profile?.nameAliases)) {
+      const key = normalizeName(alias);
+      if (key) add(key, profile, key !== primary);
+    }
+  }
+  const lookup = new Map();
+  for (const [key, entries] of byName) {
+    const renamed = entries.filter(entry => entry.isAlias && normalizeName(entry.profile?.name) !== key);
+    const candidates = (renamed.length ? renamed : entries.filter(entry => normalizeName(entry.profile?.name) === key))
+      .map(entry => entry.profile);
+    const pool = candidates.length ? candidates : entries.map(entry => entry.profile);
+    const best = pool.reduce((current, candidate) =>
+      rankProfileQuality(candidate) > rankProfileQuality(current) ? candidate : current
+    , pool[0]);
+    if (best) lookup.set(key, best);
+  }
+  return lookup;
+}
+function buildRankingPerformanceCache() {
+  const signature = rankingCacheSignature();
+  if (rankingPerformanceCache?.signature === signature) return rankingPerformanceCache;
+
+  const profiles = getUniqueRankablePlayers();
+  const metadata = profiles.map((player, index) => {
+    const ppmIds = new Set([player?.ppmId, player?.registeredPlayerId]
+      .map(value => String(value ?? '').trim().toUpperCase()).filter(value => /^PPM-\d{4,}$/.test(value)));
+    const cloudIds = new Set([
+      player?.cloudId, player?.registeredCloudId, player?.registrationCloudId, player?.id
+    ].map(value => String(value ?? '').trim()).filter(Boolean));
+    const duprIds = new Set([player?.duprId, player?.duprID, player?.dupr_id].map(normalizeDuprId).filter(Boolean));
+    const nameKeys = new Set([player?.name, ...asArray(player?.nameAliases)].map(normalizeName).filter(Boolean));
+    return {
+      index, player, ppmIds, cloudIds, duprIds, nameKeys,
+      genderKey: normalizeName(player?.gender || player?.sex),
+      categoryKey: categoryCode(player?.category),
+      nicknameKey: normalizeName(player?.nickname),
+      checkInPpmId: String(player?.ppmId || player?.registeredPlayerId || '').trim().toUpperCase(),
+      checkInDuprId: String(player?.duprId || player?.duprID || player?.dupr_id || '').trim().toUpperCase(),
+      checkInCloudIds: new Set([player?.cloudId, player?.registeredCloudId, player?.registrationCloudId, player?.id]
+        .map(value => String(value ?? '').trim()).filter(Boolean))
+    };
+  });
+
+  const ppmLookup = new Map();
+  const cloudLookup = new Map();
+  const duprLookup = new Map();
+  const nameLookup = new Map();
+  const profileIndexByRef = new WeakMap();
+  const profileIndexByName = new Map();
+  metadata.forEach(meta => {
+    profileIndexByRef.set(meta.player, meta.index);
+    addRankingLookupValues(ppmLookup, meta.ppmIds, meta.index);
+    addRankingLookupValues(cloudLookup, meta.cloudIds, meta.index);
+    addRankingLookupValues(duprLookup, meta.duprIds, meta.index);
+    addRankingLookupValues(nameLookup, meta.nameKeys, meta.index);
+    for (const key of meta.nameKeys) if (!profileIndexByName.has(key)) profileIndexByName.set(key, meta.index);
+  });
+
+  // Reproduce the old unique-nickname fallback once, rather than scanning all
+  // registered profiles again for every legacy queue-only match.
+  const nicknameGroups = new Map();
+  for (const candidate of asArray(state.data?.players)) {
+    const nickname = normalizeName(candidate?.nickname);
+    const category = categoryCode(candidate?.category);
+    const gender = normalizeName(candidate?.gender);
+    if (!nickname || !category || !gender) continue;
+    const key = `${nickname}\u001f${category}\u001f${gender}`;
+    let group = nicknameGroups.get(key);
+    if (!group) nicknameGroups.set(key, group = { identityKeys: new Set(), candidates: [] });
+    const identity = normalizeDuprId(candidate?.duprId || candidate?.duprID || candidate?.dupr_id)
+      || String(candidate?.cloudId || candidate?.registeredCloudId || candidate?.id || normalizeName(candidate?.name));
+    group.identityKeys.add(identity);
+    group.candidates.push(candidate);
+  }
+  metadata.forEach(meta => {
+    if (!meta.nicknameKey || !meta.categoryKey || !meta.genderKey) return;
+    const group = nicknameGroups.get(`${meta.nicknameKey}\u001f${meta.categoryKey}\u001f${meta.genderKey}`);
+    if (!group || group.identityKeys.size !== 1) return;
+    const player = meta.player;
+    const firstDuprId = [...meta.duprIds][0] || '';
+    const playerCloudId = String(player?.cloudId || player?.registeredCloudId || player?.registrationCloudId || player?.id || '');
+    const playerName = normalizeName(player?.name);
+    meta.nicknameFallbackAllowed = group.candidates.some(candidate =>
+      normalizeDuprId(candidate?.duprId || candidate?.duprID || candidate?.dupr_id) === firstDuprId
+      || String(candidate?.cloudId || candidate?.registeredCloudId || candidate?.id || '') === playerCloudId
+      || normalizeName(candidate?.name) === playerName
+    );
+  });
+
+  const sessionsById = new Map(asArray(state.data?.sessions).map(session => [String(session?.id || ''), session]));
+  const matchesBySession = new Map();
+  const queueProfilesBySession = new Map();
+  const checkInBySessionProfile = new Map();
+  const durationsByProfile = new Map();
+  const durationsBySession = new Map();
+
+  const attendeeCloudIds = person => [person?.registeredCloudId, person?.registrationCloudId, person?.cloudId, person?.playerId]
+    .map(value => String(value ?? '').trim()).filter(Boolean);
+  const attendeeDuprIds = person => [person?.duprId, person?.duprID, person?.dupr_id]
+    .map(normalizeDuprId).filter(Boolean);
+  const attendeeNames = person => [person?.name, person?.playerName, person?.displayName]
+    .map(normalizeName).filter(Boolean);
+
+  function resolveQueueProfiles(person) {
+    const cloudIds = attendeeCloudIds(person);
+    const ppmId = String(person?.ppmId || person?.registeredPlayerId || '').trim().toUpperCase();
+    const duprIds = attendeeDuprIds(person);
+    const names = attendeeNames(person);
+    const gender = normalizeName(person?.gender || person?.sex);
+    const nicknameName = names[0] || '';
+    const matched = [];
+    for (const meta of metadata) {
+      let belongs = false;
+      if (ppmId && meta.ppmIds.size) {
+        belongs = meta.ppmIds.has(ppmId);
+      } else {
+        const genderConflicts = gender && meta.genderKey && gender !== meta.genderKey;
+        const cloudMatches = cloudIds.some(id => meta.cloudIds.has(id));
+        const duprMatches = duprIds.some(id => meta.duprIds.has(id));
+        belongs = cloudMatches
+          || (!genderConflicts && duprMatches)
+          || ((!duprIds.length || genderConflicts || !meta.duprIds.size) && names.some(name => meta.nameKeys.has(name)));
+      }
+      if (!belongs && nicknameName && nicknameName === meta.nicknameKey && meta.nicknameFallbackAllowed) belongs = true;
+      if (belongs) matched.push(meta.index);
+    }
+    return matched;
+  }
+  function attendeeMatchesCheckIn(meta, person) {
+    const ids = [person?.registeredCloudId, person?.registrationCloudId, person?.playerId, person?.cloudId]
+      .map(value => String(value ?? '').trim()).filter(Boolean);
+    const ppmId = String(person?.ppmId || person?.registeredPlayerId || '').trim().toUpperCase();
+    if (ppmId && meta.checkInPpmId) return ppmId === meta.checkInPpmId;
+    if (ids.some(id => meta.checkInCloudIds.has(id))) return true;
+    const duprId = String(person?.duprId || person?.duprID || person?.dupr_id || '').trim().toUpperCase();
+    const attendeeGender = normalizeName(person?.gender || person?.sex);
+    const genderConflicts = attendeeGender && meta.genderKey && attendeeGender !== meta.genderKey;
+    if (meta.checkInDuprId && duprId && !genderConflicts) return meta.checkInDuprId === duprId;
+    return meta.nameKeys.has(normalizeName(person?.name || person?.playerName || person?.displayName));
+  }
+
+  for (const session of asArray(state.data?.sessions)) {
+    const sessionId = String(session?.id || '');
+    const queueLookup = new Map();
+    const checkInLookup = new Map();
+    for (const attendee of asArray(session?.attendees)) {
+      const profileIndexes = resolveQueueProfiles(attendee);
+      const queueKeys = [attendee?.id, attendee?._attendanceKey]
+        .map(value => String(value ?? '').trim()).filter(Boolean);
+      for (const index of profileIndexes) {
+        for (const queueKey of queueKeys) {
+          addRankingLookup(queueLookup, queueKey, index);
+          if (queueKey.startsWith('id:')) addRankingLookup(queueLookup, queueKey.slice(3), index);
+        }
+      }
+      const checkInValue = attendanceCheckInValue(attendee);
+      // Preserve the first matching attendee exactly like Array.find() in the
+      // previous implementation, even when that first record has no timestamp.
+      // A later duplicate must not silently replace an intentionally blank time.
+      for (const meta of metadata) {
+        if (!checkInLookup.has(meta.index) && attendeeMatchesCheckIn(meta, attendee)) {
+          checkInLookup.set(meta.index, checkInValue ?? null);
+        }
+      }
+    }
+    queueProfilesBySession.set(sessionId, queueLookup);
+    checkInBySessionProfile.set(sessionId, checkInLookup);
+  }
+
+  function collectSnapshotMatches(snapshot, matched) {
+    if (!snapshot || typeof snapshot !== 'object') return;
+    const ppmId = String(snapshot.ppmId || snapshot.registeredPlayerId || '').trim().toUpperCase();
+    if (ppmId) {
+      for (const index of (ppmLookup.get(ppmId) || [])) matched.add(index);
+      return;
+    }
+    const cloudIds = [snapshot.registeredCloudId, snapshot.registrationCloudId, snapshot.cloudId, snapshot.playerId]
+      .map(value => String(value ?? '').trim()).filter(Boolean);
+    const dupIds = [snapshot.duprId, snapshot.duprID, snapshot.dupr_id, snapshot.dupr]
+      .map(normalizeDuprId).filter(Boolean);
+    const gender = normalizeName(snapshot.gender || snapshot.sex);
+    const name = normalizeName(snapshot.name);
+    const candidates = new Set();
+    for (const id of cloudIds) for (const index of (cloudLookup.get(id) || [])) candidates.add(index);
+    for (const id of dupIds) for (const index of (duprLookup.get(id) || [])) candidates.add(index);
+    if (name) for (const index of (nameLookup.get(name) || [])) candidates.add(index);
+    for (const index of candidates) {
+      const meta = metadata[index];
+      if (cloudIds.some(id => meta.cloudIds.has(id))) { matched.add(index); continue; }
+      const genderConflicts = gender && meta.genderKey && gender !== meta.genderKey;
+      if (dupIds.length) {
+        if (!genderConflicts && meta.duprIds.size) {
+          if (dupIds.some(id => meta.duprIds.has(id))) matched.add(index);
+        } else if (name && meta.nameKeys.has(name)) {
+          matched.add(index);
+        }
+      } else if (name && meta.nameKeys.has(name)) {
+        matched.add(index);
+      }
+    }
+  }
+
+  const canonicalProfileByName = buildCanonicalRankProfileLookup();
+  for (const match of asArray(state.data?.matches)) {
+    const sessionId = String(match?.sessionId || '').trim();
+    if (!matchesBySession.has(sessionId)) matchesBySession.set(sessionId, []);
+    matchesBySession.get(sessionId).push(match);
+
+    const matched = new Set();
+    const raw = match?.raw || {};
+    const snapshots = [...asArray(raw.team1Players), ...asArray(raw.team2Players)];
+    if (snapshots.length) {
+      for (const snapshot of snapshots) collectSnapshotMatches(snapshot, matched);
+    } else {
+      const teamNames = [...asArray(match?.teamANames), ...asArray(match?.teamBNames)];
+      for (const name of teamNames) {
+        const key = normalizeName(name);
+        if (key) for (const index of (nameLookup.get(key) || [])) matched.add(index);
+      }
+    }
+
+    // Retain the old session-scoped queue-ID fallback for legacy logs, while
+    // using a prebuilt crosswalk instead of scanning every player per match.
+    const queueIds = new Set([
+      ...asArray(match?.teamA), ...asArray(match?.teamB),
+      ...asArray(raw.team1Ids), ...asArray(raw.team2Ids)
+    ].map(value => String(value ?? '').trim()).filter(Boolean));
+    const queueLookup = queueProfilesBySession.get(sessionId);
+    if (queueIds.size && queueLookup) {
+      for (const queueId of queueIds) for (const index of (queueLookup.get(queueId) || [])) matched.add(index);
+    }
+
+    if (!matched.size) continue;
+    const duration = rankingDurationSeconds(match);
+    if (!duration) continue;
+    let sessionDurations = durationsBySession.get(sessionId);
+    if (!sessionDurations) durationsBySession.set(sessionId, sessionDurations = new Map());
+    for (const index of matched) {
+      durationsByProfile.set(index, (durationsByProfile.get(index) || 0) + duration);
+      sessionDurations.set(index, (sessionDurations.get(index) || 0) + duration);
+    }
+  }
+
+  rankingPerformanceCache = {
+    signature,
+    profiles,
+    metadata,
+    profileIndexByRef,
+    profileIndexByName,
+    ppmLookup,
+    cloudLookup,
+    duprLookup,
+    nameLookup,
+    matchesBySession,
+    sessionsById,
+    canonicalProfileByName,
+    durationsByProfile,
+    durationsBySession,
+    checkInBySessionProfile,
+    sessionRankings: new Map(),
+    fallbackMetrics: new Map()
+  };
+  return rankingPerformanceCache;
+}
+function rankingProfileIndexForPlayer(player, cache = buildRankingPerformanceCache()) {
+  if (player && typeof player === 'object') {
+    const known = cache.profileIndexByRef.get(player);
+    if (known !== undefined) return known;
+  }
+  const ppmIds = [player?.ppmId, player?.registeredPlayerId].map(value => String(value ?? '').trim().toUpperCase()).filter(Boolean);
+  for (const id of ppmIds) {
+    const indexes = cache.ppmLookup.get(id);
+    if (indexes?.size) return indexes.values().next().value;
+  }
+  const cloudIds = [player?.cloudId, player?.registeredCloudId, player?.registrationCloudId, player?.id].map(value => String(value ?? '').trim()).filter(Boolean);
+  for (const id of cloudIds) {
+    const indexes = cache.cloudLookup.get(id);
+    if (indexes?.size) return indexes.values().next().value;
+  }
+  const duprIds = [player?.duprId, player?.duprID, player?.dupr_id].map(normalizeDuprId).filter(Boolean);
+  for (const id of duprIds) {
+    const indexes = cache.duprLookup.get(id);
+    if (indexes?.size) return indexes.values().next().value;
+  }
+  for (const name of [player?.name, ...asArray(player?.nameAliases)].map(normalizeName).filter(Boolean)) {
+    const index = cache.profileIndexByName.get(name);
+    if (index !== undefined) return index;
+  }
+  return -1;
+}
+function rankingMetricsFromCache(player, session = null, cache = buildRankingPerformanceCache()) {
+  const sessionId = session ? String(session.id) : 'all';
+  const profileIndex = rankingProfileIndexForPlayer(player, cache);
+  if (profileIndex < 0) {
+    const key = `${sessionId}|${normalizeName(player?.name)}|${String(player?.ppmId || player?.duprId || '')}`;
+    if (cache.fallbackMetrics.has(key)) return cache.fallbackMetrics.get(key);
+    const fallback = rankingSessionPlayerMetricsLegacy(player, session);
+    cache.fallbackMetrics.set(key, fallback);
+    return fallback;
+  }
+  const duration = session
+    ? (cache.durationsBySession.get(sessionId)?.get(profileIndex) || 0)
+    : (cache.durationsByProfile.get(profileIndex) || 0);
+  const checkInValue = session ? cache.checkInBySessionProfile.get(sessionId)?.get(profileIndex) : null;
+  return {
+    gameDurationSeconds: duration,
+    gameDurationLabel: rankingDurationLabel(duration),
+    checkInTimeLabel: session ? rankingCheckInLabel(checkInValue) : '',
+    showCheckInTime: !!session
+  };
+}
+function getCachedSessionRanking(session) {
+  const cache = buildRankingPerformanceCache();
+  const sessionId = String(session?.id || '');
+  if (cache.sessionRankings.has(sessionId)) return cache.sessionRankings.get(sessionId);
+  const ranked = new Map();
+  const ensure = name => {
+    const clean = String(name || '').trim();
+    const key = normalizeName(clean);
+    if (!key) return null;
+    const profile = cache.canonicalProfileByName.get(key) || {};
+    const canonicalName = String(profile.name || clean);
+    const canonicalKey = normalizeName(canonicalName) || key;
+    if (!ranked.has(canonicalKey)) {
+      ranked.set(canonicalKey, { name: canonicalName, nickname: profile.nickname || '', gender: profile.gender || '', category: profile.category || '', wins: 0, losses: 0, matches: 0, winRate: 0 });
+    }
+    return ranked.get(canonicalKey);
+  };
+  asArray(session?.attendees).forEach(person => ensure(person?.name));
+  for (const match of (cache.matchesBySession.get(sessionId) || [])) {
+    const a = asArray(match.teamANames).map(ensure).filter(Boolean);
+    const b = asArray(match.teamBNames).map(ensure).filter(Boolean);
+    const score = String(match.raw?.score || match.scoreLabel || '').match(/^(\d{1,2})\s*[-–:]\s*(\d{1,2})$/);
+    let winner = match.winner;
+    if (score && Number(score[1]) !== Number(score[2])) winner = Number(score[1]) > Number(score[2]) ? 'A' : 'B';
+    if (!winner) continue;
+    [...a, ...b].forEach(player => { player.matches += 1; });
+    a.forEach(player => { if (winner === 'A') player.wins += 1; else player.losses += 1; });
+    b.forEach(player => { if (winner === 'B') player.wins += 1; else player.losses += 1; });
+  }
+  const result = [...ranked.values()]
+    .filter(player => player.matches > 0)
+    .map(player => ({ ...player, winRate: Math.round(player.wins / player.matches * 100) }))
+    .sort((a, b) => b.wins - a.wins || b.winRate - a.winRate || a.losses - b.losses || b.matches - a.matches || a.name.localeCompare(b.name));
+  cache.sessionRankings.set(sessionId, result);
+  return result;
 }
 function scheduleIdleTask(callback, timeout = 180) {
   if (typeof window.requestIdleCallback === 'function') {
@@ -3704,7 +4309,7 @@ function renderSessions() {
   const attendanceCount = countAttendanceEntries();
   const sessionStatus = String(state.filters.sessionStatus || 'all').toLowerCase();
   const sessionActions = `${menuActionVisible('sessionsImportCsv') ? `<button class="btn" type="button" data-action="import-sessions">${icon('upload')} Import CSV</button>` : ''}${menuActionVisible('sessionsExportCsv') ? `<button class="btn" type="button" data-action="export-sessions">${icon('download')} Export CSV</button>` : ''}<a class="btn btn-primary" href="/session" target="_blank" rel="noopener">${icon('plus')} Start Open Play</a><input id="sessionCsvImportFile" type="file" accept=".csv,text/csv" hidden>`;
-  return `<div class="page-stack">${pageHeading('HUSAY DINKERS / OPEN PLAY', 'Open Play Sessions', 'Session history and live attendance synced from your original queueing system.', sessionActions)}
+  return `<div class="page-stack open-play-sessions-page">${pageHeading('HUSAY DINKERS / OPEN PLAY', 'Open Play Sessions', 'Session history and live attendance synced from your original queueing system.', sessionActions)}
     <div class="metric-grid"><div class="metric-tile"><span>Live sessions</span>${metricCount('sessions', 'live-sessions', liveCount)}</div><div class="metric-tile"><span>Completed sessions</span>${metricCount('sessions', 'completed-sessions', completedCount)}</div><div class="metric-tile"><span>Total attendance</span>${metricCount('sessions', 'total-attendance', attendanceCount)}</div><div class="metric-tile"><span>Recorded matches</span>${metricCount('sessions', 'recorded-matches', state.data.matches.length)}</div></div>
     <section class="panel panel-pad"><div class="panel-heading filter-panel-heading">${panelTitle('Session History', 'calendar')}<div class="toolbar">${rankingSessionFilterMarkup(currentRankingSessionId(), true)}<div class="match-type-filter session-status-filter" id="sessionStatusFilter" data-active="${escapeHTML(sessionStatus)}" role="group" aria-label="Filter sessions by status"><button class="match-type-option" type="button" data-session-status-filter="all" aria-pressed="${sessionStatus === 'all'}">ALL</button><button class="match-type-option" type="button" data-session-status-filter="Live" aria-pressed="${sessionStatus === 'live'}">LIVE</button><button class="match-type-option" type="button" data-session-status-filter="Completed" aria-pressed="${sessionStatus === 'completed'}">COMPLETED</button></div></div></div><div class="session-list">${sessionHistoryListMarkup()}</div></section>
     <p class="page-note">The original queueing system creates a session when an organizer starts Open Play. Session CSV files include attendance and linked match records so their session IDs remain connected on import. Imported sessions are saved as completed history and do not start a live queue.</p></div>`;
@@ -3862,7 +4467,7 @@ function renderMatches() {
   const duprMatchesCount = state.data.matches.filter(match => matchIsDupr(match, sessionsById.get(String(match.sessionId || '')))).length;
   const nonDuprMatchesCount = state.data.matches.length - duprMatchesCount;
   const matchPageActions = `${menuActionVisible('matchesExportDuprCsv') ? `<button type="button" class="btn" data-action="export-dupr">${icon('download')} Export DUPR CSV</button>` : ''}<a class="btn btn-primary" href="/queueing" target="_blank" rel="noopener">${icon('plus')} Record in Queue</a>`;
-  return `<div class="page-stack">${pageHeading('HUSAY DINKERS / MATCH HISTORY', 'Match Records', 'Results recorded from Court Queueing, including scored and win/loss matches.', matchPageActions)}
+  return `<div class="page-stack match-records-page">${pageHeading('HUSAY DINKERS / MATCH HISTORY', 'Match Records', 'Results recorded from Court Queueing, including scored and win/loss matches.', matchPageActions)}
     <div class="metric-grid"><div class="metric-tile"><span>Match records</span>${metricCount('matches', 'recorded-matches', matches.length)}</div><div class="metric-tile"><span>Players involved</span>${metricCount('matches', 'players-involved', playersInMatches)}</div><div class="metric-tile"><span>DUPR matches</span>${metricCount('matches', 'dupr-matches', duprMatchesCount)}</div><div class="metric-tile"><span>Non DUPR matches</span>${metricCount('matches', 'non-dupr-matches', nonDuprMatchesCount)}</div></div>
     <section class="panel panel-pad"><div class="panel-heading filter-panel-heading">${panelTitle('All Match Records', 'trophy')}<div class="toolbar">${rankingSessionFilterMarkup(currentRankingSessionId())}<div class="match-type-filter" data-active="${escapeHTML(matchType)}" role="group" aria-label="Filter match records by type"><button class="match-type-option" type="button" data-match-type-filter="all" aria-pressed="${matchType === 'all'}">ALL</button><button class="match-type-option" type="button" data-match-type-filter="dupr" aria-pressed="${matchType === 'dupr'}">DUPR</button><button class="match-type-option" type="button" data-match-type-filter="non-dupr" aria-pressed="${matchType === 'non-dupr'}">NON-DUPR</button></div></div></div><div id="matchRecordsTableWrap">${matchesTable(matches)}</div></section>
     <p class="page-note">Match creation and player lineups remain in the original Queueing page, which updates this history automatically.</p></div>`;
@@ -3915,9 +4520,12 @@ function rankingCheckInLabel(value) {
   let date;
   if (typeof value === 'number' || /^\d{10,13}$/.test(text)) {
     const numeric = Number(value);
-    date = new Date(numeric < 1000000000000 ? numeric * 1000 : numeric);
+    date = new Date(numeric < 100000000000 ? numeric * 1000 : numeric);
   } else {
-    date = new Date(text);
+    // Safari on iPad can be stricter about legacy date strings. Normalize the
+    // common space-separated ISO form before parsing while preserving offsets.
+    const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(text) ? text.replace(' ', 'T') : text;
+    date = new Date(normalized);
   }
   return date && !Number.isNaN(date.getTime())
     ? new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true }).format(date)
@@ -4024,7 +4632,7 @@ function rankingMatchContainsPlayer(player, match, queueIdsBySession = null) {
       if (attendeeDuprIds.length && playerDuprIds.size && !attendeeGenderConflicts && !attendeeDuprMatches) {
         attendeeDuprMatches = false;
       }
-      let belongsToPlayer = attendeePpmId
+      let belongsToPlayer = attendeePpmId && playerPpmIds.size
         ? playerPpmIds.has(attendeePpmId)
         : attendeeCloudIds.some(id => playerCloudIds.has(id))
           || (!attendeeGenderConflicts && attendeeDuprMatches)
@@ -4073,7 +4681,7 @@ function rankingMatchContainsPlayer(player, match, queueIdsBySession = null) {
 
   return [...attendeeQueueIds].some(id => matchQueueIds.has(id));
 }
-function rankingSessionPlayerMetrics(player, session = null) {
+function rankingSessionPlayerMetricsLegacy(player, session = null) {
   const nameKeys = new Set([player?.name, ...(Array.isArray(player?.nameAliases) ? player.nameAliases : [])].map(normalizeName).filter(Boolean));
   const sessionId = session ? String(session.id) : 'all';
   const queueIdsBySession = new Map();
@@ -4093,7 +4701,7 @@ function rankingSessionPlayerMetrics(player, session = null) {
         .map(value => String(value ?? '').trim()).filter(Boolean);
       const attendeePpmId = String(person?.ppmId || person?.registeredPlayerId || '').trim().toUpperCase();
       const attendeeDuprId = String(person?.duprId || person?.duprID || person?.dupr_id || '').trim().toUpperCase();
-      if (attendeePpmId) return !!playerPpmId && attendeePpmId === playerPpmId;
+      if (attendeePpmId && playerPpmId) return attendeePpmId === playerPpmId;
       if (attendeeIds.some(id => profileIds.has(id))) return true;
       const attendeeGender = normalizeName(person?.gender || person?.sex);
       const playerGender = normalizeName(player?.gender || player?.sex);
@@ -4101,7 +4709,7 @@ function rankingSessionPlayerMetrics(player, session = null) {
       if (playerDuprId && attendeeDuprId && !genderConflicts) return playerDuprId === attendeeDuprId;
       return nameKeys.has(normalizeName(person?.name || person?.playerName || person?.displayName));
     });
-    checkInValue = attendee?.checkInTimestamp ?? attendee?.checkedInAt ?? attendee?.checkInAt ?? attendee?.checkinAt ?? attendee?.queuedAt ?? attendee?.checkInTime ?? attendee?.checkinTime ?? null;
+    checkInValue = attendanceCheckInValue(attendee);
   }
   return {
     gameDurationSeconds,
@@ -4120,7 +4728,115 @@ function rankingGenderIcon(player) {
   }
   return '';
 }
-function rankingRowMarkup(player, index) {
+function rankingColumnVisibility() {
+  const visibility = { ...DEFAULT_RANKING_COLUMN_VISIBILITY, ...(state.filters?.rankingColumns || {}) };
+  // Check-in Time is meaningful only for one selected session. Keep the
+  // organizer's preference in state so it can return when a specific session
+  // is selected again, but never show this column in the All Sessions view.
+  if (currentRankingSessionId() === 'all') visibility.checkInTime = false;
+  return visibility;
+}
+function visibleRankingColumnDefinitions() {
+  const visibility = rankingColumnVisibility();
+  return RANKING_COLUMN_DEFINITIONS.filter(column => visibility[column.key]);
+}
+function rankingTableColumnCount() {
+  return 2 + visibleRankingColumnDefinitions().length;
+}
+function rankingColumnFilterMarkup() {
+  const visibility = rankingColumnVisibility();
+  const checkInTimeUnavailable = currentRankingSessionId() === 'all';
+  const options = RANKING_COLUMN_DEFINITIONS.map(column => {
+    const disabled = column.key === 'checkInTime' && checkInTimeUnavailable;
+    const disabledAttributes = disabled ? 'disabled aria-disabled="true" title="Select one session to enable Check-in Time"' : '';
+    return `
+    <label class="ranking-column-filter-option${disabled ? ' is-disabled' : ''}"${disabled ? ' title="Select one session to enable Check-in Time"' : ''}>
+      <input type="checkbox" data-ranking-column-toggle="${column.key}" ${visibility[column.key] ? 'checked' : ''} ${disabledAttributes}>
+      <span>${escapeHTML(column.label)}</span>
+    </label>`;
+  }).join('');
+  return `<details class="ranking-column-filter">
+    <summary aria-label="Show or hide Player Ranking table columns">${icon('filter')}<span>Filter</span>${icon('chevron-down', 'ranking-column-filter-chevron')}</summary>
+    <div class="ranking-column-filter-menu" aria-label="Player Ranking columns">${options}</div>
+  </details>`;
+}
+function rankingTableStructureMarkup() {
+  const visibility = rankingColumnVisibility();
+  const visibleColumns = RANKING_COLUMN_DEFINITIONS.filter(column => visibility[column.key]);
+  const columns = [
+    { key: 'rank', header: 'Rank' },
+    { key: 'player', header: 'Player' },
+    ...RANKING_COLUMN_DEFINITIONS
+  ];
+  const optionalCount = visibleColumns.length;
+  const rankWidth = 6;
+  const playerWidth = optionalCount
+    ? Math.max(21, Math.min(30, 30 - Math.max(0, optionalCount - 2) * 1.4))
+    : 94;
+  const optionalWidth = 100 - rankWidth - playerWidth;
+  const totalOptionalWeight = visibleColumns.reduce((sum, column) => sum + (Number(column.widthWeight) || 1), 0);
+  const visibleWidthByKey = new Map(visibleColumns.map(column => [
+    column.key,
+    totalOptionalWeight ? optionalWidth * (Number(column.widthWeight) || 1) / totalOptionalWeight : 0
+  ]));
+  const widthByKey = { rank: rankWidth, player: playerWidth };
+  for (const column of RANKING_COLUMN_DEFINITIONS) widthByKey[column.key] = visibleWidthByKey.get(column.key) || 0;
+  const colgroup = `<colgroup>${columns.map(column => {
+    const visible = column.key === 'rank' || column.key === 'player' || visibility[column.key];
+    return `<col data-ranking-col="${column.key}"${visible ? '' : ' hidden'} style="width:${Number(widthByKey[column.key] || 0).toFixed(3)}% !important">`;
+  }).join('')}</colgroup>`;
+  const headers = `<thead><tr>${columns.map(column => {
+    const visible = column.key === 'rank' || column.key === 'player' || visibility[column.key];
+    return `<th scope="col"${column.key === 'winRate' ? ' class="ranking-win-rate-heading"' : ''} data-ranking-col="${column.key}"${visible ? '' : ' hidden'}>${escapeHTML(column.header)}</th>`;
+  }).join('')}</tr></thead>`;
+  return { colgroup, headers, columnCount: 2 + optionalCount, hasCheckInColumn: !!visibility.checkInTime };
+}
+function updateRankingTableColumnLayout() {
+  const table = $('.data-table.rankings-table');
+  if (!table) return;
+  const layout = rankingTableStructureMarkup();
+  const colgroup = $('colgroup', table);
+  const thead = $('thead', table);
+  if (colgroup) colgroup.outerHTML = layout.colgroup;
+  if (thead) thead.outerHTML = layout.headers;
+  // Keep existing row/cell nodes alive. Column checklist changes only flip
+  // the hidden state of the relevant cells; no ranking rows are reconstructed.
+  const visibility = rankingColumnVisibility();
+  $$('tbody td[data-ranking-column]', table).forEach(cell => {
+    cell.hidden = visibility[cell.dataset.rankingColumn] !== true;
+  });
+  table.classList.toggle('has-checkin-column', layout.hasCheckInColumn);
+  table.style.setProperty('--ranking-column-count', String(layout.columnCount));
+  table.style.setProperty('--ranking-column-min-width', '100%');
+  $('#rankingTableWrap')?.setAttribute('aria-busy', 'false');
+}
+function rankingOptionalCellMarkup(column, player, stats, rate, visibility) {
+  const hidden = visibility[column.key] ? '' : ' hidden';
+  switch (column.key) {
+    case 'category': {
+      const category = categoryName(player.category);
+      const categoryClass = `category-${categoryCode(player.category).toLowerCase()}`;
+      return `<td data-ranking-column="category"${hidden}><span class="player-category-badge ${escapeHTML(categoryClass)}">${escapeHTML(category.toUpperCase())}</span></td>`;
+    }
+    case 'duprId':
+      return `<td class="ranking-dupr-cell" data-ranking-column="duprId"${hidden}><strong>${escapeHTML(player.duprId || '-')}</strong></td>`;
+    case 'gameDuration':
+      return `<td class="ranking-duration-cell" data-ranking-column="gameDuration"${hidden}>${escapeHTML(player.gameDurationLabel || '—')}</td>`;
+    case 'checkInTime':
+      return `<td class="ranking-checkin-cell" data-ranking-column="checkInTime"${hidden}${!player.showCheckInTime ? ' title="Select a session to view its check-in time"' : ''}>${escapeHTML(player.checkInTimeLabel || '—')}</td>`;
+    case 'wins':
+      return `<td class="ranking-stat-cell" data-ranking-column="wins"${hidden}><strong>${stats.wins}</strong></td>`;
+    case 'losses':
+      return `<td class="ranking-stat-cell" data-ranking-column="losses"${hidden}>${stats.losses}</td>`;
+    case 'matches':
+      return `<td class="ranking-stat-cell" data-ranking-column="matches"${hidden}>${stats.matches}</td>`;
+    case 'winRate':
+      return `<td class="ranking-stat-cell ranking-win-rate-cell" data-ranking-column="winRate"${hidden}>${rate}</td>`;
+    default:
+      return '';
+  }
+}
+function rankingRowMarkup(player, index, visibility = rankingColumnVisibility()) {
   const stats = player.rankingStats || playerStats(player);
   const rate = stats.matches ? `${Math.round(stats.wins / stats.matches * 100)}%` : '—';
   const rankNumber = Number(player.rankingPosition) || index + 1;
@@ -4130,46 +4846,9 @@ function rankingRowMarkup(player, index) {
   const genderIcon = rankingGenderIcon(player);
   const nicknameMarkup = player.nickname ? `<span class="ranking-player-nickname">(${escapeHTML(player.nickname)})</span>` : '';
   const ppmIdMarkup = player.ppmId ? `<small class="ranking-player-id">${escapeHTML(player.ppmId)}</small>` : '';
-  const category = categoryName(player.category);
-  const categoryClass = `category-${categoryCode(player.category).toLowerCase()}`;
-  const checkInCell = player.showCheckInTime ? `<td class="ranking-checkin-cell">${escapeHTML(player.checkInTimeLabel || '—')}</td>` : '';
-  return `<tr><td class="ranking-rank-cell"><span class="ranking-rank-mark" aria-label="${rankLabel}">${rank}</span></td><td class="primary-cell ranking-player-cell"><span class="ranking-player-name"><span class="ranking-player-line"><span class="ranking-player-full-name">${escapeHTML(playerName)}</span>${nicknameMarkup}${genderIcon}</span>${ppmIdMarkup}</span></td><td><span class="player-category-badge ${escapeHTML(categoryClass)}">${escapeHTML(category.toUpperCase())}</span></td><td class="ranking-dupr-cell"><strong>${escapeHTML(player.duprId || '-')}</strong></td><td class="ranking-duration-cell">${escapeHTML(player.gameDurationLabel || '—')}</td>${checkInCell}<td class="ranking-stat-cell"><strong>${stats.wins}</strong></td><td class="ranking-stat-cell">${stats.losses}</td><td class="ranking-stat-cell">${stats.matches}</td><td class="ranking-stat-cell ranking-win-rate-cell">${rate}</td></tr>`;
-}
-function appendRankingRowsInChunks(token, cursor = 0) {
-  const batchSize = 60;
-  const liveTbody = $('#rankingTableBody');
-  const players = state.rankingRenderPlayers;
-  if (!liveTbody?.isConnected) return;
-
-  // Build the replacement body off-screen and swap it in once complete. This
-  // keeps the visible table height stable while larger leaderboards are built.
-  const stagedTbody = document.createElement('tbody');
-  stagedTbody.id = 'rankingTableBody';
-  const appendNext = () => {
-    const currentTbody = $('#rankingTableBody');
-    if (state.page !== 'rankings' || token !== state.rankingRenderToken || !currentTbody?.isConnected) return;
-
-    const end = Math.min(cursor + batchSize, players.length);
-    if (cursor < end) {
-      const holder = document.createElement('tbody');
-      holder.innerHTML = players.slice(cursor, end).map((player, offset) => rankingRowMarkup(player, cursor + offset)).join('');
-      stagedTbody.append(...holder.childNodes);
-      cursor = end;
-    }
-
-    if (cursor < players.length) {
-      window.requestAnimationFrame(appendNext);
-      return;
-    }
-
-    if (!players.length) {
-      const columnCount = currentRankingSessionId() === 'all' ? 9 : 10;
-      stagedTbody.innerHTML = `<tr><td colspan="${columnCount}" class="ranking-empty">No ranking data yet. Rankings will appear when players have saved match results.</td></tr>`;
-    }
-    currentTbody.replaceWith(stagedTbody);
-    $('#rankingsTableWrap')?.setAttribute('aria-busy', 'false');
-  };
-  appendNext();
+  const optionalCells = RANKING_COLUMN_DEFINITIONS
+    .map(column => rankingOptionalCellMarkup(column, player, stats, rate, visibility)).join('');
+  return `<tr data-ranking-row data-ranking-category="${escapeHTML(player.category || '')}"><td class="ranking-rank-cell"><span class="ranking-rank-mark" aria-label="${rankLabel}">${rank}</span></td><td class="primary-cell ranking-player-cell"><span class="ranking-player-name"><span class="ranking-player-line"><span class="ranking-player-full-name">${escapeHTML(playerName)}</span>${nicknameMarkup}${genderIcon}</span>${ppmIdMarkup}</span></td>${optionalCells}</tr>`;
 }
 function scheduleDashboardRankings() {
   const token = ++state.dashboardRankingToken;
@@ -4227,87 +4906,118 @@ function rankingSessionTitle(session) {
   return String(session?.title || session?.sessionName || 'Open Play Session')
     .replace(/^\((?:NON[\s-]+)?DUPR\s+MATCH\)\s*/i, '').trim() || 'Open Play Session';
 }
-function rankingSessionFilterMarkup(selectedSessionId = currentRankingSessionId(), highlightAllSessions = false) {
+function rankingSessionFilterMarkup(selectedSessionId = currentRankingSessionId(), highlightAllSessions = false, isRankingPage = false) {
   const sessionOptions = sortedSessions().map(session => {
     const sessionType = rankingSessionType(session);
     const optionLabel = `(${sessionType}) ${rankingSessionTitle(session)} — ${sessionDateLabel(session)} · ${sessionStatus(session)}`;
     return `<option value="${escapeHTML(session.id)}" ${selectedSessionId === String(session.id) ? 'selected' : ''}>${escapeHTML(optionLabel)}</option>`;
   }).join('');
-  return `<select class="select-control ranking-session-filter${highlightAllSessions ? ' session-history-filter' : ''}" id="rankingSessionFilter"><option value="all" ${selectedSessionId === 'all' ? 'selected' : ''}>All Sessions</option>${sessionOptions}</select>`;
+  return `<select class="select-control ranking-session-filter${isRankingPage ? ' ranking-page-session-filter' : ''}${highlightAllSessions ? ' session-history-filter' : ''}" id="rankingSessionFilter"><option value="all" ${selectedSessionId === 'all' ? 'selected' : ''}>All Sessions</option>${sessionOptions}</select>`;
 }
 function getRankingPlayersForCurrentView() {
+  const cache = buildRankingPerformanceCache();
   const selectedSessionId = currentRankingSessionId();
-  let players;
   if (selectedSessionId === 'all') {
-    players = getOverallRankedPlayers().map((player, index) => ({
+    return getOverallRankedPlayers().map((player, index) => ({
       ...player,
       rankingPosition: index + 1,
-      ...rankingSessionPlayerMetrics(player)
+      ...rankingMetricsFromCache(player, null, cache)
     }));
-  } else {
-    const session = (state.data?.sessions || []).find(item => String(item.id) === selectedSessionId);
-    players = session ? buildSessionRanking(session).map((entry, index) => {
-      const profile = getCanonicalRankProfileForName(entry.name) || {};
-      const nameKeys = [entry.name, ...(Array.isArray(profile.nameAliases) ? profile.nameAliases : [])].map(normalizeName);
-      const attendee = asArray(session.attendees).find(person => nameKeys.includes(normalizeName(person?.name || person?.playerName || person?.displayName)));
-      const rankingPlayer = {
-        ...profile,
-        name: profile.name || entry.name,
-        nickname: profile.nickname || entry.nickname || attendee?.nickname || '',
-        gender: profile.gender || entry.gender || attendee?.gender || '',
-        category: profile.category && profile.category !== 'Unspecified' ? profile.category : (entry.category || attendee?.category || 'Unspecified'),
-        duprId: profile.duprId || entry.duprId || attendee?.duprId || '',
-        cloudId: profile.cloudId || profile.id || attendee?.registeredCloudId || attendee?.cloudId || '',
-        registeredCloudId: profile.registeredCloudId || profile.cloudId || profile.id || attendee?.registeredCloudId || '',
-        ppmId: profile.ppmId || attendee?.ppmId || '',
-        rankingPosition: index + 1,
-        rankingStats: {
-          wins: entry.wins,
-          losses: entry.losses,
-          matches: entry.matches,
-          attendance: attendee ? 1 : 0
-        }
-      };
-      return { ...rankingPlayer, ...rankingSessionPlayerMetrics(rankingPlayer, session) };
-    }) : [];
   }
-  return visibleRows(players.filter(player => state.filters.rankingCategory === 'all' || player.category === state.filters.rankingCategory));
+  const session = cache.sessionsById.get(selectedSessionId);
+  if (!session) return [];
+  return getCachedSessionRanking(session).map((entry, index) => {
+    const profile = cache.canonicalProfileByName.get(normalizeName(entry.name)) || {};
+    const nameKeys = [entry.name, ...(Array.isArray(profile.nameAliases) ? profile.nameAliases : [])].map(normalizeName);
+    const attendee = asArray(session.attendees).find(person => nameKeys.includes(normalizeName(person?.name || person?.playerName || person?.displayName)));
+    const rankingPlayer = {
+      ...profile,
+      name: profile.name || entry.name,
+      nickname: profile.nickname || entry.nickname || attendee?.nickname || '',
+      gender: profile.gender || entry.gender || attendee?.gender || '',
+      category: profile.category && profile.category !== 'Unspecified' ? profile.category : (entry.category || attendee?.category || 'Unspecified'),
+      duprId: profile.duprId || entry.duprId || attendee?.duprId || '',
+      cloudId: profile.cloudId || profile.id || attendee?.registeredCloudId || attendee?.cloudId || '',
+      registeredCloudId: profile.registeredCloudId || profile.cloudId || profile.id || attendee?.registeredCloudId || '',
+      ppmId: profile.ppmId || attendee?.ppmId || '',
+      rankingPosition: index + 1,
+      rankingStats: { wins: entry.wins, losses: entry.losses, matches: entry.matches, attendance: attendee ? 1 : 0 }
+    };
+    return { ...rankingPlayer, ...rankingMetricsFromCache(rankingPlayer, session, cache) };
+  });
+}
+function applyRankingRowFilters() {
+  const rows = $$('#rankingTableBody tr[data-ranking-row]');
+  const basePlayers = Array.isArray(state.rankingBasePlayers) ? state.rankingBasePlayers : [];
+  const searchText = Array.isArray(state.rankingSearchText) ? state.rankingSearchText : [];
+  const category = String(state.filters.rankingCategory || 'all');
+  const query = String(state.query || '').toLocaleLowerCase();
+  const visiblePlayers = [];
+  rows.forEach((row, index) => {
+    const player = basePlayers[index];
+    if (!player) { row.hidden = false; return; }
+    const categoryMatches = category === 'all' || String(player.category || '') === category;
+    const queryMatches = !query || String(searchText[index] || '').includes(query);
+    const visible = categoryMatches && queryMatches;
+    row.hidden = !visible;
+    if (visible) visiblePlayers.push(player);
+  });
+  state.rankingRenderPlayers = visiblePlayers;
+  const count = $('#rankingPlayerCount');
+  if (count) {
+    count.dataset.countTarget = String(visiblePlayers.length);
+    count.textContent = String(visiblePlayers.length);
+  }
+  $('#rankingsTableWrap')?.setAttribute('aria-busy', 'false');
 }
 function scheduleRankingsPage() {
-  const token = ++state.rankingRenderToken;
-  $('#rankingsTableWrap')?.setAttribute('aria-busy', 'true');
-  scheduleIdleTask(() => {
-    if (state.page !== 'rankings' || token !== state.rankingRenderToken) return;
-    const players = getRankingPlayersForCurrentView();
-    state.rankingRenderPlayers = players;
-    const count = $('#rankingPlayerCount');
-    if (count) {
-      const previousCountValues = captureDashboardCountValues();
-      count.dataset.countTarget = String(players.length);
-      animateDashboardCountValues(previousCountValues);
-    }
-    if (!$('#rankingTableBody')?.isConnected) return;
-    appendRankingRowsInChunks(token);
-  });
+  const players = getRankingPlayersForCurrentView();
+  state.rankingBasePlayers = players;
+  state.rankingRenderPlayers = players;
+  state.rankingSearchText = players.map(player => JSON.stringify(player).toLocaleLowerCase());
+
+  const table = $('.data-table.rankings-table');
+  const currentBody = $('#rankingTableBody', table || document);
+  if (!currentBody) return;
+  const nextBody = document.createElement('tbody');
+  nextBody.id = 'rankingTableBody';
+  const visibility = rankingColumnVisibility();
+  nextBody.innerHTML = players.length
+    ? players.map((player, index) => rankingRowMarkup(player, index, visibility)).join('')
+    : `<tr><td colspan="${rankingTableColumnCount()}" class="ranking-empty">No ranking data yet. Rankings will appear when players have saved match results.</td></tr>`;
+  currentBody.replaceWith(nextBody);
+  updateRankingTableColumnLayout();
+  applyRankingRowFilters();
+}
+function rankingPageActionsMarkup(selectedSessionId = currentRankingSessionId()) {
+  const rankingExportAction = menuActionVisible('rankingsExport')
+    ? `<button class="btn" type="button" data-action="export-rankings">${icon('download')} Export</button>`
+    : '';
+  const rankingImageAction = selectedSessionId !== 'all'
+    ? `<button class="btn ranking-download-image" type="button" data-action="download-ranking-image" title="Download the selected session's top 10 ranking positions as an image">${icon('download')} Download Image</button>`
+    : '';
+  return rankingExportAction || rankingImageAction
+    ? `<div class="ranking-header-actions">${rankingExportAction}${rankingImageAction}</div>`
+    : '';
+}
+function refreshRankingSessionView() {
+  if (state.page !== 'rankings') return;
+  const selectedSessionId = currentRankingSessionId();
+  const filter = $('.ranking-column-filter');
+  if (filter) filter.outerHTML = rankingColumnFilterMarkup();
+  const headingActions = $('.page-heading .heading-actions');
+  if (headingActions) headingActions.innerHTML = rankingPageActionsMarkup(selectedSessionId);
+  scheduleRankingsPage();
 }
 function renderRankings() {
   state.rankingRenderPlayers = [];
   const selectedSessionId = currentRankingSessionId();
-  const rankingExportAction = menuActionVisible('rankingsExport') ? `<button class="btn" type="button" data-action="export-rankings">${icon('download')} Export</button>` : '';
-  const rankingImageAction = selectedSessionId !== 'all'
-    ? `<button class="btn ranking-download-image" type="button" data-action="download-ranking-image" title="Download the selected session's top 10 ranking positions as an image">${icon('download')} Download Image</button>`
-    : '';
-  const rankingPageActions = rankingExportAction || rankingImageAction
-    ? `<div class="ranking-header-actions">${rankingExportAction}${rankingImageAction}</div>`
-    : '';
-  const checkInColumn = selectedSessionId !== 'all';
-  const rankingColWidths = checkInColumn
-    ? ['7%','19%','11%','10%','13%','12%','7%','7%','7%','7%']
-    : ['8%','21%','12%','11%','16%','8%','8%','8%','8%'];
-  const rankingHeaders = ['Rank','Player','Skill Category','DUPR ID','Game Duration', ...(checkInColumn ? ['Check-in Time'] : []), 'Wins','Losses','Matches','Win rate'];
+  const rankingPageActions = rankingPageActionsMarkup(selectedSessionId);
+  const rankingLayout = rankingTableStructureMarkup();
+  const rankingTableClasses = `data-table rankings-table${rankingLayout.hasCheckInColumn ? ' has-checkin-column' : ''}`;
   return `<div class="page-stack">${pageHeading('HUSAY DINKERS / LEADERBOARD', 'Player Rankings', 'Rank players using their wins, losses, total matches and win rate from the existing system.', rankingPageActions)}
     <div class="metric-grid"><div class="metric-tile"><span>Players ranked</span>${metricCount('rankings', 'players-ranked', getUniqueRankablePlayers().filter(player => !player.historicalOnly).length, 'rankingPlayerCount')}</div><div class="metric-tile"><span>Matches recorded</span>${metricCount('rankings', 'matches-recorded', state.data.matches.length)}</div><div class="metric-tile"><span>Attendance entries</span>${metricCount('rankings', 'attendance-entries', countAttendanceEntries())}</div><div class="metric-tile"><span>DUPR IDs recorded</span>${metricCount('rankings', 'dupr-ids-recorded', getUniqueRankablePlayers().filter(player => player.duprId).length)}</div></div>
-    <section class="panel panel-pad"><div class="panel-heading filter-panel-heading">${panelTitle('Community Leaderboard', 'trophy')}<div class="toolbar rankings-toolbar">${rankingSessionFilterMarkup(selectedSessionId)}<select class="select-control" id="rankingCategoryFilter"><option value="all">All categories</option>${['Beginner','Novice','Intermediate','Advanced','Expert'].map(cat => `<option value="${cat}" ${state.filters.rankingCategory === cat ? 'selected' : ''}>${cat}</option>`).join('')}</select></div></div><div class="table-wrap rankings-table-wrap" id="rankingsTableWrap" aria-busy="true"><table class="data-table rankings-table${checkInColumn ? ' has-checkin-column' : ''}"><colgroup>${rankingColWidths.map(width => `<col style="width:${width}">`).join('')}</colgroup><thead><tr>${rankingHeaders.map(header => `<th scope="col"${header === 'Win rate' ? ' class="ranking-win-rate-heading"' : ''}>${header}</th>`).join('')}</tr></thead><tbody id="rankingTableBody"><tr><td colspan="${checkInColumn ? 10 : 9}" class="ranking-loading-row">${rankingLoadingMarkup("ranking-loading-table")}</td></tr></tbody></table></div></section>
+    <section class="panel panel-pad ranking-leaderboard-panel"><div class="panel-heading filter-panel-heading">${panelTitle('Community Leaderboard', 'trophy')}<div class="toolbar rankings-toolbar">${rankingSessionFilterMarkup(selectedSessionId, false, true)}<select class="select-control ranking-category-filter" id="rankingCategoryFilter"><option value="all">All categories</option>${['Beginner','Novice','Intermediate','Advanced','Expert'].map(cat => `<option value="${cat}" ${state.filters.rankingCategory === cat ? 'selected' : ''}>${cat}</option>`).join('')}</select>${rankingColumnFilterMarkup()}</div></div><div class="table-wrap rankings-table-wrap" id="rankingsTableWrap" aria-busy="true"><table class="${rankingTableClasses}" style="--ranking-column-count:${rankingLayout.columnCount};--ranking-column-min-width:100%">${rankingLayout.colgroup}${rankingLayout.headers}<tbody id="rankingTableBody"><tr><td colspan="${rankingLayout.columnCount}" class="ranking-loading-row">${rankingLoadingMarkup("ranking-loading-table")}</td></tr></tbody></table></div></section>
     <p class="page-note">DUPR ID is shown as an identifier only. This dashboard does not treat a DUPR ID as a numeric DUPR rating.</p></div>`;
 }
 function renderCourts() {
@@ -5533,6 +6243,30 @@ function rankingImageCourtName(session) {
     .map(value => String(value || '').trim()).filter(Boolean);
   return courtNames.join(', ') || 'Court name unavailable';
 }
+function rankingImageColumnDefinitions() {
+  // Export the same columns currently visible in the Player Rankings table.
+  // Rank and Player are permanent table columns; optional columns follow the
+  // exact checkbox state and order used by the live table.
+  const imageWidths = {
+    category: 180,
+    duprId: 155,
+    gameDuration: 190,
+    checkInTime: 185,
+    wins: 110,
+    losses: 110,
+    matches: 115,
+    winRate: 133
+  };
+  return [
+    { key: 'rank', title: 'Rank', widthWeight: 100 },
+    { key: 'player', title: 'Player', widthWeight: 410 },
+    ...visibleRankingColumnDefinitions().map(column => ({
+      key: column.key,
+      title: column.header,
+      widthWeight: imageWidths[column.key] || 110
+    }))
+  ];
+}
 function downloadRankingSessionImage() {
   const sessionId = currentRankingSessionId();
   if (sessionId === 'all') {
@@ -5559,6 +6293,8 @@ function downloadRankingSessionImage() {
   const organizerName = String(state.organizer?.displayName || state.organizer?.username || 'Organizer').trim() || 'Organizer';
   const organizerLogoSource = String(state.organizer?.logo || state.organizer?.profileImage || '').trim();
   const brandLogoSource = new URL('/pickleball-p-emblem.png', window.location.origin).href;
+  // Snapshot the current checkbox selection when the user clicks Download.
+  const imageColumns = rankingImageColumnDefinitions();
 
   const loadImage = source => new Promise(resolve => {
     if (!source) {
@@ -5580,18 +6316,17 @@ function downloadRankingSessionImage() {
     const headerRowHeight = 64;
     const rowHeight = 78;
     const tableWidth = width - padding * 2;
-    const columns = [
-      { title: 'Rank', width: 100 },
-      { title: 'Player', width: 410, align: 'left' },
-      { title: 'Skill Category', width: 180 },
-      { title: 'DUPR ID', width: 155 },
-      { title: 'Game Duration', width: 190 },
-      { title: 'Check-in Time', width: 185 },
-      { title: 'Wins', width: 110 },
-      { title: 'Losses', width: 110 },
-      { title: 'Matches', width: 115 },
-      { title: 'Win rate', width: 133 }
-    ];
+    const columns = imageColumns.map(column => ({ ...column }));
+    // Keep the image table fully fitted: Rank keeps its original width, while
+    // Player and only the checked optional columns share the remaining space.
+    const rankWidth = 100;
+    const flexibleWidth = Math.max(0, tableWidth - rankWidth);
+    const flexibleColumns = columns.slice(1);
+    const flexibleWeight = flexibleColumns.reduce((sum, column) => sum + column.widthWeight, 0) || 1;
+    columns[0].width = rankWidth;
+    flexibleColumns.forEach(column => {
+      column.width = flexibleWidth * column.widthWeight / flexibleWeight;
+    });
     let columnCursor = padding;
     columns.forEach(column => {
       column.x = columnCursor;
@@ -5757,50 +6492,69 @@ function downloadRankingSessionImage() {
       const stats = player.rankingStats || playerStats(player);
       const rate = stats.matches ? `${Math.round(stats.wins / stats.matches * 100)}%` : '—';
       const rankNumber = Number(player.rankingPosition) || index + 1;
-      const rankColumn = columns[0];
-      if (rankNumber <= 3) {
-        drawMedal(rankColumn.x + rankColumn.width / 2, rowCenter - 2, rankNumber);
-      } else {
-        centeredText(`#${rankNumber}`, rankColumn.x + rankColumn.width / 2, rowCenter, rankColumn.width - 12, '700 18px Arial, sans-serif', '#425548');
-      }
 
-      const playerColumn = columns[1];
-      const displayName = String(player.name || 'Unnamed Player').trim();
-      const displayNickname = String(player.nickname || '').trim();
-      const playerLabel = `${displayName}${displayNickname ? ` (${displayNickname})` : ''}`;
-      const gender = String(player.gender || '').trim().toLowerCase();
-      const genderSymbol = gender === 'female' || gender === 'f' ? '♀' : gender === 'male' || gender === 'm' ? '♂' : '';
-      let playerFontSize = 17;
-      let playerFont = `700 ${playerFontSize}px Arial, sans-serif`;
-      const playerTextMaxWidth = playerColumn.width - 42 - (genderSymbol ? 24 : 0);
-      while (playerFontSize > 13) {
-        playerFont = `700 ${playerFontSize}px Arial, sans-serif`;
-        context.font = playerFont;
-        if (context.measureText(playerLabel).width <= playerTextMaxWidth) break;
-        playerFontSize -= 1;
-      }
-      context.font = playerFont;
-      context.textAlign = 'left';
-      context.textBaseline = 'middle';
-      context.fillStyle = '#27392d';
-      const playerText = fitText(playerLabel, playerTextMaxWidth, playerFont);
-      const playerTextX = playerColumn.x + 20;
-      context.fillText(playerText, playerTextX, rowCenter);
-      if (genderSymbol) {
-        context.font = '700 20px "Segoe UI Symbol", "Arial Unicode MS", Arial, sans-serif';
-        context.fillStyle = genderSymbol === '♀' ? '#b65d86' : '#4779b8';
-        const genderX = Math.min(playerColumn.x + playerColumn.width - 22, playerTextX + context.measureText(playerText).width + 8);
-        context.fillText(genderSymbol, genderX, rowCenter + 1);
-      }
+      columns.forEach(column => {
+        if (column.key === 'rank') {
+          if (rankNumber <= 3) {
+            drawMedal(column.x + column.width / 2, rowCenter - 2, rankNumber);
+          } else {
+            centeredText(`#${rankNumber}`, column.x + column.width / 2, rowCenter, column.width - 12, '700 18px Arial, sans-serif', '#425548');
+          }
+          return;
+        }
 
-      centeredText(categoryName(player.category).toUpperCase(), columns[2].x + columns[2].width / 2, rowCenter, columns[2].width - 18, '700 14px Arial, sans-serif', '#52675a');
-      centeredText(player.duprId || '—', columns[3].x + columns[3].width / 2, rowCenter, columns[3].width - 16, '700 14px Arial, sans-serif', '#34483a');
-      centeredText(player.gameDurationLabel || '—', columns[4].x + columns[4].width / 2, rowCenter, columns[4].width - 16, '600 14px Arial, sans-serif', '#53675a');
-      centeredText(player.checkInTimeLabel || '—', columns[5].x + columns[5].width / 2, rowCenter, columns[5].width - 16, '600 14px Arial, sans-serif', '#53675a');
-      centeredText(String(stats.wins), columns[6].x + columns[6].width / 2, rowCenter, columns[6].width - 14, '800 16px Arial, sans-serif', '#1e6c40');
-      centeredText(String(stats.losses), columns[7].x + columns[7].width / 2, rowCenter, columns[7].width - 14, '700 16px Arial, sans-serif', '#a14b43');
-      centeredText(String(stats.matches), columns[8].x + columns[8].width / 2, rowCenter, columns[8].width - 14, '700 16px Arial, sans-serif', '#405448');
-      centeredText(rate, columns[9].x + columns[9].width / 2, rowCenter, columns[9].width - 14, '800 16px Arial, sans-serif', '#1d713e');
+        if (column.key === 'player') {
+          const displayName = String(player.name || 'Unnamed Player').trim();
+          const displayNickname = String(player.nickname || '').trim();
+          const playerLabel = `${displayName}${displayNickname ? ` (${displayNickname})` : ''}`;
+          const gender = String(player.gender || '').trim().toLowerCase();
+          const genderSymbol = gender === 'female' || gender === 'f' ? '♀' : gender === 'male' || gender === 'm' ? '♂' : '';
+          const ppmId = String(player.ppmId || '').trim();
+          let playerFontSize = 17;
+          let playerFont = `700 ${playerFontSize}px Arial, sans-serif`;
+          const playerTextMaxWidth = Math.max(40, column.width - 42 - (genderSymbol ? 24 : 0));
+          while (playerFontSize > 13) {
+            playerFont = `700 ${playerFontSize}px Arial, sans-serif`;
+            context.font = playerFont;
+            if (context.measureText(playerLabel).width <= playerTextMaxWidth) break;
+            playerFontSize -= 1;
+          }
+          context.font = playerFont;
+          context.textAlign = 'left';
+          context.textBaseline = 'middle';
+          context.fillStyle = '#27392d';
+          const playerText = fitText(playerLabel, playerTextMaxWidth, playerFont);
+          const playerTextX = column.x + 20;
+          context.fillText(playerText, playerTextX, ppmId ? rowCenter - 9 : rowCenter);
+          if (genderSymbol) {
+            context.font = '700 20px "Segoe UI Symbol", "Arial Unicode MS", Arial, sans-serif';
+            context.fillStyle = genderSymbol === '♀' ? '#b65d86' : '#4779b8';
+            const genderX = Math.min(column.x + column.width - 22, playerTextX + context.measureText(playerText).width + 8);
+            context.fillText(genderSymbol, genderX, (ppmId ? rowCenter - 8 : rowCenter) + 1);
+          }
+          if (ppmId) {
+            context.font = '600 11px Arial, sans-serif';
+            context.fillStyle = '#87948a';
+            context.textAlign = 'left';
+            context.textBaseline = 'middle';
+            context.fillText(fitText(ppmId, Math.max(40, column.width - 40), '600 11px Arial, sans-serif'), playerTextX, rowCenter + 18);
+          }
+          return;
+        }
+
+        const cellValues = {
+          category: { value: categoryName(player.category).toUpperCase(), font: '700 14px Arial, sans-serif', color: '#52675a' },
+          duprId: { value: player.duprId || '—', font: '700 14px Arial, sans-serif', color: '#34483a' },
+          gameDuration: { value: player.gameDurationLabel || '—', font: '600 14px Arial, sans-serif', color: '#53675a' },
+          checkInTime: { value: player.checkInTimeLabel || '—', font: '600 14px Arial, sans-serif', color: '#53675a' },
+          wins: { value: String(stats.wins), font: '800 16px Arial, sans-serif', color: '#1e6c40' },
+          losses: { value: String(stats.losses), font: '700 16px Arial, sans-serif', color: '#a14b43' },
+          matches: { value: String(stats.matches), font: '700 16px Arial, sans-serif', color: '#405448' },
+          winRate: { value: rate, font: '800 16px Arial, sans-serif', color: '#1d713e' }
+        };
+        const cell = cellValues[column.key];
+        if (cell) centeredText(cell.value, column.x + column.width / 2, rowCenter, column.width - 16, cell.font, cell.color);
+      });
     });
 
     context.restore();
@@ -6469,32 +7223,7 @@ function datetimeLocalValue(value) {
   return parts.date && parts.time ? `${parts.date}T${parts.time}` : '';
 }
 function buildSessionRanking(session) {
-  const ranked = new Map();
-  const ensure = name => {
-    const clean = String(name || '').trim();
-    const key = normalizeName(clean);
-    if (!key) return null;
-    const profile = getCanonicalRankProfileForName(clean) || {};
-    const canonicalName = String(profile.name || clean);
-    const canonicalKey = normalizeName(canonicalName) || key;
-    if (!ranked.has(canonicalKey)) {
-      ranked.set(canonicalKey, { name: canonicalName, nickname: profile.nickname || '', gender: profile.gender || '', category: profile.category || '', wins: 0, losses: 0, matches: 0, winRate: 0 });
-    }
-    return ranked.get(canonicalKey);
-  };
-  (session.attendees || []).forEach(person => ensure(person.name));
-  state.data.matches.filter(match => match.sessionId === session.id).forEach(match => {
-    const a = match.teamANames.map(ensure).filter(Boolean);
-    const b = match.teamBNames.map(ensure).filter(Boolean);
-    const score = String(match.raw?.score || match.scoreLabel || '').match(/^(\d{1,2})\s*[-–:]\s*(\d{1,2})$/);
-    let winner = match.winner;
-    if (score && Number(score[1]) !== Number(score[2])) winner = Number(score[1]) > Number(score[2]) ? 'A' : 'B';
-    if (!winner) return;
-    [...a, ...b].forEach(player => { player.matches += 1; });
-    a.forEach(player => { if (winner === 'A') player.wins += 1; else player.losses += 1; });
-    b.forEach(player => { if (winner === 'B') player.wins += 1; else player.losses += 1; });
-  });
-  return [...ranked.values()].filter(player => player.matches > 0).map(player => ({ ...player, winRate: Math.round(player.wins / player.matches * 100) })).sort((a, b) => b.wins - a.wins || b.winRate - a.winRate || a.losses - b.losses || b.matches - a.matches || a.name.localeCompare(b.name));
+  return getCachedSessionRanking(session);
 }
 function openSessionPodium(sessionId) {
   const session = state.data.sessions.find(item => item.id === sessionId);
@@ -7658,13 +8387,18 @@ $('#globalSearch').addEventListener('input', event => {
   const nextQuery = event.target.value.trim();
   if (nextQuery === state.query) return;
   state.query = nextQuery;
+  if (state.page === 'rankings') {
+    applyRankingRowFilters();
+    return;
+  }
   scheduleGlobalSearchRender(!nextQuery);
 });
 $('#globalSearch').addEventListener('keydown', event => {
   if (event.key === 'Escape') {
     event.target.value = '';
     state.query = '';
-    scheduleGlobalSearchRender(true);
+    if (state.page === 'rankings') applyRankingRowFilters();
+    else scheduleGlobalSearchRender(true);
   }
 });
 $('#mobileMenu').addEventListener('click', () => { $('#sidebar').classList.add('mobile-open'); $('#mobileScrim').classList.add('visible'); });
@@ -7718,11 +8452,19 @@ document.addEventListener('change', async event => {
     return;
   }
   if (target.id === 'mapModalSessionSelect') { setMapModalSession(target.value); return; }
+  if (target.matches?.('[data-ranking-column-toggle]')) {
+    const columnKey = String(target.dataset.rankingColumnToggle || '');
+    if (Object.prototype.hasOwnProperty.call(DEFAULT_RANKING_COLUMN_VISIBILITY, columnKey)) {
+      state.filters.rankingColumns = { ...rankingColumnVisibility(), [columnKey]: target.checked === true };
+      updateRankingTableColumnLayout();
+    }
+    return;
+  }
   if (target.id === 'playerCategoryFilter') { state.filters.playerCategory = target.value; const playersWrap = $('#playersTableWrap'); if (playersWrap) playersWrap.innerHTML = playersTable(getFilteredRegisteredPlayers()); }
-  if (target.id === 'rankingCategoryFilter') { state.filters.rankingCategory = target.value; scheduleRankingsPage(); }
+  if (target.id === 'rankingCategoryFilter') { state.filters.rankingCategory = target.value; applyRankingRowFilters(); }
   if (target.id === 'rankingSessionFilter') {
     state.filters.rankingSession = target.value;
-    if (state.page === 'rankings') renderPage(true);
+    if (state.page === 'rankings') refreshRankingSessionView();
     else if (state.page === 'matches') {
       const recordsWrap = $('#matchRecordsTableWrap');
       if (recordsWrap) recordsWrap.innerHTML = matchesTable(filteredMatchRecords());

@@ -96,7 +96,7 @@
     }
 
     const app = document.createElement('script');
-    app.src = 'script.js?v=ppm-stable-player-id-20261129-v3';
+    app.src = 'script.js?v=ppm-cross-device-checkin-timestamp-20261201-v1';
     app.onerror = () => {
       console.error('Pickle Point Match could not load script.js.');
       window.__PPM_RELEASE_QUEUEING_STARTUP?.();

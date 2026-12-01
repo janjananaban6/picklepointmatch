@@ -6233,8 +6233,8 @@ html {
     white-space: nowrap !important;
   }
 
-  /* PLAYER RANKINGS: all nine requested columns fit without horizontal scroll.
-     A selected-session Check-in Time (column 6) is hidden only on tablets. */
+  /* PLAYER RANKINGS: keep all ten selected-session columns visible on tablets,
+     including Check-in Time, while fitting the table to the available width. */
   #rankingsTableWrap.table-wrap.rankings-table-wrap {
     display: block !important;
     width: 100% !important;
@@ -6280,26 +6280,18 @@ html {
   #rankingsTableWrap > table.data-table.rankings-table:not(.has-checkin-column) col:nth-child(8) { width: 10% !important; }
   #rankingsTableWrap > table.data-table.rankings-table:not(.has-checkin-column) col:nth-child(9) { width: 10% !important; }
 
-  /* Ten-column selected-session variant: completely remove Check-in Time. */
-  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(6),
-  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column thead th:nth-child(6),
-  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column tbody td:nth-child(6) {
-    display: none !important;
-    width: 0 !important;
-    min-width: 0 !important;
-    max-width: 0 !important;
-    padding: 0 !important;
-    border: 0 !important;
-  }
-  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(1) { width: 6% !important; }
-  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(2) { width: 21% !important; }
-  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(3) { width: 13% !important; }
-  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(4) { width: 11% !important; }
-  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(5) { width: 13% !important; }
-  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(7) { width: 8% !important; }
-  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(8) { width: 8% !important; }
-  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(9) { width: 10% !important; }
-  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(10) { width: 10% !important; }
+  /* Ten-column selected-session variant: retain Check-in Time as column 6.
+     The compact percentages total 100%, so tablets do not need horizontal scroll. */
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(1) { width: 5% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(2) { width: 19% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(3) { width: 10% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(4) { width: 9% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(5) { width: 11% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(6) { width: 10% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(7) { width: 6% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(8) { width: 6% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(9) { width: 12% !important; }
+  #rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(10) { width: 12% !important; }
 
   /* Keep ordinary ranks (#4 onward) at their previous compact tablet size.
      The top-three medal marks keep their original larger podium styling. */
@@ -6365,4 +6357,470 @@ html {
    The eight remaining columns fill the wrapper with normalized widths above. */
 #playersTableWrap .player-action-reserved-column {
   display: none !important;
+}
+
+
+/* Player Rankings: user-controlled optional columns and compact Filter dropdown.
+   Rank and Player stay visible; optional columns follow the checked options. */
+.ranking-leaderboard-panel { overflow: visible; }
+.rankings-toolbar {
+  justify-content: flex-end;
+  align-items: center;
+}
+.ranking-column-filter {
+  position: relative;
+  z-index: 25;
+  flex: 0 0 auto;
+}
+.ranking-column-filter > summary {
+  box-sizing: border-box;
+  min-width: 92px;
+  min-height: 29px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 9px;
+  border: 1px solid #e7ece6;
+  border-radius: 99px;
+  color: #59665d;
+  background: #fff;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ranking-column-filter > summary::-webkit-details-marker { display: none; }
+.ranking-column-filter > summary::marker { content: ''; }
+.ranking-column-filter > summary > svg:first-child {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  color: #66776b;
+}
+.ranking-column-filter-chevron {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  color: #819087;
+  transition: transform .16s ease;
+}
+.ranking-column-filter[open] > summary {
+  border-color: #c9dfc4;
+  color: #245f36;
+  background: #f8fcf6;
+}
+.ranking-column-filter[open] .ranking-column-filter-chevron { transform: rotate(180deg); }
+.ranking-column-filter > summary:focus-visible {
+  outline: 2px solid rgba(45, 126, 66, .28);
+  outline-offset: 2px;
+}
+.ranking-column-filter-menu {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  right: 0;
+  z-index: 1500;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  box-sizing: border-box;
+  display: grid;
+  gap: 2px;
+  padding: 7px;
+  border: 1px solid #e2eae0;
+  border-radius: 12px;
+  background: rgba(255,255,255,.99);
+  box-shadow: 0 12px 30px rgba(24, 52, 31, .15), 0 2px 7px rgba(24, 52, 31, .06);
+}
+.ranking-column-filter-option {
+  min-height: 33px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  color: #46564b;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ranking-column-filter-option:hover { background: #f4f8f2; }
+.ranking-column-filter-option.is-disabled { opacity: .48; cursor: not-allowed; }
+.ranking-column-filter-option.is-disabled:hover { background: transparent; }
+.ranking-column-filter-option.is-disabled input { cursor: not-allowed; }
+.ranking-column-filter-option input {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  margin: 0;
+  accent-color: #278044;
+  cursor: pointer;
+}
+.data-table.rankings-table {
+  width: 100% !important;
+  min-width: max(100%, var(--ranking-column-min-width, 276px)) !important;
+  table-layout: auto !important;
+}
+.data-table.rankings-table col { width: auto !important; }
+#rankingsTableWrap > table.data-table.rankings-table.has-checkin-column col:nth-child(n),
+#rankingsTableWrap > table.data-table.rankings-table:not(.has-checkin-column) col:nth-child(n) { width: var(--ranking-column-width, auto) !important; }
+.data-table.rankings-table.has-checkin-column col:nth-child(n),
+.data-table.rankings-table:not(.has-checkin-column) col:nth-child(n) { width: auto !important; }
+.data-table.rankings-table th,
+.data-table.rankings-table td { white-space: nowrap; }
+.data-table.rankings-table .ranking-player-cell,
+.data-table.rankings-table .ranking-player-name { white-space: normal; }
+.data-table.rankings-table .ranking-checkin-cell,
+.data-table.rankings-table .ranking-duration-cell,
+.data-table.rankings-table .ranking-dupr-cell,
+.data-table.rankings-table .ranking-stat-cell { white-space: nowrap; }
+@media (max-width: 840px) {
+  .rankings-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: center;
+  }
+  .rankings-toolbar > .ranking-session-filter,
+  .rankings-toolbar > .select-control-shell.ranking-session-filter {
+    grid-column: 1 / -1;
+  }
+  .rankings-toolbar > .select-control-shell:not(.ranking-session-filter) {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    flex: none;
+  }
+  .rankings-toolbar > .ranking-column-filter {
+    justify-self: end;
+    align-self: center;
+  }
+}
+@media (max-width: 360px) {
+  .ranking-column-filter > summary { min-width: 82px; padding-inline: 7px; gap: 4px; }
+}
+
+
+/* V2 Player Rankings column filter correction.
+   Widths are calculated per visible-column selection in dashboard.js, so no
+   stale nth-child sizing can leave wide gaps when options are checked/unchecked. */
+#rankingsTableWrap.table-wrap.rankings-table-wrap {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+#rankingsTableWrap > table.data-table.rankings-table {
+  display: table !important;
+  width: 100% !important;
+  min-width: 100% !important;
+  max-width: 100% !important;
+  table-layout: fixed !important;
+  margin: 0 !important;
+}
+#rankingsTableWrap > table.data-table.rankings-table th,
+#rankingsTableWrap > table.data-table.rankings-table td {
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+#rankingsTableWrap > table.data-table.rankings-table th,
+#rankingsTableWrap > table.data-table.rankings-table td,
+#rankingsTableWrap > table.data-table.rankings-table tbody,
+#rankingsTableWrap > table.data-table.rankings-table tr {
+  animation: none !important;
+  transition: none !important;
+}
+#rankingsTableWrap > table.data-table.rankings-table .ranking-rank-cell,
+#rankingsTableWrap > table.data-table.rankings-table .ranking-stat-cell,
+#rankingsTableWrap > table.data-table.rankings-table .ranking-dupr-cell,
+#rankingsTableWrap > table.data-table.rankings-table .ranking-duration-cell,
+#rankingsTableWrap > table.data-table.rankings-table .ranking-checkin-cell {
+  white-space: nowrap;
+}
+@media screen and (min-width: 700px) {
+  #rankingsTableWrap.table-wrap.rankings-table-wrap { overflow-x: hidden !important; }
+  #rankingsTableWrap > table.data-table.rankings-table {
+    min-width: 100% !important;
+    max-width: 100% !important;
+  }
+}
+@media screen and (max-width: 699px) {
+  #rankingsTableWrap.table-wrap.rankings-table-wrap {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+  }
+  #rankingsTableWrap > table.data-table.rankings-table {
+    width: 100% !important;
+    min-width: 720px !important;
+    max-width: none !important;
+  }
+}
+
+/* Player Rankings: horizontal swipe on phones and touch tablets only.
+   Keep the desktop table layout unchanged; give mobile/iPad columns enough
+   room so headings and values do not squeeze into multiple lines. */
+@media screen and (max-width: 699px),
+       screen and (min-width: 700px) and (max-width: 1366px) and (any-pointer: coarse),
+       screen and (min-width: 700px) and (max-width: 1366px) and (hover: none) {
+  #rankingsTableWrap.table-wrap.rankings-table-wrap {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    overscroll-behavior-x: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-x pan-y !important;
+    scrollbar-width: thin;
+  }
+
+  #rankingsTableWrap > table.data-table.rankings-table {
+    display: table !important;
+    width: max(100%, calc(var(--ranking-column-count, 3) * 105px)) !important;
+    min-width: max(100%, calc(var(--ranking-column-count, 3) * 105px)) !important;
+    max-width: none !important;
+    table-layout: fixed !important;
+    margin: 0 !important;
+  }
+
+  #rankingsTableWrap > table.data-table.rankings-table th {
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+  }
+
+  #rankingsTableWrap > table.data-table.rankings-table td[data-ranking-column],
+  #rankingsTableWrap > table.data-table.rankings-table td.ranking-rank-cell {
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+  }
+
+  #rankingsTableWrap > table.data-table.rankings-table .player-category-badge {
+    max-width: none !important;
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+  }
+}
+
+/* Player Rankings filters respond immediately on every device.
+   Remove the custom dropdown entrance animation and interactive transitions;
+   table filtering itself is rendered synchronously by dashboard.js. */
+.custom-select-menu--ranking-page-session,
+.custom-select-menu--ranking-category {
+  animation: none !important;
+  transition: none !important;
+}
+.custom-select-menu--ranking-page-session .custom-select-option,
+.custom-select-menu--ranking-category .custom-select-option,
+.custom-select-menu--ranking-page-session .custom-select-option-check,
+.custom-select-menu--ranking-category .custom-select-option-check {
+  animation: none !important;
+  transition: none !important;
+}
+.rankings-toolbar .select-control-trigger,
+.rankings-toolbar .select-control-chevron,
+.ranking-column-filter-chevron,
+.ranking-column-filter > summary,
+.ranking-column-filter-menu,
+.ranking-column-filter-option {
+  animation: none !important;
+  transition: none !important;
+}
+
+
+
+/* Ranking performance: hide optional fields with the native hidden state.
+   Column checkbox changes no longer re-create every table row. */
+#rankingsTableWrap > table.data-table.rankings-table [hidden] {
+  display: none !important;
+}
+#rankingsTableWrap > table.data-table.rankings-table tbody tr[hidden] {
+  display: none !important;
+}
+
+/* Dashboard Player Rankings session selector: compact width on phones and
+   touch iPad/tablets only. The shared dropdown overlay inherits its exact
+   width from this trigger via positionCustomSelectMenu() in dashboard.js. */
+@media screen and (max-width: 699px),
+       screen and (min-width: 700px) and (max-width: 1366px) and (any-pointer: coarse),
+       screen and (min-width: 700px) and (max-width: 1366px) and (hover: none) {
+  .rankings-toolbar > .select-control-shell.ranking-session-filter {
+    /* Change only the control width; preserve the existing toolbar flow/order. */
+    width: min(100%, 220px) !important;
+    min-width: 0 !important;
+    max-width: 220px !important;
+  }
+
+  .rankings-toolbar > .select-control-shell.ranking-session-filter > .select-control-trigger {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .custom-select-menu.custom-select-menu--ranking-page-session {
+    max-width: min(calc(100vw - 20px), 220px) !important;
+  }
+}
+
+
+/* Player Rankings responsive filter row correction.
+   Keep Session, Category, and Filter side by side on iPad (both orientations)
+   and phones. This overrides the older shared rule that made the Session
+   selector span a full row on narrow screens. Other dashboard toolbars stay
+   unchanged. */
+@media screen and (max-width: 699px) {
+  .ranking-leaderboard-panel > .panel-heading.filter-panel-heading {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: 8px !important;
+  }
+
+  .ranking-leaderboard-panel > .panel-heading.filter-panel-heading > .rankings-toolbar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 78px !important;
+    grid-auto-flow: row !important;
+    align-items: center !important;
+    justify-content: stretch !important;
+    gap: 6px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    flex: 0 0 auto !important;
+  }
+
+  .rankings-toolbar > .select-control-shell.ranking-session-filter,
+  .rankings-toolbar > .select-control-shell.ranking-category-filter {
+    grid-column: auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    flex: 0 1 auto !important;
+  }
+
+  .rankings-toolbar > .select-control-shell.ranking-session-filter > .select-control-trigger,
+  .rankings-toolbar > .select-control-shell.ranking-category-filter > .select-control-trigger {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    gap: 3px !important;
+    padding-inline: 6px !important;
+    font-size: 9px !important;
+  }
+
+  .rankings-toolbar > .ranking-column-filter {
+    grid-column: auto !important;
+    justify-self: stretch !important;
+    align-self: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .rankings-toolbar > .ranking-column-filter > summary {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    justify-content: center !important;
+    gap: 3px !important;
+    padding-inline: 5px !important;
+    font-size: 9px !important;
+  }
+}
+
+@media screen and (min-width: 700px) and (max-width: 1366px) and (any-pointer: coarse),
+       screen and (min-width: 700px) and (max-width: 1366px) and (hover: none) {
+  .ranking-leaderboard-panel > .panel-heading.filter-panel-heading {
+    align-items: center !important;
+  }
+
+  .ranking-leaderboard-panel > .panel-heading.filter-panel-heading > .rankings-toolbar {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 8px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    flex: 0 0 auto !important;
+  }
+
+  .rankings-toolbar > .select-control-shell.ranking-session-filter {
+    width: 220px !important;
+    min-width: 170px !important;
+    max-width: 220px !important;
+    flex: 0 1 220px !important;
+  }
+
+  .rankings-toolbar > .select-control-shell.ranking-category-filter {
+    width: 180px !important;
+    min-width: 135px !important;
+    max-width: 180px !important;
+    flex: 0 1 180px !important;
+  }
+
+  .rankings-toolbar > .ranking-column-filter {
+    width: 92px !important;
+    min-width: 92px !important;
+    flex: 0 0 92px !important;
+  }
+
+  .rankings-toolbar > .ranking-column-filter > summary {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+}
+
+/* Open Play Sessions and Match Records: match the Player Rankings Session
+   filter width at each responsive size. Phone width follows the first column
+   of the Player Rankings three-control row; touch iPad/tablets use 220px.
+   Desktop already shares the same 340px base width. */
+@media screen and (max-width: 699px) {
+  .open-play-sessions-page .filter-panel-heading > .toolbar > .select-control-shell.ranking-session-filter,
+  .match-records-page .filter-panel-heading > .toolbar > .select-control-shell.ranking-session-filter {
+    width: calc((100% - 90px) / 2) !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    flex: 0 1 calc((100% - 90px) / 2) !important;
+  }
+
+  .open-play-sessions-page .filter-panel-heading > .toolbar > .select-control-shell.ranking-session-filter > .select-control-trigger,
+  .match-records-page .filter-panel-heading > .toolbar > .select-control-shell.ranking-session-filter > .select-control-trigger {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+}
+
+@media screen and (min-width: 700px) and (max-width: 1366px) and (any-pointer: coarse),
+       screen and (min-width: 700px) and (max-width: 1366px) and (hover: none) {
+  .open-play-sessions-page .filter-panel-heading > .toolbar > .select-control-shell.ranking-session-filter,
+  .match-records-page .filter-panel-heading > .toolbar > .select-control-shell.ranking-session-filter {
+    width: 220px !important;
+    min-width: 170px !important;
+    max-width: 220px !important;
+    flex: 0 1 220px !important;
+  }
+
+  .open-play-sessions-page .filter-panel-heading > .toolbar > .select-control-shell.ranking-session-filter > .select-control-trigger,
+  .match-records-page .filter-panel-heading > .toolbar > .select-control-shell.ranking-session-filter > .select-control-trigger {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
 }

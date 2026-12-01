@@ -86,7 +86,26 @@ let remoteSessionEndRedirectInProgress=false;
 function isHttpApp(){return location.protocol==='http:'||location.protocol==='https:';}
 function cloneSharedData(value){try{return JSON.parse(JSON.stringify(value));}catch(e){return value;}}
 function readLocalTimestamp(key){try{return Number(localStorage.getItem(key))||0;}catch(e){return 0;}}
-function toTimestamp(value){if(typeof value==='number'&&Number.isFinite(value)&&value>0)return value;const numeric=Number(value);if(Number.isFinite(numeric)&&numeric>0)return numeric;const parsed=Date.parse(value);return Number.isFinite(parsed)&&parsed>0?parsed:0;}
+function toTimestamp(value){
+  if(typeof value==='number'&&Number.isFinite(value)&&value>0)return value>=1000000000&&value<100000000000?value*1000:value;
+  const text=String(value??'').trim();if(!text)return 0;
+  if(/^\d{10}$/.test(text))return Number(text)*1000;
+  const numeric=Number(text);if(Number.isFinite(numeric)&&numeric>0)return numeric;
+  const parsed=Date.parse(text);return Number.isFinite(parsed)&&parsed>0?parsed:0;
+}
+function playerExplicitCheckInValue(person){
+  if(!person||typeof person!=='object')return null;
+  const candidates=[person.checkInTimestamp,person.check_in_timestamp,person.checkedInAt,person.checked_in_at,person.checkInAt,person.check_in_at,person.checkinAt,person.checkin_at,person.checkInTime,person.check_in_time,person.checkinTime,person.checkin_time,person.queuedAt,person.queued_at];
+  return candidates.find(value=>value!==null&&value!==undefined&&String(value).trim()!=='')??null;
+}
+function playerCheckInValue(person){
+  return playerExplicitCheckInValue(person)??person?.waitingSince??person?.waiting_since??null;
+}
+function normalizedPlayerCheckInValue(person,fallbackNow=false){
+  const value=playerCheckInValue(person);
+  if(value!==null){const timestamp=toTimestamp(value);if(timestamp)return timestamp;if(typeof value==='string'&&/^\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?$/i.test(value.trim()))return value.trim();}
+  return fallbackNow?Date.now():null;
+}
 function createSessionId(){const uuid=(window.crypto&&typeof window.crypto.randomUUID==='function')?window.crypto.randomUUID():`${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;return `session-${Date.now()}-${uuid}`;}
 function getSessionId(value){return String(value&&value.sessionId||'').trim();}
 function sessionIdentityDiffers(incomingState,currentState=getSharedAppStateSnapshot()){const incomingId=getSessionId(incomingState),currentId=getSessionId(currentState);return (!!incomingId||!!currentId)&&incomingId!==currentId;}
@@ -352,6 +371,17 @@ function mergeRegistrationQueuePlayers(incomingState){
     const existing=merged.players.find(player=>normalizeSharedPlayerName(player?.name)===nameKey);
     if(existing){
       applyRegisteredIdentity(existing,remotePlayer);
+      const existingCheckIn=playerExplicitCheckInValue(existing);
+      const remoteCheckIn=playerExplicitCheckInValue(remotePlayer);
+      if((existingCheckIn===null||existingCheckIn===undefined||String(existingCheckIn).trim()==='')&&remoteCheckIn!==null&&remoteCheckIn!==undefined&&String(remoteCheckIn).trim()!==''){
+        const timestamp=normalizedPlayerCheckInValue(remotePlayer);
+        existing.queuedAt=timestamp??remoteCheckIn;
+        existing.checkInTimestamp=timestamp??remoteCheckIn;
+        changed=true;
+      }else if(!existing.waitingSince&&(remotePlayer?.waitingSince||remotePlayer?.waiting_since)){
+        existing.waitingSince=remotePlayer.waitingSince??remotePlayer.waiting_since;
+        changed=true;
+      }
       const existingId=String(existing.id);
       if(!courtIds.has(existingId)&&!merged.queue.some(id=>String(id)===existingId)){
         merged.queue.push(existing.id);
@@ -582,7 +612,7 @@ function archiveLiveSession(){
     if(!person||!String(person.name||'').trim())return;
     const playerId=person.id??`participant-${index+1}`;
     const identity=`id:${String(playerId).trim()}`.toLocaleLowerCase();
-    const checkInTimestamp=person.checkInTimestamp||person.checkedInAt||person.checkInAt||person.checkinAt||person.queuedAt||person.checkInTime||person.checkinTime||null;
+    const checkInTimestamp=playerCheckInValue(person);
     const snapshot={
       id:playerId,
       registeredCloudId:String(person.registeredCloudId||person.registrationCloudId||person.cloudId||''),
@@ -1141,7 +1171,8 @@ function checkInCloudPlayer(id,countAsCloudCheckin=true){
       if(countAsCloudCheckin)state.sessionMetrics.cloudCheckins=(Number(state.sessionMetrics.cloudCheckins)||0)+1;
       saveState();renderCloudRecords();return;
     }
-    p={id:state.nextPlayer++,registeredCloudId,ppmId:registeredPpmId,name:a.name,nickname:a.nickname||'',wins:a.wins||0,court:null,gender:a.gender||'Male',category:cloudCategoryCode(a.category)||'',avatarId:getPlayerAvatarId(a),duprId:registeredDuprId,selfRating:a.selfRating||a.self_rating||'',queuedAt:Date.now(),waitingSince:Date.now()};
+    const checkedInAt=Date.now();
+    p={id:state.nextPlayer++,registeredCloudId,ppmId:registeredPpmId,name:a.name,nickname:a.nickname||'',wins:a.wins||0,court:null,gender:a.gender||'Male',category:cloudCategoryCode(a.category)||'',avatarId:getPlayerAvatarId(a),duprId:registeredDuprId,selfRating:a.selfRating||a.self_rating||'',queuedAt:checkedInAt,checkInTimestamp:checkedInAt,waitingSince:checkedInAt};
     state.players.push(p);
   }else{
     p.registeredCloudId=registeredCloudId;
@@ -1155,7 +1186,14 @@ function checkInCloudPlayer(id,countAsCloudCheckin=true){
   }
   if(p.court){toast('Player is already on court.');return;}
   if(!state.queue.includes(p.id))state.queue.push(p.id);
-  if(countAsCloudCheckin||!p.queuedAt){p.queuedAt=Date.now();p.waitingSince=p.queuedAt;}
+  if(countAsCloudCheckin||!playerCheckInValue(p)){
+    const checkedInAt=Date.now();
+    p.queuedAt=checkedInAt;
+    p.checkInTimestamp=checkedInAt;
+    p.waitingSince=checkedInAt;
+  }else if(!p.checkInTimestamp){
+    p.checkInTimestamp=normalizedPlayerCheckInValue(p);
+  }
   if(countAsCloudCheckin)state.sessionMetrics.cloudCheckins=(Number(state.sessionMetrics.cloudCheckins)||0)+1;
   saveState();render();renderCloudRecords();toast(`${p.name} checked in.`);
 }
@@ -2357,8 +2395,14 @@ function loadState(){
     state.nextWaitingCourt=Number(data.nextWaitingCourt)||1;
     state.nextLog=Number(data.nextLog)||((state.logs.reduce((m,l)=>Math.max(m,Number(l.id)||0),0))+1);
     const loadedTarget=Number(data.eventRules?.target); state.eventRules={target:[11,15,21].includes(loadedTarget)?loadedTarget:(loadedTarget===22?21:11),winBy:[1,2,3].includes(Number(data.eventRules?.winBy))?Number(data.eventRules.winBy):1,type:data.eventRules?.type==='Singles'?'Singles':'Doubles'};
-    state.players.forEach(p=>{ p.gender=(String(p.gender||'').toLowerCase()==='female'?'Female':(String(p.gender||'').toLowerCase()==='male'?'Male':'')); p.wins=Number(p.wins)||0; p.category=cloudCategoryCode(p.category)||''; p.queuedAt=p.queuedAt||Date.now(); p.waitingSince=p.waitingSince||p.queuedAt; p.nickname=p.nickname||''; });
-    state.left.forEach(p=>{ p.gender=(String(p.gender||'').toLowerCase()==='female'?'Female':(String(p.gender||'').toLowerCase()==='male'?'Male':'')); p.wins=Number(p.wins)||0; p.category=cloudCategoryCode(p.category)||''; p.queuedAt=p.queuedAt||Date.now(); p.waitingSince=p.waitingSince||p.queuedAt; p.nickname=p.nickname||''; });
+    const normalizeLoadedPlayerCheckIn=p=>{
+      const savedCheckIn=normalizedPlayerCheckInValue(p);
+      if(savedCheckIn!==null){p.queuedAt=savedCheckIn;p.checkInTimestamp=p.checkInTimestamp||savedCheckIn;}
+      else {p.queuedAt=Date.now();p.checkInTimestamp=p.queuedAt;}
+      p.waitingSince=toTimestamp(p.waitingSince)||p.queuedAt;
+    };
+    state.players.forEach(p=>{ p.gender=(String(p.gender||'').toLowerCase()==='female'?'Female':(String(p.gender||'').toLowerCase()==='male'?'Male':'')); p.wins=Number(p.wins)||0; p.category=cloudCategoryCode(p.category)||''; normalizeLoadedPlayerCheckIn(p); p.nickname=p.nickname||''; });
+    state.left.forEach(p=>{ p.gender=(String(p.gender||'').toLowerCase()==='female'?'Female':(String(p.gender||'').toLowerCase()==='male'?'Male':'')); p.wins=Number(p.wins)||0; p.category=cloudCategoryCode(p.category)||''; normalizeLoadedPlayerCheckIn(p); p.nickname=p.nickname||''; });
     state.logs.forEach(l=>{ l.recordingMode=l.recordingMode==='win-only'?'win-only':'score'; if(l.recordingMode==='win-only')l.score=null;else l.score=l.score||'0-0'; l.team1Ids=Array.isArray(l.team1Ids)?l.team1Ids:[]; l.team2Ids=Array.isArray(l.team2Ids)?l.team2Ids:[]; l.team1Names=Array.isArray(l.team1Names)?l.team1Names:[]; l.team2Names=Array.isArray(l.team2Names)?l.team2Names:[]; l.duration=l.duration||'--'; l.startedAt=l.startedAt||null; l.endedAt=l.endedAt||null; l.target=Number(l.target)||11; l.type=l.type||'Doubles'; });
     state.selectedCourt=null;
     state.pendingLeftDelete=null;
@@ -2623,12 +2667,16 @@ function formatWaitingDuration(minutes){
   return `${h}h ${m%60}m`;
 }
 function checkInTime(ts){
-  if(!ts)return '--';
-  try{return new Date(Number(ts)).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});}catch(e){return '--';}
+  if(ts===null||ts===undefined||String(ts).trim()==='')return '--';
+  if(typeof ts==='string'&&/^\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?$/i.test(ts.trim()))return ts.trim();
+  const timestamp=toTimestamp(ts);
+  if(!timestamp)return '--';
+  try{return new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',hour:'numeric',minute:'2-digit',hour12:true}).format(new Date(timestamp));}catch(e){return '--';}
 }
 function waitingAfterCheckin(ts){
-  if(!ts)return '';
-  const sec=Math.max(0,Math.floor((Date.now()-Number(ts))/1000));
+  const timestamp=toTimestamp(ts);
+  if(!timestamp)return '';
+  const sec=Math.max(0,Math.floor((Date.now()-timestamp)/1000));
   if(sec<60)return '0m waiting';
   const m=Math.floor(sec/60);
   if(m<60)return `${m}m waiting`;
@@ -2639,8 +2687,9 @@ function waitingAfterCheckinCompact(ts){
   return waitingAfterCheckin(ts).replace(/\bwaiting\b/g,'wait');
 }
 function slotWaitingToneClass(ts){
-  if(!ts)return 'slot-waiting-normal';
-  const sec=Math.max(0,Math.floor((Date.now()-Number(ts))/1000));
+  const timestamp=toTimestamp(ts);
+  if(!timestamp)return 'slot-waiting-normal';
+  const sec=Math.max(0,Math.floor((Date.now()-timestamp)/1000));
   if(sec>=900)return 'slot-waiting-red';
   if(sec>=600)return 'slot-waiting-amber';
   return 'slot-waiting-normal';
@@ -2664,8 +2713,8 @@ function importPlayers(){
     const parts=line.split(',').map(x=>x.trim()); const name=parts[0]; if(!name)return;
     const gender=(parts[1]||'Male').toLowerCase()==='female'?'Female':'Male';
     let p=state.players.find(x=>x.name.toLowerCase()===name.toLowerCase());
-    if(!p){p={id:state.nextPlayer++,name,wins:0,court:null,gender,category:'',queuedAt:Date.now(),waitingSince:Date.now()};state.players.push(p);}
-    else {p.gender=gender;p.queuedAt=Date.now();p.waitingSince=p.queuedAt;}
+    if(!p){const checkedInAt=Date.now();p={id:state.nextPlayer++,name,wins:0,court:null,gender,category:'',queuedAt:checkedInAt,checkInTimestamp:checkedInAt,waitingSince:checkedInAt};state.players.push(p);}
+    else {p.gender=gender;p.queuedAt=Date.now();p.checkInTimestamp=p.queuedAt;p.waitingSince=p.queuedAt;}
     if(!p.court&&!state.queue.includes(p.id)){state.queue.push(p.id);added++;}
   });
   $('importText').value='';$('importModal').classList.add('hidden');state.players.forEach(upsertCloudPlayer);saveState();render();toast(`${added} player${added===1?'':'s'} imported.`);
@@ -2692,7 +2741,17 @@ function checkIn(id, resetCheckInTime=false){
   p.court=null;
   // Preserve the original check-in timestamp when a player returns from Left Players.
   // Reset it only when the player is checked in from Cloud Records.
-  if(resetCheckInTime || !p.queuedAt) p.queuedAt=Date.now();
+  if(resetCheckInTime){
+    p.queuedAt=Date.now();
+    p.checkInTimestamp=p.queuedAt;
+  }else if(!playerCheckInValue(p)){
+    p.queuedAt=Date.now();
+    p.checkInTimestamp=p.queuedAt;
+  }else{
+    const savedCheckIn=normalizedPlayerCheckInValue(p);
+    if(savedCheckIn)p.queuedAt=savedCheckIn;
+    if(!p.checkInTimestamp)p.checkInTimestamp=p.queuedAt;
+  }
   p.waitingSince=Date.now();
   state.players.push(p); state.queue.push(p.id);
   saveState(); render(); toast(`${p.name} checked in.`);
@@ -3875,8 +3934,8 @@ function completeMatchResult(id,winningTeamNumber,recordedScores=null){
     winnerTeam:winningTeamNumber,
     team1Ids:team1.map(p=>p.id), team2Ids:team2.map(p=>p.id),
     team1Names, team2Names,
-    team1Players:team1.map(p=>({id:p.id,registeredCloudId:p.registeredCloudId||p.registrationCloudId||'',ppmId:p.ppmId||p.registeredPlayerId||'',name:p.name,nickname:p.nickname||'',gender:p.gender||'',category:p.category||'',duprId:p.duprId||p.duprID||p.dupr_id||p.dupr||'',queuedAt:p.queuedAt||p.checkInTimestamp||null,checkInTimestamp:p.checkInTimestamp||p.checkedInAt||p.checkInAt||p.queuedAt||null})),
-    team2Players:team2.map(p=>({id:p.id,registeredCloudId:p.registeredCloudId||p.registrationCloudId||'',ppmId:p.ppmId||p.registeredPlayerId||'',name:p.name,nickname:p.nickname||'',gender:p.gender||'',category:p.category||'',duprId:p.duprId||p.duprID||p.dupr_id||p.dupr||'',queuedAt:p.queuedAt||p.checkInTimestamp||null,checkInTimestamp:p.checkInTimestamp||p.checkedInAt||p.checkInAt||p.queuedAt||null})),
+    team1Players:team1.map(p=>({id:p.id,registeredCloudId:p.registeredCloudId||p.registrationCloudId||'',ppmId:p.ppmId||p.registeredPlayerId||'',name:p.name,nickname:p.nickname||'',gender:p.gender||'',category:p.category||'',duprId:p.duprId||p.duprID||p.dupr_id||p.dupr||'',queuedAt:p.queuedAt||playerCheckInValue(p)||null,checkInTimestamp:playerCheckInValue(p)})),
+    team2Players:team2.map(p=>({id:p.id,registeredCloudId:p.registeredCloudId||p.registrationCloudId||'',ppmId:p.ppmId||p.registeredPlayerId||'',name:p.name,nickname:p.nickname||'',gender:p.gender||'',category:p.category||'',duprId:p.duprId||p.duprID||p.dupr_id||p.dupr||'',queuedAt:p.queuedAt||playerCheckInValue(p)||null,checkInTimestamp:playerCheckInValue(p)})),
     startedAt:c.start, endedAt:endedAt.toISOString(), duration:elapsed(c.start), target:savedRaceTarget, type:isSinglesCourt(c)?'Singles':'Doubles', sessionName:state.sessionName||'', duprMatch:!!state.duprMatch, scoreType:savedRaceTarget===21?'Rally':'Sideout'
   });
 
