@@ -22248,3 +22248,12 @@ html body #cloudRecordsModal .cloud-player-ident .cloud-player-ppm-id {
 @media (max-width:620px) {
   html body #cloudRecordsModal .cloud-player-ident .cloud-player-ppm-id { font-size:8px !important; }
 }
+
+
+/* Queueing page only: match Dashboard Player Ranking SVG stroke weight while
+   preserving each icon's current CSS dimensions. */
+html body[data-page="queueing"] .gender-symbol circle,
+html body[data-page="queueing"] .gender-symbol path {
+  stroke-width: 1.8 !important;
+}
+

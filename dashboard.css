@@ -239,7 +239,7 @@ h1 { margin: 4px 0 3px; color: #13281d; font-size: clamp(22px, 2vw, 28px); line-
   .match-type-filter { width: 180px; flex-basis: 180px; }
   .session-status-filter { width: 202px; flex-basis: 202px; }
 }
-.table-wrap { width: 100%; overflow: auto; border: 1px solid #eef2ed; border-radius: 10px; }
+.table-wrap { overflow: auto; border: 1px solid #eef2ed; border-radius: 10px; }
 table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; background: #fff; font-size: 10px; }
 .data-table th { position: sticky; top: 0; z-index: 1; padding: 10px 11px; color: #78837a; background: #f8faf7; font-size: 9px; font-weight: 750; letter-spacing: .2px; text-align: left; white-space: nowrap; border-bottom: 1px solid #eaf0e8; }
 .data-table td { padding: 9px 11px; color: #556158; border-bottom: 1px solid #f0f3ef; vertical-align: middle; }
@@ -3192,6 +3192,31 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
 .session-details-modal .session-attendee-primary.has-gender strong {
   max-width: calc(100% - 16px);
 }
+.session-details-modal .session-attendee-secondary {
+  min-width: 0;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.session-details-modal .session-attendee-checkin-time {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  color: #53665a;
+  font-size: 8px;
+  font-weight: 760;
+  line-height: 1.2;
+  letter-spacing: .12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.session-details-modal .session-attendee-checkin-time.is-missing {
+  color: #a0aaa2;
+  font-weight: 650;
+}
 .session-details-modal .session-attendee-gender {
   width: 13px;
   height: 13px;
@@ -3520,6 +3545,8 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
     min-width: 17px;
   }
   .session-details-modal .session-attendee-row .session-attendee-copy strong { font-size: 9px; }
+  .session-details-modal .session-attendee-secondary { gap: 4px; }
+  .session-details-modal .session-attendee-checkin-time { font-size: 7px; }
   .session-details-modal .session-attendance-actions { gap: 3px; }
   .session-details-modal .session-attendance-actions .btn {
     min-width: 33px;
@@ -5749,8 +5776,6 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
 /* iPad-only table refinement: restore the previous readable type scale and balance the final columns. */
 @media screen and (min-width: 700px) and (max-width: 1366px) {
   .table-wrap.rankings-table-wrap {
-    width: 100% !important;
-    max-width: 100% !important;
     min-width: 0 !important;
     overflow-x: hidden !important;
     overflow-y: visible !important;
@@ -5865,10 +5890,8 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
 
   /* Player Ranking: restore the previous 8px tablet scale and balance Win Rate. */
   .data-table.rankings-table {
-    width: 100% !important;
     min-width: 0 !important;
     max-width: 100% !important;
-    table-layout: fixed !important;
   }
   .data-table.rankings-table th,
   .data-table.rankings-table td {
@@ -6822,5 +6845,30 @@ html {
     width: 100% !important;
     min-width: 0 !important;
     max-width: 100% !important;
+  }
+}
+
+/* Dashboard-only mobile navigation motion polish (consolidated from dashboard.html). */
+@media (max-width: 840px) {
+  #sidebar.sidebar {
+    height: 100vh;
+    height: 100svh;
+    transform: translate3d(-105%, 0, 0);
+    transition: transform 140ms cubic-bezier(.2, .72, .2, 1);
+    will-change: transform;
+  }
+  #sidebar.sidebar.mobile-open {
+    transform: translate3d(0, 0, 0);
+  }
+  #sidebar .nav-item,
+  #sidebar .sidebar-shortcuts a {
+    transition-duration: 100ms;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #sidebar.sidebar,
+  #sidebar .nav-item,
+  #sidebar .sidebar-shortcuts a {
+    transition: none !important;
   }
 }

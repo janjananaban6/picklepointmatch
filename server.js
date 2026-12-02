@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 
 const ROOT = __dirname;
-const APP_BUILD_VERSION = 'ppm-dashboard-performance-20261130-v1';
+const APP_BUILD_VERSION = 'ppm-dashboard-session-attendance-live-20261202-v1';
 const SESSION_IMPORT_API_PATH = '/api/organizer-dashboard/sessions/import';
 const DATA_DIR = process.env.PICKLE_DATA_DIR ? path.resolve(process.env.PICKLE_DATA_DIR) : path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'live-state.json');
@@ -534,6 +534,12 @@ function getOrganizerAttendance(id) {
 async function saveOrganizerAttendance(id, entry) {
   organizerAttendanceRecords.set(id, entry);
   await saveStoredBatch([{key:`dashboard-attendance:${id}`,filePath:organizerDataPath('dashboard-attendance',id),value:entry}]);
+  // Publish only a lightweight, organizer-scoped notice. The dashboard fetches
+  // the authoritative attendance snapshot over its authenticated API.
+  broadcastNamedEvent('session-attendance', {
+    updatedAt:new Date().toISOString(),
+    sessionIds:Object.keys(entry?.sessions || {})
+  }, id);
 }
 function attendanceIdentity(person) {
   if (person && person._attendanceKey) return String(person._attendanceKey);
@@ -1328,6 +1334,123 @@ function addRegisteredPlayerNameAlias(player, previousName) {
   if (!aliases.some(alias => normalizePlayerName(alias) === key)) aliases.push(cleanName);
   player.nameAliases = aliases.filter(alias => normalizePlayerName(alias) !== normalizePlayerName(player.name)).slice(-20);
 }
+function mergeSessionImportPlayerProfiles(existingPlayers, incomingPlayers) {
+  const players = JSON.parse(JSON.stringify(Array.isArray(existingPlayers) ? existingPlayers : []));
+  const cloudIndex = new Map();
+  const ppmIndex = new Map();
+  const nameIndex = new Map();
+  const duprIndex = new Map();
+  const usedCloudIds = new Set();
+  const usedPpmIds = new Set();
+  let nextPpmSequence = 1;
+  const remember = player => {
+    const cloudId = String(player?.cloudId ?? player?.id ?? '').trim();
+    const ppmId = registeredPlayerIdOf(player);
+    if (cloudId) { cloudIndex.set(cloudId,player); usedCloudIds.add(cloudId); }
+    if (ppmId) { ppmIndex.set(ppmId,player); usedPpmIds.add(ppmId); nextPpmSequence = Math.max(nextPpmSequence,Number(ppmId.match(/(\d+)$/)?.[1] || 0) + 1); }
+    for (const name of registeredPlayerNameKeys(player)) if (!nameIndex.has(name)) nameIndex.set(name,player);
+    const dupr = registeredCloudDuprId(player);
+    if (dupr && !duprIndex.has(dupr)) duprIndex.set(dupr,player);
+  };
+  players.forEach(remember);
+  const cloudIdRemap = {};
+  const ppmIdRemap = {};
+  let importedCount = 0;
+  let duplicateCount = 0;
+  let invalidCount = 0;
+  const allocatePpmId = () => {
+    while (usedPpmIds.has(`PPM-${String(nextPpmSequence).padStart(4,'0')}`)) nextPpmSequence += 1;
+    const id = `PPM-${String(nextPpmSequence).padStart(4,'0')}`;
+    nextPpmSequence += 1;
+    usedPpmIds.add(id);
+    return id;
+  };
+  for (const raw of (Array.isArray(incomingPlayers) ? incomingPlayers : [])) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { invalidCount += 1; continue; }
+    const source = withoutOpgFields(raw);
+    delete source.password;
+    delete source.passwordHash;
+    delete source.passwordEncrypted;
+    const name = String(source.name || source.playerName || '').normalize('NFC').trim().replace(/\s+/g,' ').slice(0,120);
+    if (!name) { invalidCount += 1; continue; }
+    const sourceCloudId = String(source.cloudId ?? source.id ?? '').trim();
+    const sourcePpmId = registeredPlayerIdOf(source);
+    const sourceDuprId = registeredCloudDuprId(source);
+    const gender = String(source.gender || '').trim().slice(0,20);
+    const nameKey = normalizePlayerName(name);
+    const duprExisting = sourceDuprId ? duprIndex.get(sourceDuprId) : null;
+    let existing = sourceCloudId ? cloudIndex.get(sourceCloudId) : null;
+    if (!existing && sourcePpmId) {
+      const candidate = ppmIndex.get(sourcePpmId);
+      if (candidate && registeredPlayerNameMatches(candidate,source)) existing = candidate;
+    }
+    if (!existing && duprExisting && registeredPlayerNameMatches(duprExisting,source)) existing = duprExisting;
+    if (!existing && nameKey) {
+      const candidate = nameIndex.get(nameKey);
+      const candidateDupr = registeredCloudDuprId(candidate);
+      const genderMatches = !gender || !candidate?.gender || normalizePlayerName(gender) === normalizePlayerName(candidate.gender);
+      const duprCompatible = !sourceDuprId || !candidateDupr || sourceDuprId === candidateDupr;
+      if (candidate && genderMatches && duprCompatible) existing = candidate;
+    }
+    if (existing) {
+      duplicateCount += 1;
+      const targetCloudId = String(existing.cloudId ?? existing.id ?? '').trim();
+      const targetPpmId = registeredPlayerIdOf(existing);
+      if (sourceCloudId && targetCloudId) cloudIdRemap[sourceCloudId] = targetCloudId;
+      if (sourcePpmId && targetPpmId) ppmIdRemap[sourcePpmId] = targetPpmId;
+      continue;
+    }
+
+    let cloudIdNumber = Number(source.cloudId ?? source.id);
+    let cloudId = Number.isSafeInteger(cloudIdNumber) && cloudIdNumber > 0 && !usedCloudIds.has(String(cloudIdNumber))
+      ? cloudIdNumber
+      : Date.now() + Math.floor(Math.random() * 100000);
+    while (usedCloudIds.has(String(cloudId))) cloudId += 1;
+    let ppmId = sourcePpmId && !usedPpmIds.has(sourcePpmId) ? sourcePpmId : allocatePpmId();
+    if (sourcePpmId && !usedPpmIds.has(sourcePpmId)) usedPpmIds.add(sourcePpmId);
+    const registeredAtValue = source.registeredAt ?? source.registered_at ?? source.createdAt ?? source.created_at;
+    const registeredAtDate = registeredAtValue ? new Date(registeredAtValue) : null;
+    const registeredAt = registeredAtDate && Number.isFinite(registeredAtDate.getTime()) ? registeredAtDate.toISOString() : new Date().toISOString();
+    const imported = {
+      ...source,
+      cloudId,
+      ppmId,
+      registeredAt,
+      name,
+      nickname:String(source.nickname || '').normalize('NFC').trim().replace(/\s+/g,' ').slice(0,80),
+      gender,
+      category:String(source.category || 'Unspecified').trim().slice(0,30),
+      avatarId:normalizeAvatarId(source.avatarId ?? source.avatarID ?? source.avatar_id) || fallbackAvatarIdForPlayer({name,gender}),
+      duprId:String(source.duprId ?? source.duprID ?? source.dupr_id ?? source.dupr ?? '').trim().replace(/^DUPR\s*:\s*/i,'').replace(/\s+/g,'').toUpperCase().slice(0,40),
+      selfRating:String(source.selfRating ?? source.self_rating ?? '').trim().slice(0,40),
+      matches:Math.max(0,Math.floor(Number(source.matches) || 0)),
+      wins:Math.max(0,Math.floor(Number(source.wins) || 0)),
+      losses:Math.max(0,Math.floor(Number(source.losses) || 0))
+    };
+    players.push(imported);
+    importedCount += 1;
+    if (sourceCloudId) cloudIdRemap[sourceCloudId] = String(cloudId);
+    if (sourcePpmId) ppmIdRemap[sourcePpmId] = ppmId;
+    remember(imported);
+  }
+  return {players,cloudIdRemap,ppmIdRemap,importedCount,duplicateCount,invalidCount,nextPpmSequence};
+}
+function remapSessionImportPerson(person, profileMerge) {
+  if (!person || typeof person !== 'object' || Array.isArray(person)) return person;
+  const clone = JSON.parse(JSON.stringify(person));
+  const cloudMap = profileMerge?.cloudIdRemap || {};
+  const ppmMap = profileMerge?.ppmIdRemap || {};
+  for (const key of ['registeredCloudId','registrationCloudId','cloudId','playerId']) {
+    const value = String(clone[key] ?? '').trim();
+    if (value && cloudMap[value]) clone[key] = cloudMap[value];
+  }
+  for (const key of ['ppmId','registeredPlayerId']) {
+    const value = String(clone[key] ?? '').trim().toUpperCase();
+    if (value && ppmMap[value]) clone[key] = ppmMap[value];
+  }
+  return clone;
+}
+
 function removeRegisteredPlayerNameAlias(player, previousName) {
   if (!player || typeof player !== 'object' || !Array.isArray(player.nameAliases)) return false;
   const key = normalizePlayerName(previousName);
@@ -1937,7 +2060,10 @@ function broadcast(snapshot = latestState, organizerId = null) {
 }
 function broadcastNamedEvent(eventName, payload, organizerId = null) {
   for (const res of sharedSubscribers) {
-    if (['app-state','organizer-profile'].includes(eventName) && (sharedSubscriberScopes.get(res) || null) !== (organizerId || null)) continue;
+    if (['app-state','organizer-profile','session-attendance'].includes(eventName) && (sharedSubscriberScopes.get(res) || null) !== (organizerId || null)) continue;
+    // Attendance-change notices contain no player data and are only relevant to
+    // the authenticated organizer dashboard, never public registration pages.
+    if (eventName === 'session-attendance' && sharedSubscriberPublic.get(res) === true) continue;
     const outgoing = sharedSubscriberPublic.get(res) === true ? publicSharedEventPayload(eventName, payload) : payload;
     const packet = `event: ${eventName}\ndata: ${JSON.stringify(outgoing)}\n\n`;
     try { res.write(packet); } catch (_) {
@@ -3097,17 +3223,27 @@ async function handle(req, res) {
       const auth = getAuthSession(req);
       if (auth?.role !== 'organizer' || !auth.organizerId) return sendJson(res,401,{ok:false,error:'Organizer login required.'});
       const organizerId = auth.organizerId;
-      const body = await readBody(req,12 * 1024 * 1024);
+      // Separated CSV bundles expand into normalized table rows before import.
+      // Keep a bounded payload limit that accommodates the validated 32 MB ZIP-table cap.
+      const body = await readBody(req,40 * 1024 * 1024);
       const incomingSessions = Array.isArray(body?.sessions) ? body.sessions : null;
       const incomingMatches = Array.isArray(body?.matches) ? body.matches : [];
+      const incomingPlayers = Array.isArray(body?.players) ? body.players : [];
       if (!incomingSessions) return sendJson(res,400,{ok:false,error:'Invalid Open Play session import data.'});
       if (!incomingSessions.length) return sendJson(res,400,{ok:false,error:'No session rows were provided for import.'});
       if (incomingSessions.length > 1000) return sendJson(res,400,{ok:false,error:'A maximum of 1,000 session rows can be imported at one time.'});
       if (incomingMatches.length > 10000) return sendJson(res,400,{ok:false,error:'A maximum of 10,000 linked match rows can be imported at one time.'});
+      if (incomingPlayers.length > 5000) return sendJson(res,400,{ok:false,error:'A maximum of 5,000 registered player profiles can be imported at one time.'});
 
+      return await withRegisteredPlayerCommitLock(async () => {
       const currentRecords = sharedCloudRecords || {players:[],logs:[],sessions:[]};
+      const savedRegisteredPlayers = await loadRegisteredPlayersCsv();
+      const profileMerge = mergeSessionImportPlayerProfiles(
+        Array.isArray(savedRegisteredPlayers) ? savedRegisteredPlayers : (Array.isArray(currentRecords.players) ? currentRecords.players : []),
+        incomingPlayers
+      );
       const records = JSON.parse(JSON.stringify(currentRecords));
-      records.players = Array.isArray(records.players) ? records.players : [];
+      records.players = profileMerge.players;
       records.logs = Array.isArray(records.logs) ? records.logs : [];
       records.sessions = Array.isArray(records.sessions) ? records.sessions : [];
       const appState = getOrganizerAppEntry(organizerId).state;
@@ -3130,7 +3266,7 @@ async function handle(req, res) {
       let duplicateMatchCount = 0;
       let enrichedMatchCount = 0;
       let attendanceChanged = false;
-      let changed = false;
+      let changed = profileMerge.importedCount > 0;
 
       const isMissingImportValue = value => value === undefined || value === null || value === '' ||
         (Array.isArray(value) && value.length === 0) ||
@@ -3201,7 +3337,15 @@ async function handle(req, res) {
         const importedDuprFlag = sessionTypeMarker
           ? !sessionTypeMarker[1]
           : (typeof source.duprMatch === 'boolean' ? source.duprMatch : null);
-        const importedParticipants = rawParticipants.map((person, participantIndex) => attendancePersonSnapshot(person,participantIndex)).filter(Boolean);
+        const importedParticipants = rawParticipants.map((person, participantIndex) => attendancePersonSnapshot(remapSessionImportPerson(person,profileMerge),participantIndex)).filter(Boolean);
+        const importedSessionData = withoutOpgFields(source);
+        delete importedSessionData.participants;
+        delete importedSessionData.attendees;
+        delete importedSessionData.organizerId;
+        delete importedSessionData.isLive;
+        delete importedSessionData.sessionActive;
+        delete importedSessionData.sessionEndedAt;
+        delete importedSessionData.sessionId;
 
         let session = acceptedSessions.get(id);
         if (session) {
@@ -3220,6 +3364,7 @@ async function handle(req, res) {
             mergedSessionIds.add(id);
           } else {
             session = {
+              ...importedSessionData,
               id,
               organizerId,
               sessionName,
@@ -3228,8 +3373,10 @@ async function handle(req, res) {
               playerCount:0,
               matchCount:0,
               duprLocation:location,
-              duprLocationCoordinates:locationCoordinates,
+              duprLocationCoordinates:locationCoordinates || importedSessionData.duprLocationCoordinates || importedSessionData.locationCoordinates || null,
               duprMatch:importedDuprFlag,
+              status:'Completed',
+              isLive:false,
               participants:[]
             };
             records.sessions.push(session);
@@ -3242,13 +3389,14 @@ async function handle(req, res) {
         // Existing session metadata is completed only when a value is missing;
         // non-empty saved values are never overwritten by an import.
         const metadataChanged = fillMissingFields(session, {
+          ...importedSessionData,
           sessionName,
           startedAt:startedAtDate ? startedAtDate.toISOString() : null,
           endedAt:endedAtDate ? endedAtDate.toISOString() : null,
           duprLocation:location,
-          duprLocationCoordinates:locationCoordinates,
+          duprLocationCoordinates:locationCoordinates || importedSessionData.duprLocationCoordinates || importedSessionData.locationCoordinates || null,
           duprMatch:importedDuprFlag
-        });
+        },new Set(['id','sessionId','organizerId','participants','attendees','playerCount','matchCount','isLive','sessionActive','sessionEndedAt','status']));
         if (metadataChanged) changed = true;
 
         const attendanceBucketExisted = Object.prototype.hasOwnProperty.call(attendance.sessions,id);
@@ -3275,8 +3423,13 @@ async function handle(req, res) {
       }
 
       for (let index = 0; index < incomingMatches.length; index += 1) {
-        const source = incomingMatches[index];
-        if (!source || typeof source !== 'object' || Array.isArray(source)) continue;
+        const incomingSource = incomingMatches[index];
+        if (!incomingSource || typeof incomingSource !== 'object' || Array.isArray(incomingSource)) continue;
+        const source = {
+          ...incomingSource,
+          team1Players:Array.isArray(incomingSource.team1Players) ? incomingSource.team1Players.map(person => remapSessionImportPerson(person,profileMerge)) : incomingSource.team1Players,
+          team2Players:Array.isArray(incomingSource.team2Players) ? incomingSource.team2Players.map(person => remapSessionImportPerson(person,profileMerge)) : incomingSource.team2Players
+        };
         const sessionId = String(source.sessionId || '').trim();
         if (!sessionId || blockedSessionIds.has(sessionId)) continue;
         const session = acceptedSessions.get(sessionId);
@@ -3330,6 +3483,9 @@ async function handle(req, res) {
           mergedSessionCount:mergedSessionIds.size,
           importedMatchCount,
           enrichedMatchCount,
+          importedPlayerCount:profileMerge.importedCount,
+          duplicatePlayerCount:profileMerge.duplicateCount,
+          invalidPlayerCount:profileMerge.invalidCount,
           duplicateCount,
           duplicateMatchCount,
           invalidCount,
@@ -3366,10 +3522,14 @@ async function handle(req, res) {
         mergedSessionCount:mergedSessionIds.size,
         importedMatchCount,
         enrichedMatchCount,
+        importedPlayerCount:profileMerge.importedCount,
+        duplicatePlayerCount:profileMerge.duplicateCount,
+        invalidPlayerCount:profileMerge.invalidCount,
         duplicateCount,
         duplicateMatchCount,
         invalidCount,
         updatedAt:sharedCloudUpdatedAt
+      });
       });
     } catch (err) {
       const statusCode = err.statusCode || 500;
@@ -4177,7 +4337,7 @@ async function handle(req, res) {
           }
           const queuePlayer = {
             id:nextPlayerId,name:playerName,nickname,wins:Number(cloudPlayer.wins) || 0,court:null,gender,category,avatarId,
-            duprId:playerDuprId,selfRating:playerSelfRating,queuedAt:now,waitingSince:now,registeredCloudId:cloudPlayer.cloudId,ppmId:cloudPlayer.ppmId||''
+            duprId:playerDuprId,selfRating:playerSelfRating,queuedAt:now,checkInTimestamp:now,waitingSince:now,registeredCloudId:cloudPlayer.cloudId,ppmId:cloudPlayer.ppmId||''
           };
           organizerState.players.push(queuePlayer);
           if (!organizerState.queue.some(id => String(id) === String(nextPlayerId))) organizerState.queue.push(nextPlayerId);
@@ -4216,7 +4376,7 @@ async function handle(req, res) {
           broadcastNamedEvent('app-state',{revision:nextOrganizerEntry.revision,updatedAt:nextOrganizerEntry.updatedAt,clientId:nextOrganizerEntry.clientId,state:nextOrganizerEntry.state,organizerId},organizerId);
           // Return a minimal player payload. A cloud profile may include an
           // uploaded avatar data URL, which the check-in page does not need.
-          return sendJson(res,200,{ok:true,player:{cloudId:cloudPlayer.cloudId,ppmId:cloudPlayer.ppmId,name:playerName,nickname,gender,category,duprId:playerDuprId,selfRating:playerSelfRating},queuePlayer:{id:queuePlayer.id,ppmId:queuePlayer.ppmId,name:queuePlayer.name,registeredCloudId:queuePlayer.registeredCloudId,nickname,gender,category,duprId:playerDuprId,selfRating:playerSelfRating},queued:true,queuePosition:organizerState.queue.length,cloudOnly:false,cloudCount:sharedCloudRecords.players.length,cloudRevision:sharedCloudRevision,appRevision:nextOrganizerEntry.revision,organizerId,checkIn:true,profileUpdated:true});
+          return sendJson(res,200,{ok:true,player:{cloudId:cloudPlayer.cloudId,ppmId:cloudPlayer.ppmId,name:playerName,nickname,gender,category,duprId:playerDuprId,selfRating:playerSelfRating},queuePlayer:{id:queuePlayer.id,ppmId:queuePlayer.ppmId,name:queuePlayer.name,registeredCloudId:queuePlayer.registeredCloudId,nickname,gender,category,duprId:playerDuprId,selfRating:playerSelfRating,queuedAt:queuePlayer.queuedAt,checkInTimestamp:queuePlayer.checkInTimestamp,waitingSince:queuePlayer.waitingSince},queued:true,queuePosition:organizerState.queue.length,cloudOnly:false,cloudCount:sharedCloudRecords.players.length,cloudRevision:sharedCloudRevision,appRevision:nextOrganizerEntry.revision,organizerId,checkIn:true,profileUpdated:true});
         }));
       }
 
@@ -4280,7 +4440,7 @@ async function handle(req, res) {
         while (occupiedIds.has(String(nextPlayerId))) nextPlayerId += 1;
         const queuePlayer = {
           id:nextPlayerId,name,nickname,wins:0,court:null,gender,category,avatarId,duprId,selfRating,
-          queuedAt:now,waitingSince:now,registeredCloudId:cloudId,ppmId:cloudPlayer.ppmId
+          queuedAt:now,checkInTimestamp:now,waitingSince:now,registeredCloudId:cloudId,ppmId:cloudPlayer.ppmId
         };
         organizerState.players.push(queuePlayer);
         if (!organizerState.queue.some(id => String(id) === String(nextPlayerId))) organizerState.queue.push(nextPlayerId);

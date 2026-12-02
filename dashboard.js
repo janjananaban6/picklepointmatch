@@ -480,6 +480,7 @@ const CATEGORY_CODES = { Beginner: 'BEG', Novice: 'NOV', Intermediate: 'INT', Ad
 const categoryName = value => CATEGORY_NAMES[String(value || '').trim().toUpperCase()] || String(value || 'Unspecified');
 const categoryCode = value => CATEGORY_CODES[categoryName(value)] || String(value || '').toUpperCase();
 const dateObj = value => value ? new Date(value) : null;
+const pad2 = value => String(value).padStart(2, '0');
 const fmtDate = (value, options = { month: 'short', day: 'numeric', year: 'numeric' }) => {
   const date = dateObj(value);
   return date && !Number.isNaN(date.getTime()) ? new Intl.DateTimeFormat('en-PH', options).format(date) : '—';
@@ -545,19 +546,16 @@ const formatMatchDuration = (value, startedAt, endedAt) => {
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
-  const pad = part => String(part).padStart(2, '0');
-  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)} Mins`;
+  return `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)} Mins`;
 };
 const localDateParts = value => {
   const date = dateObj(value);
   if (!date || Number.isNaN(date.getTime())) return { date: '', time: '' };
-  const pad = n => String(n).padStart(2, '0');
-  return { date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`, time: `${pad(date.getHours())}:${pad(date.getMinutes())}` };
+  return { date: `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`, time: `${pad2(date.getHours())}:${pad2(date.getMinutes())}` };
 };
 const todayISO = () => {
   const now = new Date();
-  const pad = n => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
 };
 const initials = name => String(name || '?').trim().split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase();
 
@@ -719,6 +717,33 @@ function attendanceExplicitCheckInValue(person) {
 }
 function attendanceCheckInValue(person) {
   return attendanceExplicitCheckInValue(person) ?? person?.waitingSince ?? person?.waiting_since ?? null;
+}
+function attendanceCheckInTimeLabel(value) {
+  if (value === null || value === undefined || String(value).trim() === '') return '';
+  const text = String(value).trim();
+  // Keep already-formatted legacy time values readable without attempting to
+  // parse them as dates (some older CSV imports stored a clock-only value).
+  if (/^\d{1,2}:\d{2}:\d{2}\s*[ap]m$/i.test(text)) {
+    const match = text.match(/^(\d{1,2}):(\d{2}):(\d{2})\s*([ap]m)$/i);
+    return `${Number(match[1])}:${match[2]}:${match[3]} ${match[4].toUpperCase()}`;
+  }
+
+  let date;
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    date = new Date(value < 100000000000 ? value * 1000 : value);
+  } else if (/^\d{10,13}$/.test(text)) {
+    const numeric = Number(text);
+    date = new Date(numeric < 100000000000 ? numeric * 1000 : numeric);
+  } else {
+    // Safari on iPad is stricter with some legacy space-separated ISO values.
+    const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(text) ? text.replace(' ', 'T') : text;
+    date = new Date(normalized);
+  }
+  return date && !Number.isNaN(date.getTime())
+    ? new Intl.DateTimeFormat('en-PH', {
+        timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true
+      }).format(date)
+    : '';
 }
 function mergeAttendanceSnapshots(...sources) {
   const rows = [];
@@ -1367,6 +1392,9 @@ async function refreshData({ silent = false } = {}) {
     state.dataSignature = nextSignature;
     state.rankingDataSignature = nextRankingDataSignature;
     updateNavigation();
+    // Keep the open Session Details attendance card live without rebuilding the
+    // modal, destroying its map, or disturbing the user's scroll position.
+    refreshOpenSessionDetailsAttendance();
 
     if (!silent) {
       renderPage(true);
@@ -4308,11 +4336,11 @@ function renderSessions() {
   const completedCount = state.data.sessions.filter(session => !session.isLive).length;
   const attendanceCount = countAttendanceEntries();
   const sessionStatus = String(state.filters.sessionStatus || 'all').toLowerCase();
-  const sessionActions = `${menuActionVisible('sessionsImportCsv') ? `<button class="btn" type="button" data-action="import-sessions">${icon('upload')} Import CSV</button>` : ''}${menuActionVisible('sessionsExportCsv') ? `<button class="btn" type="button" data-action="export-sessions">${icon('download')} Export CSV</button>` : ''}<a class="btn btn-primary" href="/session" target="_blank" rel="noopener">${icon('plus')} Start Open Play</a><input id="sessionCsvImportFile" type="file" accept=".csv,text/csv" hidden>`;
+  const sessionActions = `${menuActionVisible('sessionsImportCsv') ? `<button class="btn" type="button" data-action="import-sessions">${icon('upload')} Import CSV Bundle</button>` : ''}${menuActionVisible('sessionsExportCsv') ? `<button class="btn" type="button" data-action="export-sessions">${icon('download')} Export CSV Bundle</button>` : ''}<a class="btn btn-primary" href="/session" target="_blank" rel="noopener">${icon('plus')} Start Open Play</a><input id="sessionCsvImportFile" type="file" accept=".csv,.zip,text/csv,application/zip,application/x-zip-compressed" hidden>`;
   return `<div class="page-stack open-play-sessions-page">${pageHeading('HUSAY DINKERS / OPEN PLAY', 'Open Play Sessions', 'Session history and live attendance synced from your original queueing system.', sessionActions)}
     <div class="metric-grid"><div class="metric-tile"><span>Live sessions</span>${metricCount('sessions', 'live-sessions', liveCount)}</div><div class="metric-tile"><span>Completed sessions</span>${metricCount('sessions', 'completed-sessions', completedCount)}</div><div class="metric-tile"><span>Total attendance</span>${metricCount('sessions', 'total-attendance', attendanceCount)}</div><div class="metric-tile"><span>Recorded matches</span>${metricCount('sessions', 'recorded-matches', state.data.matches.length)}</div></div>
     <section class="panel panel-pad"><div class="panel-heading filter-panel-heading">${panelTitle('Session History', 'calendar')}<div class="toolbar">${rankingSessionFilterMarkup(currentRankingSessionId(), true)}<div class="match-type-filter session-status-filter" id="sessionStatusFilter" data-active="${escapeHTML(sessionStatus)}" role="group" aria-label="Filter sessions by status"><button class="match-type-option" type="button" data-session-status-filter="all" aria-pressed="${sessionStatus === 'all'}">ALL</button><button class="match-type-option" type="button" data-session-status-filter="Live" aria-pressed="${sessionStatus === 'live'}">LIVE</button><button class="match-type-option" type="button" data-session-status-filter="Completed" aria-pressed="${sessionStatus === 'completed'}">COMPLETED</button></div></div></div><div class="session-list">${sessionHistoryListMarkup()}</div></section>
-    <p class="page-note">The original queueing system creates a session when an organizer starts Open Play. Session CSV files include attendance and linked match records so their session IDs remain connected on import. Imported sessions are saved as completed history and do not start a live queue.</p></div>`;
+    <p class="page-note">The original queueing system creates a session when an organizer starts Open Play. Export CSV Bundle downloads separate Sessions, Attendance, Matches, Match Players, and Registered Players tables, connected by their Session ID, Match ID, Cloud ID, and PPM ID. Check-in timestamps and game durations are preserved. Imported sessions are saved as completed history and do not start a live queue.</p></div>`;
 }
 function playersTable(players) {
   if (!players.length) {
@@ -5088,6 +5116,166 @@ function parseCsvRows(text) {
   return rows;
 }
 
+function serializeCsvText(headers, rows) {
+  return '\ufeff' + [headers, ...rows].map(row => row.map(value => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+}
+function csvTableObjects(text, tableLabel) {
+  const rows = parseCsvRows(text);
+  if (rows.length < 1) return [];
+  const headers = rows.shift().map(normalizeCsvHeader);
+  return rows.map((values, index) => {
+    const record = {};
+    headers.forEach((header, column) => { if (header) record[header] = String(values[column] ?? '').trim(); });
+    record.__rowNumber = index + 2;
+    return record;
+  });
+}
+function csvObjectValue(row, ...keys) {
+  for (const key of keys) {
+    const value = row?.[normalizeCsvHeader(key)];
+    if (value !== undefined && value !== null && String(value).trim() !== '') return String(value).trim();
+  }
+  return '';
+}
+function parseCsvJsonCell(value, label, rowNumber, expectedType = 'object') {
+  if (!value) return expectedType === 'array' ? [] : {};
+  try {
+    const parsed = JSON.parse(value);
+    if (!parsed || typeof parsed !== 'object' || (expectedType === 'array' ? !Array.isArray(parsed) : Array.isArray(parsed))) throw new Error('invalid shape');
+    return parsed;
+  } catch (_) {
+    throw new Error(`Row ${rowNumber}: ${label} must contain valid JSON.`);
+  }
+}
+function crc32Bytes(bytes) {
+  let crc = 0xffffffff;
+  for (let index = 0; index < bytes.length; index += 1) {
+    crc ^= bytes[index];
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function joinByteArrays(parts) {
+  const total = parts.reduce((sum, part) => sum + part.length, 0);
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const part of parts) { result.set(part, offset); offset += part.length; }
+  return result;
+}
+function zipDosDateTime(date = new Date()) {
+  const year = Math.max(1980, date.getFullYear());
+  return {
+    time: ((date.getHours() & 31) << 11) | ((date.getMinutes() & 63) << 5) | (Math.floor(date.getSeconds() / 2) & 31),
+    date: (((year - 1980) & 127) << 9) | (((date.getMonth() + 1) & 15) << 5) | (date.getDate() & 31)
+  };
+}
+function createCsvZipArchive(files) {
+  const encoder = new TextEncoder();
+  const localParts = [];
+  const centralParts = [];
+  let localOffset = 0;
+  const stamp = zipDosDateTime();
+  const write16 = (view, offset, value) => view.setUint16(offset, value, true);
+  const write32 = (view, offset, value) => view.setUint32(offset, value >>> 0, true);
+
+  for (const file of files) {
+    const nameBytes = encoder.encode(String(file.name || '').replace(/\\/g, '/'));
+    const data = encoder.encode(String(file.content ?? ''));
+    if (!nameBytes.length || nameBytes.length > 65535 || data.length > 0xffffffff) throw new Error('The CSV archive contains an oversized file name or table.');
+    const crc = crc32Bytes(data);
+    const localHeader = new Uint8Array(30 + nameBytes.length);
+    const localView = new DataView(localHeader.buffer);
+    write32(localView,0,0x04034b50); write16(localView,4,20); write16(localView,6,0x0800); write16(localView,8,0);
+    write16(localView,10,stamp.time); write16(localView,12,stamp.date); write32(localView,14,crc);
+    write32(localView,18,data.length); write32(localView,22,data.length); write16(localView,26,nameBytes.length); write16(localView,28,0);
+    localHeader.set(nameBytes,30);
+    localParts.push(localHeader,data);
+
+    const centralHeader = new Uint8Array(46 + nameBytes.length);
+    const centralView = new DataView(centralHeader.buffer);
+    write32(centralView,0,0x02014b50); write16(centralView,4,20); write16(centralView,6,20); write16(centralView,8,0x0800); write16(centralView,10,0);
+    write16(centralView,12,stamp.time); write16(centralView,14,stamp.date); write32(centralView,16,crc);
+    write32(centralView,20,data.length); write32(centralView,24,data.length); write16(centralView,28,nameBytes.length); write16(centralView,30,0);
+    write16(centralView,32,0); write16(centralView,34,0); write16(centralView,36,0); write32(centralView,38,0); write32(centralView,42,localOffset);
+    centralHeader.set(nameBytes,46);
+    centralParts.push(centralHeader);
+    localOffset += localHeader.length + data.length;
+  }
+
+  const centralDirectory = joinByteArrays(centralParts);
+  const localData = joinByteArrays(localParts);
+  const end = new Uint8Array(22);
+  const endView = new DataView(end.buffer);
+  write32(endView,0,0x06054b50); write16(endView,4,0); write16(endView,6,0);
+  write16(endView,8,files.length); write16(endView,10,files.length);
+  write32(endView,12,centralDirectory.length); write32(endView,16,localData.length); write16(endView,20,0);
+  return joinByteArrays([localData,centralDirectory,end]);
+}
+async function readCsvZipArchive(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes.length < 22) throw new Error('The ZIP archive is incomplete or invalid.');
+  const view = new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const read16 = (offset) => view.getUint16(offset,true);
+  const read32 = (offset) => view.getUint32(offset,true);
+  let endOffset = -1;
+  const searchStart = Math.max(0,bytes.length - 65557);
+  for (let offset = bytes.length - 22; offset >= searchStart; offset -= 1) {
+    if (read32(offset) === 0x06054b50) { endOffset = offset; break; }
+  }
+  if (endOffset < 0) throw new Error('The selected ZIP file has no valid directory.');
+  const entryCount = read16(endOffset + 10);
+  const directorySize = read32(endOffset + 12);
+  let cursor = read32(endOffset + 16);
+  if (cursor + directorySize > bytes.length) throw new Error('The ZIP directory is truncated.');
+  const decoder = new TextDecoder('utf-8');
+  if (entryCount > 20) throw new Error('The ZIP bundle contains too many files. Select a valid Open Play Sessions CSV bundle.');
+  const files = new Map();
+  let totalUncompressedSize = 0;
+  for (let index = 0; index < entryCount; index += 1) {
+    if (cursor + 46 > bytes.length || read32(cursor) !== 0x02014b50) throw new Error('The ZIP archive contains an invalid file entry.');
+    const flags = read16(cursor + 8);
+    const method = read16(cursor + 10);
+    const expectedCrc = read32(cursor + 16);
+    const compressedSize = read32(cursor + 20);
+    const uncompressedSize = read32(cursor + 24);
+    const nameLength = read16(cursor + 28);
+    const extraLength = read16(cursor + 30);
+    const commentLength = read16(cursor + 32);
+    const localOffset = read32(cursor + 42);
+    const name = decoder.decode(bytes.subarray(cursor + 46,cursor + 46 + nameLength)).replace(/\\/g,'/');
+    cursor += 46 + nameLength + extraLength + commentLength;
+    if (!name || name.endsWith('/') || name.startsWith('/') || name.split('/').includes('..')) continue;
+    if (!/^[a-z0-9_.-]+\.csv$/i.test(name) && !/^manifest\.json$/i.test(name)) continue;
+    if (flags & 1) throw new Error('Encrypted ZIP files are not supported. Export a new CSV bundle from Open Play Sessions.');
+    if (localOffset + 30 > bytes.length || read32(localOffset) !== 0x04034b50) throw new Error('The ZIP archive contains an invalid local file entry.');
+    const localNameLength = read16(localOffset + 26);
+    const localExtraLength = read16(localOffset + 28);
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    const dataEnd = dataStart + compressedSize;
+    totalUncompressedSize += uncompressedSize;
+    if (dataEnd > bytes.length || uncompressedSize > 50 * 1024 * 1024 || totalUncompressedSize > 32 * 1024 * 1024) throw new Error('The CSV bundle is too large or truncated. Keep the total uncompressed table size below 32 MB.');
+    const compressed = bytes.subarray(dataStart,dataEnd);
+    let data;
+    if (method === 0) data = compressed.slice();
+    else if (method === 8 && typeof DecompressionStream === 'function') {
+      const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      data = new Uint8Array(await new Response(stream).arrayBuffer());
+    } else if (method === 8) throw new Error('This browser cannot read compressed ZIP files. Please use the Open Play Sessions Export CSV Bundle format.');
+    else throw new Error(`The ZIP compression method (${method}) is not supported.`);
+    if (data.length !== uncompressedSize || crc32Bytes(data) !== expectedCrc) throw new Error(`The ZIP table “${name}” failed its integrity check.`);
+    files.set(name.split('/').pop().toLowerCase(),decoder.decode(data));
+  }
+  return files;
+}
+function downloadCsvZip(filename, files) {
+  const archive = createCsvZipArchive(files);
+  const blob = new Blob([archive],{type:'application/zip'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url; link.download = filename; document.body.append(link); link.click(); link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url),1500);
+}
+
 const normalizeCsvHeader = value => String(value || '').trim().toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
 const csvColumnIndex = (headers, aliases) => headers.findIndex(header => aliases.includes(header));
 const csvValueAt = (values, column) => column < 0 ? '' : String(values[column] ?? '').trim();
@@ -5672,6 +5860,192 @@ function parseSessionImportCsv(text) {
   });
 }
 
+function parseSessionCsvBundle(files) {
+  const requiredTables = ['sessions.csv','attendance.csv','matches.csv','match_players.csv','registered_players.csv'];
+  const missingTables = requiredTables.filter(name => !files.has(name));
+  if (missingTables.length) throw new Error(`The ZIP bundle is missing ${missingTables.join(', ')}. Export a complete CSV bundle again from Open Play Sessions.`);
+  const sessionsCsv = files.get('sessions.csv');
+  const sessionRows = csvTableObjects(sessionsCsv,'Sessions');
+  if (!sessionRows.length) throw new Error('sessions.csv does not contain any session rows.');
+  const sessionMap = new Map();
+  const rowErrors = new Map();
+  const readObject = (row, key, label, defaultValue = {}) => {
+    const value = row?.[normalizeCsvHeader(key)] || '';
+    return value ? parseCsvJsonCell(value,label,row.__rowNumber || 0) : defaultValue;
+  };
+  for (const row of sessionRows) {
+    const rowNumber = row.__rowNumber || 0;
+    try {
+      const sessionData = readObject(row,'Session Data JSON','Session Data JSON');
+      const id = (csvObjectValue(row,'Session ID','ID') || sessionData.id || `session-import-${Date.now()}-${rowNumber}`).slice(0,200);
+      const name = (csvObjectValue(row,'Session Name','Name','Title') || sessionData.sessionName || sessionData.title || '').normalize('NFC').replace(/\s+/g,' ').trim();
+      if (!name) throw new Error(`Row ${rowNumber}: Session Name is required.`);
+      const startedAt = csvObjectValue(row,'Started At') || sessionData.startedAt || sessionData.startDate || null;
+      const endedAt = csvObjectValue(row,'Ended At') || sessionData.endedAt || sessionData.endDate || null;
+      for (const [label,value] of [['Started At',startedAt],['Ended At',endedAt]]) {
+        if (value && !Number.isFinite(new Date(value).getTime())) throw new Error(`Row ${rowNumber}: ${label} is not a valid date and time.`);
+      }
+      const location = csvObjectValue(row,'Location','Venue') || sessionData.duprLocation || sessionData.location || '';
+      const latitudeValue = csvObjectValue(row,'Latitude','Lat');
+      const longitudeValue = csvObjectValue(row,'Longitude','Lon','Lng');
+      const latitude = Number(latitudeValue);
+      const longitude = Number(longitudeValue);
+      const directCoordinates = latitudeValue && longitudeValue && Number.isFinite(latitude) && Number.isFinite(longitude)
+        ? {lat:latitude,lon:longitude,label:location,countrycode:'PH',source:'csv-import',verified:false} : null;
+      const existingCoordinates = sessionData.duprLocationCoordinates || sessionData.locationCoordinates || null;
+      const session = {
+        ...sessionData,
+        id,
+        sessionName:name,
+        startedAt:startedAt ? new Date(startedAt).toISOString() : null,
+        endedAt:endedAt ? new Date(endedAt).toISOString() : null,
+        duprLocation:location,
+        duprLocationCoordinates:directCoordinates || existingCoordinates,
+        duprMatch:csvObjectValue(row,'DUPR Match','Is DUPR Match') ? parseDuprFlag(csvObjectValue(row,'DUPR Match','Is DUPR Match')) : (typeof sessionData.duprMatch === 'boolean' ? sessionData.duprMatch : null),
+        participants:[]
+      };
+      sessionMap.set(id,{rowNumber,session,matches:[],parseError:''});
+    } catch (error) {
+      const id = (csvObjectValue(row,'Session ID','ID') || `session-invalid-${Date.now()}-${rowNumber}`).slice(0,200);
+      const sessionData = (() => { try { return readObject(row,'Session Data JSON','Session Data JSON'); } catch (_) { return {}; } })();
+      sessionMap.set(id,{
+        rowNumber,
+        session:{...sessionData,id,sessionName:csvObjectValue(row,'Session Name','Name','Title') || '',startedAt:null,endedAt:null,duprLocation:'',duprLocationCoordinates:null,duprMatch:null,participants:[]},
+        matches:[],
+        parseError:error.message || `Row ${rowNumber} contains invalid session data.`
+      });
+      rowErrors.set(id,error.message || 'Invalid session row.');
+    }
+  }
+
+  const attendanceCsv = files.get('attendance.csv');
+  if (attendanceCsv) {
+    for (const row of csvTableObjects(attendanceCsv,'Attendance')) {
+      const sessionId = csvObjectValue(row,'Session ID');
+      const target = sessionMap.get(sessionId);
+      if (!target) continue;
+      const rowNumber = row.__rowNumber || 0;
+      const person = readObject(row,'Participant Data JSON','Participant Data JSON');
+      const id = csvObjectValue(row,'Attendance ID','Player ID','ID');
+      const name = csvObjectValue(row,'Name','Player Name') || person.name || person.playerName || '';
+      if (!name) continue;
+      const valueMap = [
+        ['registeredCloudId',['Registered Cloud ID','Cloud ID']],['ppmId',['PPM ID']],['nickname',['Nickname']],
+        ['gender',['Gender']],['category',['Category']],['avatarId',['Avatar ID']],['duprId',['DUPR ID']],
+        ['checkInTimestamp',['Check-in Timestamp','Check In Timestamp']],['queuedAt',['Queued At']],['waitingSince',['Waiting Since']],['checkedInAt',['Checked In At']]
+      ];
+      if (id && (person.id === undefined || person.id === null || person.id === '')) person.id = id;
+      person.name = name;
+      for (const [key,aliases] of valueMap) {
+        const value = csvObjectValue(row,...aliases);
+        if (value !== '') person[key] = value;
+      }
+      if (!person.checkInTimestamp) {
+        const fallback = person.queuedAt ?? person.queued_at ?? person.waitingSince ?? person.waiting_since ?? person.checkedInAt ?? null;
+        if (fallback !== null && fallback !== '') person.checkInTimestamp = fallback;
+      }
+      target.session.participants.push(person);
+    }
+  }
+
+  const matchesByKey = new Map();
+  const matchesCsv = files.get('matches.csv');
+  if (matchesCsv) {
+    for (const row of csvTableObjects(matchesCsv,'Matches')) {
+      const sessionId = csvObjectValue(row,'Session ID');
+      const target = sessionMap.get(sessionId);
+      if (!target) continue;
+      const rowNumber = row.__rowNumber || 0;
+      const matchData = readObject(row,'Match Data JSON','Match Data JSON');
+      const id = (csvObjectValue(row,'Match ID','ID') || matchData.id || `imported-match-${sessionId}-${rowNumber}`).slice(0,200);
+      const numberOrNull = value => value === '' ? undefined : (Number.isFinite(Number(value)) ? Number(value) : value);
+      const match = {
+        ...matchData,
+        id,
+        sessionId,
+        court:csvObjectValue(row,'Court','Court Name') || matchData.court || '',
+        startedAt:csvObjectValue(row,'Started At') || matchData.startedAt || null,
+        endedAt:csvObjectValue(row,'Ended At') || matchData.endedAt || null,
+        duration:csvObjectValue(row,'Duration','Game Duration') || matchData.duration || '',
+        score:csvObjectValue(row,'Score') || matchData.score || null,
+        winner:csvObjectValue(row,'Winner') || matchData.winner || '',
+        recordingMode:csvObjectValue(row,'Recording Mode') || matchData.recordingMode || '',
+        type:csvObjectValue(row,'Match Type','Type') || matchData.type || 'Doubles',
+        target:numberOrNull(csvObjectValue(row,'Target','Race Target')) ?? matchData.target,
+        duprMatch:csvObjectValue(row,'DUPR Match') ? parseDuprFlag(csvObjectValue(row,'DUPR Match')) : matchData.duprMatch,
+        team1Players:Array.isArray(matchData.team1Players) ? matchData.team1Players : [],
+        team2Players:Array.isArray(matchData.team2Players) ? matchData.team2Players : []
+      };
+      if (!match.team1Names && Array.isArray(match.team1Players)) match.team1Names = match.team1Players.map(person => person?.name).filter(Boolean);
+      if (!match.team2Names && Array.isArray(match.team2Players)) match.team2Names = match.team2Players.map(person => person?.name).filter(Boolean);
+      matchesByKey.set(`${sessionId}|${id}`,match);
+      target.matches.push(match);
+    }
+  }
+
+  const matchPlayersCsv = files.get('match_players.csv');
+  if (matchPlayersCsv) {
+    const grouped = new Map();
+    for (const row of csvTableObjects(matchPlayersCsv,'Match Players')) {
+      const sessionId = csvObjectValue(row,'Session ID');
+      const matchId = csvObjectValue(row,'Match ID');
+      const teamRaw = csvObjectValue(row,'Team','Side').toLowerCase().replace(/[^a-z0-9]/g,'');
+      const side = ['1','a','team1','teama','left'].includes(teamRaw) ? 'team1' : ['2','b','team2','teamb','right'].includes(teamRaw) ? 'team2' : '';
+      if (!side) continue;
+      const match = matchesByKey.get(`${sessionId}|${matchId}`);
+      if (!match) continue;
+      const snapshot = readObject(row,'Player Snapshot JSON','Player Snapshot JSON');
+      const id = csvObjectValue(row,'Player ID','ID');
+      const name = csvObjectValue(row,'Name','Player Name') || snapshot.name || '';
+      if (!name) continue;
+      const columns = [
+        ['registeredCloudId',['Registered Cloud ID']],['ppmId',['PPM ID']],['nickname',['Nickname']],
+        ['gender',['Gender']],['category',['Category']],['duprId',['DUPR ID']],['checkInTimestamp',['Check-in Timestamp']],
+        ['queuedAt',['Queued At']],['waitingSince',['Waiting Since']]
+      ];
+      if (id && snapshot.id === undefined) snapshot.id = id;
+      snapshot.name = name;
+      for (const [key,aliases] of columns) { const value = csvObjectValue(row,...aliases); if (value !== '') snapshot[key] = value; }
+      const key = `${sessionId}|${matchId}|${side}`;
+      if (!grouped.has(key)) grouped.set(key,[]);
+      grouped.get(key).push({order:Number(csvObjectValue(row,'Player Order','Order')) || 0,snapshot});
+    }
+    for (const [key,entries] of grouped) {
+      const parts = key.split('|');
+      const match = matchesByKey.get(`${parts[0]}|${parts[1]}`);
+      if (!match) continue;
+      match[`${parts[2]}Players`] = entries.sort((a,b) => a.order - b.order).map(entry => entry.snapshot);
+      match[`${parts[2]}Names`] = match[`${parts[2]}Players`].map(person => String(person?.name || '')).filter(Boolean);
+    }
+  }
+
+  const players = [];
+  const registeredPlayersCsv = files.get('registered_players.csv');
+  if (registeredPlayersCsv) {
+    for (const row of csvTableObjects(registeredPlayersCsv,'Registered Players')) {
+      const data = readObject(row,'Player Data JSON','Player Data JSON');
+      const name = csvObjectValue(row,'Name') || data.name || '';
+      if (!name) continue;
+      const cloudId = csvObjectValue(row,'Cloud ID','Registered Cloud ID');
+      const ppmId = csvObjectValue(row,'PPM ID');
+      const duprId = csvObjectValue(row,'DUPR ID');
+      const registeredAt = csvObjectValue(row,'Registered At');
+      players.push({
+        ...data,
+        ...(cloudId ? {cloudId:Number.isFinite(Number(cloudId)) ? Number(cloudId) : cloudId} : {}),
+        ...(ppmId ? {ppmId} : {}),
+        name,
+        ...(csvObjectValue(row,'Nickname') ? {nickname:csvObjectValue(row,'Nickname')} : {}),
+        ...(csvObjectValue(row,'Gender') ? {gender:csvObjectValue(row,'Gender')} : {}),
+        ...(csvObjectValue(row,'Category') ? {category:csvObjectValue(row,'Category')} : {}),
+        ...(duprId ? {duprId} : {}),
+        ...(registeredAt ? {registeredAt} : {})
+      });
+    }
+  }
+  return {rows:[...sessionMap.values()],players};
+}
+
 function analyzeSessionImportRows(rows) {
   const existingSessions = new Map(asArray(state.data?.sessions).map(session => [String(session.id || ''), session]));
   const seenIds = new Set();
@@ -5703,30 +6077,59 @@ function sessionImportReviewMarkup() {
   const applyRows = sessionImportRowsToApply(rows);
   const totalPlayers = applyRows.reduce((sum, row) => sum + asArray(row.session.participants).length, 0);
   const totalMatches = applyRows.reduce((sum, row) => sum + asArray(row.matches).length, 0);
+  const profileCount = asArray(pendingSessionImport?.players).length;
   const tableRows = rows.map((row, index) => {
     const playerCount = asArray(row.session.participants).length;
     const visualStatusClass = row.status === 'merge' ? 'duplicate' : row.status;
     const statusLabel = row.status === 'ready' ? 'Ready to import' : row.status === 'merge' ? `Merge · ${row.reason}` : `Invalid · ${row.reason}`;
     return `<tr class="session-import-row-${visualStatusClass}"><td class="session-import-index" aria-label="Row ${index + 1}">${index + 1}</td><td class="primary-cell session-import-name-cell"><strong class="session-import-name">${escapeHTML(row.session.sessionName || 'Unnamed session')}</strong><small class="session-import-id">${escapeHTML(row.session.id)}</small><span class="player-import-status ${row.status === 'ready' ? 'ready' : row.status === 'merge' ? 'duplicate' : 'invalid'}">${escapeHTML(statusLabel)}</span></td><td class="session-import-value-cell session-import-date" data-label="Date">${escapeHTML(row.session.startedAt ? fmtDate(row.session.startedAt) : '—')}</td><td class="session-import-value-cell session-import-count" data-label="Players"><strong>${playerCount}</strong></td><td class="session-import-value-cell session-import-count" data-label="Matches"><strong>${row.matches.length}</strong></td></tr>`;
   }).join('');
-  return `<div class="player-import-layout session-import-layout"><div class="metric-grid session-import-summary"><div class="metric-tile"><span>New sessions</span><strong>${ready}</strong></div><div class="metric-tile"><span>Existing to merge</span><strong>${merge}</strong></div><div class="metric-tile"><span>Players to check</span><strong>${totalPlayers}</strong></div><div class="metric-tile"><span>Linked matches to check</span><strong>${totalMatches}</strong></div></div>${invalid ? `<div class="player-import-alert"><span class="player-import-alert-icon">${icon('info')}</span><div><strong>${invalid} invalid session row${invalid === 1 ? '' : 's'}</strong><span>Live sessions and rows without a valid session name or ID will not be imported.</span></div></div>` : ''}<div class="player-import-table-wrap"><table class="data-table session-import-table"><colgroup><col style="width:6%"><col style="width:39%"><col style="width:27%"><col style="width:14%"><col style="width:14%"></colgroup><thead><tr><th>#</th><th>Session</th><th>Date</th><th>Players</th><th>Matches</th></tr></thead><tbody>${tableRows}</tbody></table></div><div class="player-import-footer"><span>Existing sessions are merged safely: missing attendance and matches are added, while saved records are not overwritten or deleted.</span><div><button type="button" class="btn" data-action="close-modal">Cancel</button><button type="button" class="btn btn-primary" data-action="confirm-session-import" ${applyRows.length ? '' : 'disabled'}>${icon('upload')} Import / Merge ${applyRows.length} Row${applyRows.length === 1 ? '' : 's'}</button></div></div></div>`;
+  return `<div class="player-import-layout session-import-layout"><div class="metric-grid session-import-summary"><div class="metric-tile"><span>New sessions</span><strong>${ready}</strong></div><div class="metric-tile"><span>Existing to merge</span><strong>${merge}</strong></div><div class="metric-tile"><span>Players to check</span><strong>${totalPlayers}</strong></div><div class="metric-tile"><span>Linked matches to check</span><strong>${totalMatches}</strong></div><div class="metric-tile"><span>Registered profiles</span><strong>${profileCount}</strong></div></div>${invalid ? `<div class="player-import-alert"><span class="player-import-alert-icon">${icon('info')}</span><div><strong>${invalid} invalid session row${invalid === 1 ? '' : 's'}</strong><span>Live sessions and rows without a valid session name or ID will not be imported.</span></div></div>` : ''}<div class="player-import-table-wrap"><table class="data-table session-import-table"><colgroup><col style="width:6%"><col style="width:39%"><col style="width:27%"><col style="width:14%"><col style="width:14%"></colgroup><thead><tr><th>#</th><th>Session</th><th>Date</th><th>Players</th><th>Matches</th></tr></thead><tbody>${tableRows}</tbody></table></div><div class="player-import-footer"><span>The bundle keeps each table separate. Missing attendance, match timing, player snapshots, and registered profiles are added; existing saved fields are preserved.</span><div><button type="button" class="btn" data-action="close-modal">Cancel</button><button type="button" class="btn btn-primary" data-action="confirm-session-import" ${applyRows.length ? '' : 'disabled'}>${icon('upload')} Import / Merge ${applyRows.length} Row${applyRows.length === 1 ? '' : 's'}</button></div></div></div>`;
 }
-function openSessionImportReview(filename, rows) {
-  pendingSessionImport = { filename, rows: analyzeSessionImportRows(rows) };
+function openSessionImportReview(filename, rows, players = []) {
+  pendingSessionImport = { filename, rows: analyzeSessionImportRows(rows), players: asArray(players) };
   modal('Import Open Play Sessions', sessionImportReviewMarkup(), { wide: true, className: 'player-import-modal session-import-modal', subtitle: `Review ${filename} before adding session history to your shared cloud.` });
+}
+
+function isSeparatedSessionCsvTable(text) {
+  const headerRow = parseCsvRows(text)[0] || [];
+  const headers = new Set(headerRow.map(normalizeCsvHeader));
+  return ['sessiondatajson','participantdatajson','matchdatajson','playersnapshotjson','playerdatajson','attendanceid'].some(header => headers.has(header));
 }
 
 async function handleSessionCsvFile(file) {
   if (!file) return;
-  if (!/\.csv$/i.test(file.name) && file.type && !/csv|comma-separated/i.test(file.type)) { toast('Please choose a CSV file.', 'error'); return; }
-  if (file.size > 12 * 1024 * 1024) { toast('The CSV file is too large. Choose a file smaller than 12 MB.', 'error'); return; }
+  const isZip = /\.zip$/i.test(file.name);
+  const isCsv = /\.csv$/i.test(file.name) || /csv|comma-separated/i.test(file.type || '');
+  if (!isZip && !isCsv) { toast('Choose an Open Play CSV file or a ZIP bundle of separate CSV tables.', 'error'); return; }
+  if (file.size > 12 * 1024 * 1024) { toast('The CSV bundle is too large. Choose a file smaller than 12 MB.', 'error'); return; }
   try {
-    const rows = parseSessionImportCsv(await file.text());
+    let rows = [];
+    let players = [];
+    if (isZip) {
+      const tables = await readCsvZipArchive(file);
+      const parsed = parseSessionCsvBundle(tables);
+      rows = parsed.rows;
+      players = parsed.players;
+    } else {
+      // A v2 table is only one part of the bundle. Requiring the ZIP here
+      // prevents a user from importing registered_players.csv as fake sessions
+      // or silently dropping attendance and match-player tables.
+      const csvText = await file.text();
+      if (isSeparatedSessionCsvTable(csvText)) {
+        throw new Error('This is one table from the separated CSV bundle. Please select the complete .zip bundle so Sessions, Attendance, Matches, Match Players, and Registered Players stay connected.');
+      }
+      // Keep compatibility with the original single-CSV format.
+      rows = parseSessionImportCsv(csvText);
+    }
     if (rows.length > 1000) throw new Error('A maximum of 1,000 session rows can be imported at one time.');
-    const matchCount = rows.reduce((sum, row) => sum + row.matches.length, 0);
+    const matchCount = rows.reduce((sum, row) => sum + asArray(row.matches).length, 0);
+    const attendanceCount = rows.reduce((sum,row) => sum + asArray(row.session?.participants).length,0);
     if (matchCount > 10000) throw new Error('A maximum of 10,000 linked match rows can be imported at one time.');
-    openSessionImportReview(file.name, rows);
-  } catch (error) { toast(error.message || 'Unable to read this session CSV file.', 'error'); }
+    if (attendanceCount > 25000) throw new Error('A maximum of 25,000 attendance rows can be imported at one time.');
+    if (players.length > 5000) throw new Error('A maximum of 5,000 registered player profiles can be imported at one time.');
+    openSessionImportReview(file.name, rows, players);
+  } catch (error) { toast(error.message || 'Unable to read this Open Play CSV bundle.', 'error'); }
 }
 
 async function confirmSessionImport(button) {
@@ -5739,7 +6142,7 @@ async function confirmSessionImport(button) {
     const matches = readyRows.flatMap(row => row.matches.map(match => ({ ...match, sessionId: row.session.id })));
     const response = await api('/api/organizer-dashboard/sessions/import', {
       method: 'POST',
-      body: JSON.stringify({ sessions, matches })
+      body: JSON.stringify({ sessions, matches, players:asArray(pendingSessionImport?.players) })
     });
     await refreshData({ silent: true });
     closeModal();
@@ -5749,6 +6152,8 @@ async function confirmSessionImport(button) {
     const summary = [];
     if (createdCount) summary.push(`${createdCount} new session${createdCount === 1 ? '' : 's'} imported`);
     if (mergedCount) summary.push(`${mergedCount} existing session${mergedCount === 1 ? '' : 's'} checked / merged`);
+    if (Number(response.importedPlayerCount)) summary.push(`${Number(response.importedPlayerCount)} registered player profile${Number(response.importedPlayerCount) === 1 ? '' : 's'} added`);
+    if (Number(response.duplicatePlayerCount)) summary.push(`${Number(response.duplicatePlayerCount)} registered player profile${Number(response.duplicatePlayerCount) === 1 ? '' : 's'} matched`);
     if (Number(response.importedMatchCount)) summary.push(`${Number(response.importedMatchCount)} linked match${Number(response.importedMatchCount) === 1 ? '' : 'es'} added`);
     if (Number(response.enrichedMatchCount)) summary.push(`${Number(response.enrichedMatchCount)} existing match${Number(response.enrichedMatchCount) === 1 ? '' : 'es'} completed`);
     if (Number(response.duplicateMatchCount)) summary.push(`${Number(response.duplicateMatchCount)} match${Number(response.duplicateMatchCount) === 1 ? '' : 'es'} already existed`);
@@ -5762,31 +6167,181 @@ async function confirmSessionImport(button) {
 }
 
 function exportSessions() {
-  const headers = ['Session ID', 'Session Name', 'Started At', 'Ended At', 'Location', 'Latitude', 'Longitude', 'DUPR Match', 'Participants JSON', 'Matches JSON'];
-  const rows = asArray(state.data?.sessions).map(session => {
-    const attendees = asArray(session.attendees).map(person => ({
-      id: person.id,
-      registeredCloudId: person.playerId || '',
-      name: person.name || person.playerName || '',
-      nickname: person.nickname || '',
-      gender: person.gender || '',
-      category: person.category || '',
-      avatarId: person.avatarId || '',
-      duprId: person.duprId || ''
-    }));
-    const linkedMatches = asArray(state.data?.matches).filter(match => String(match.sessionId) === String(session.id)).map(match => ({
-      ...(match.raw || {}),
-      id: match.id,
-      sessionId: session.id,
-      team1Names: asArray(match.teamANames),
-      team2Names: asArray(match.teamBNames)
-    }));
-    const coordinates = normalizeMapLocationCoordinates(session.locationCoordinates || session.raw?.duprLocationCoordinates || session.raw?.locationCoordinates);
-    const location = session.location || session.raw?.duprLocation || session.raw?.location || '';
-    return [session.id, session.title || session.sessionName || '', session.startedAt || '', session.endedAt || '', location, coordinates?.lat ?? '', coordinates?.lon ?? '', rankingSessionType(session) === 'DUPR', JSON.stringify(attendees), JSON.stringify(linkedMatches)];
-  });
-  downloadCSV('pickle-point-match-open-play-sessions.csv', headers, rows);
-  toast(`Exported ${rows.length} session${rows.length === 1 ? '' : 's'} with attendance and linked match records.`);
+  const records = state.raw?.records || {};
+  const archivedSessions = asArray(records.sessions);
+  const attendanceBySession = records.attendanceBySession && typeof records.attendanceBySession === 'object' ? records.attendanceBySession : {};
+  const sessions = asArray(state.data?.sessions).slice();
+  const logs = asArray(state.data?.matches).map(match => ({
+    ...(match?.raw && typeof match.raw === 'object' ? match.raw : match),
+    id:match?.id ?? match?.raw?.id,
+    sessionId:match?.sessionId ?? match?.raw?.sessionId
+  })).filter(match => match && match.sessionId);
+  const archiveById = new Map(archivedSessions.map(session => [String(session?.id || ''),session]));
+  const knownSessionIds = new Set(sessions.map(session => String(session?.id || '').trim()).filter(Boolean));
+  const orphanSessionIds = new Set([
+    ...Object.entries(attendanceBySession).filter(([,people]) => asArray(people).length).map(([id]) => id),
+    ...logs.map(match => String(match.sessionId || '').trim()).filter(Boolean)
+  ]);
+  for (const orphanId of orphanSessionIds) {
+    if (!orphanId || knownSessionIds.has(orphanId)) continue;
+    const orphanMatches = logs.filter(match => String(match.sessionId || '') === orphanId);
+    const startedAt = sessionTimestampFromId(orphanId) || orphanMatches.find(match => match.startedAt)?.startedAt || null;
+    const endedAt = orphanMatches.map(match => match.endedAt).filter(Boolean).sort().pop() || null;
+    const hasAttendance = asArray(attendanceBySession[orphanId]).length > 0;
+    const readableDate = startedAt ? fmtDate(startedAt) : '';
+    const recoveredName = `${hasAttendance ? 'Recovered Attendance' : 'Recovered Open Play'}${readableDate ? ` — ${readableDate}` : ''}`;
+    const duprFlags = orphanMatches.map(match => match.duprMatch).filter(value => typeof value === 'boolean');
+    const rawRecoveredSession = {
+      id:orphanId,
+      sessionName:recoveredName,
+      startedAt,
+      endedAt,
+      playerCount:asArray(attendanceBySession[orphanId]).length,
+      matchCount:orphanMatches.length,
+      duprMatch:duprFlags.length && duprFlags.every(value => value === duprFlags[0]) ? duprFlags[0] : null,
+      status:'Completed',
+      isLive:false,
+      recoveredFromOrphanRecords:true
+    };
+    sessions.push({
+      id:orphanId,title:recoveredName,sessionName:recoveredName,startedAt,endedAt,
+      location:'',locationCoordinates:null,playerCount:rawRecoveredSession.playerCount,
+      matchCount:rawRecoveredSession.matchCount,isLive:false,status:'Completed',
+      attendees:[],raw:rawRecoveredSession
+    });
+    knownSessionIds.add(orphanId);
+  }
+  const cloneObject = value => value && typeof value === 'object' ? JSON.parse(JSON.stringify(value)) : {};
+  const stripKeys = (source, keys) => {
+    const copy = cloneObject(source);
+    for (const key of keys) delete copy[key];
+    return copy;
+  };
+  const sessionRows = [];
+  const attendanceRows = [];
+  const matchRows = [];
+  const matchPlayerRows = [];
+
+  for (const session of sessions) {
+    const id = String(session?.id || '').trim();
+    if (!id) continue;
+    const rawSession = cloneObject(session.raw || archiveById.get(id));
+    const isLive = session.isLive === true || String(session.status || '').toLowerCase() === 'live';
+    const title = String(session.title || session.sessionName || rawSession.sessionName || rawSession.name || 'Open Play Session');
+    const startedAt = session.startedAt || rawSession.startedAt || rawSession.startDate || null;
+    const endedAt = session.endedAt || rawSession.endedAt || rawSession.endDate || null;
+    const location = String(session.location || rawSession.duprLocation || rawSession.location || '').trim();
+    const coordinates = normalizeMapLocationCoordinates(session.locationCoordinates || rawSession.duprLocationCoordinates || rawSession.locationCoordinates);
+    const duprMatch = typeof rawSession.duprMatch === 'boolean' ? rawSession.duprMatch : rankingSessionType(session) === 'DUPR';
+    const sessionSource = {
+      ...rawSession,
+      id,
+      sessionName:title,
+      startedAt,
+      endedAt,
+      duprLocation:location,
+      duprLocationCoordinates:coordinates || rawSession.duprLocationCoordinates || rawSession.locationCoordinates || null,
+      duprMatch,
+      playerCount:Number(session.playerCount) || Number(rawSession.playerCount) || 0,
+      matchCount:Number(session.matchCount) || 0,
+      status:isLive ? 'Live' : 'Completed',
+      isLive
+    };
+    // Attendance and match participants are stored as their own normalized CSV tables.
+    const sessionData = stripKeys(sessionSource,['participants','attendees','players','left','queue','logs','sessionActive','sessionEndedAt','sessionId']);
+    sessionRows.push([
+      id,title,startedAt || '',endedAt || '',location,coordinates?.lat ?? '',coordinates?.lon ?? '',duprMatch,
+      isLive ? 'Live' : 'Completed',isLive,JSON.stringify(sessionData)
+    ]);
+
+    const sessionMatches = logs.filter(match => String(match.sessionId || '') === id);
+    const livePlayers = isLive ? [...asArray(rawSession.players),...asArray(rawSession.left)] : [];
+    const logPlayerSnapshots = sessionMatches.flatMap(match => [...asArray(match.team1Players),...asArray(match.team2Players)]);
+    const attendeeSnapshots = mergeAttendanceSnapshots(
+      asArray(attendanceBySession[id]),
+      asArray(archiveById.get(id)?.participants),
+      asArray(rawSession.participants),
+      livePlayers,
+      logPlayerSnapshots,
+      asArray(session.attendees)
+    );
+    attendeeSnapshots.forEach((person,index) => {
+      if (!person || !String(person.name || person.playerName || '').trim()) return;
+      const checkIn = attendanceCheckInValue(person);
+      const personData = cloneObject(person);
+      if ((personData.checkInTimestamp === undefined || personData.checkInTimestamp === null || personData.checkInTimestamp === '') && checkIn !== null && checkIn !== '') {
+        personData.checkInTimestamp = checkIn;
+      }
+      if ((personData.queuedAt === undefined || personData.queuedAt === null || personData.queuedAt === '') && checkIn !== null && checkIn !== '') {
+        personData.queuedAt = checkIn;
+      }
+      attendanceRows.push([
+        id,
+        person.id ?? person._attendanceKey ?? `attendance-${index + 1}`,
+        person.registeredCloudId || person.registrationCloudId || person.cloudId || person.playerId || '',
+        person.ppmId || person.registeredPlayerId || '',
+        person.name || person.playerName || person.displayName || '',
+        person.nickname || '',person.gender || person.sex || '',person.category || '',person.avatarId || '',
+        person.duprId || person.duprID || person.dupr_id || person.dupr || '',
+        checkIn ?? '',person.queuedAt ?? person.queued_at ?? '',person.waitingSince ?? person.waiting_since ?? '',
+        person.checkedInAt || person.checked_in_at || '',JSON.stringify(personData)
+      ]);
+    });
+
+    sessionMatches.forEach((match,matchIndex) => {
+      const matchId = String(match.id ?? match.matchId ?? `match-${matchIndex + 1}`);
+      const matchData = stripKeys(match,['team1Players','team2Players']);
+      const court = match.court || match.courtName || (match.courtNumber ? `Court ${match.courtNumber}` : '');
+      matchRows.push([
+        id,matchId,court,match.startedAt || '',match.endedAt || '',match.duration || '',match.score || '',
+        match.winner || '',match.recordingMode || '',match.type || match.matchType || 'Doubles',match.target ?? '',
+        match.duprMatch === true,JSON.stringify(matchData)
+      ]);
+      for (const side of ['team1','team2']) {
+        const snapshotList = asArray(match[`${side}Players`]);
+        const ids = asArray(match[`${side}Ids`]);
+        const names = asArray(match[`${side}Names`]);
+        const count = Math.max(snapshotList.length,ids.length,names.length);
+        for (let index = 0; index < count; index += 1) {
+          const snapshot = snapshotList[index] && typeof snapshotList[index] === 'object'
+            ? cloneObject(snapshotList[index])
+            : {id:ids[index] ?? '',name:names[index] || ''};
+          if (!snapshot.name && names[index]) snapshot.name = names[index];
+          if ((snapshot.id === undefined || snapshot.id === null || snapshot.id === '') && ids[index] !== undefined) snapshot.id = ids[index];
+          if (!String(snapshot.name || '').trim()) continue;
+          const checkIn = attendanceCheckInValue(snapshot);
+          matchPlayerRows.push([
+            id,matchId,side,index + 1,snapshot.id ?? '',
+            snapshot.registeredCloudId || snapshot.registrationCloudId || snapshot.cloudId || snapshot.playerId || '',
+            snapshot.ppmId || snapshot.registeredPlayerId || '',snapshot.name || '',snapshot.nickname || '',
+            snapshot.gender || snapshot.sex || '',snapshot.category || '',snapshot.duprId || snapshot.duprID || snapshot.dupr_id || '',
+            checkIn ?? '',snapshot.queuedAt ?? snapshot.queued_at ?? '',snapshot.waitingSince ?? snapshot.waiting_since ?? '',
+            JSON.stringify(snapshot)
+          ]);
+        }
+      }
+    });
+  }
+
+  const registeredPlayers = asArray(records.players).length
+    ? asArray(records.players)
+    : asArray(state.data?.players).filter(player => !player.historicalOnly).map(player => player.raw || player);
+  const registeredPlayerRows = registeredPlayers.filter(player => player && !player.historicalOnly && String(player.name || '').trim()).map(player => [
+    player.cloudId ?? player.id ?? '',player.ppmId || player.registeredPlayerId || '',player.name || '',player.nickname || '',
+    player.gender || '',player.category || '',player.duprId || player.duprID || player.dupr_id || '',
+    player.registeredAt || player.registered_at || player.createdAt || player.created_at || '',JSON.stringify(stripKeys(player,['password','passwordHash','passwordEncrypted']))
+  ]);
+
+  const files = [
+    {name:'sessions.csv',content:serializeCsvText(['Session ID','Session Name','Started At','Ended At','Location','Latitude','Longitude','DUPR Match','Status','Is Live','Session Data JSON'],sessionRows)},
+    {name:'attendance.csv',content:serializeCsvText(['Session ID','Attendance ID','Registered Cloud ID','PPM ID','Name','Nickname','Gender','Category','Avatar ID','DUPR ID','Check-in Timestamp','Queued At','Waiting Since','Checked In At','Participant Data JSON'],attendanceRows)},
+    {name:'matches.csv',content:serializeCsvText(['Session ID','Match ID','Court','Started At','Ended At','Duration','Score','Winner','Recording Mode','Match Type','Target','DUPR Match','Match Data JSON'],matchRows)},
+    {name:'match_players.csv',content:serializeCsvText(['Session ID','Match ID','Team','Player Order','Player ID','Registered Cloud ID','PPM ID','Name','Nickname','Gender','Category','DUPR ID','Check-in Timestamp','Queued At','Waiting Since','Player Snapshot JSON'],matchPlayerRows)},
+    {name:'registered_players.csv',content:serializeCsvText(['Cloud ID','PPM ID','Name','Nickname','Gender','Category','DUPR ID','Registered At','Player Data JSON'],registeredPlayerRows)},
+    {name:'manifest.json',content:JSON.stringify({format:'Pickle Point Match Open Play CSV Bundle',version:2,exportedAt:new Date().toISOString(),tables:[{file:'sessions.csv',primaryKey:'Session ID'},{file:'attendance.csv',primaryKey:'Attendance ID',foreignKeys:{'Session ID':'sessions.csv.Session ID'},preserves:['Check-in Timestamp','Queued At','Waiting Since']},{file:'matches.csv',primaryKey:'Session ID + Match ID',foreignKeys:{'Session ID':'sessions.csv.Session ID'},preserves:['Started At','Ended At','Duration','Score','Winner']},{file:'match_players.csv',primaryKey:'Session ID + Match ID + Team + Player Order',foreignKeys:{'Session ID':'sessions.csv.Session ID','Session ID + Match ID':'matches.csv'},preserves:['Check-in Timestamp','Queued At','Waiting Since']},{file:'registered_players.csv',primaryKey:'Cloud ID / PPM ID'}]},null,2)}
+  ];
+  downloadCsvZip('pickle-point-match-open-play-session-csv-bundle.zip',files);
+  toast(`Exported ${sessions.length} session${sessions.length === 1 ? '' : 's'} in 5 separate CSV tables: sessions, attendance, matches, match players, and registered players.`);
 }
 
 function exportPlayers() {
@@ -7235,17 +7790,28 @@ function openSessionPodium(sessionId) {
   modal(`${session.title} — Session Podium`, `${podiumMarkup}${rows}<div class="detail-actions"><button class="btn" data-action="close-modal">Close</button></div>`, { wide: true });
 }
 
-function openSessionDetails(sessionId) {
-  const session = state.data.sessions.find(item => item.id === sessionId);
-  if (!session) return;
+function sessionAttendanceCardSignature(session) {
+  const payload = JSON.stringify([
+    String(session?.id || ''),
+    session?.isLive === true,
+    asArray(session?.attendees).map(person => [
+      person?.id ?? person?._attendanceKey ?? '',
+      person?.name ?? '', person?.nickname ?? '', person?.gender ?? '',
+      person?.category ?? '', attendanceCheckInValue(person) ?? ''
+    ])
+  ]);
+  let hash = 2166136261;
+  for (let index = 0; index < payload.length; index += 1) {
+    hash ^= payload.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `${payload.length}-${hash >>> 0}`;
+}
 
-  const attendees = asArray(session.attendees);
-  const statusLabel = session.isLive ? 'LIVE' : 'COMPLETE';
-  const statusClass = session.isLive ? 'live' : 'ended';
-  const location = sessionLocationLabel(session);
-  const courts = sessionCourtsLabel(session);
+function sessionAttendanceCardMarkup(session) {
+  const attendees = asArray(session?.attendees);
   const attendanceMarkup = attendees.length
-    ? `<div class="session-attendance-list" role="list" aria-label="Session attendance">${attendees.map((person, index) => {
+    ? `<div class="session-attendance-list" role="list" aria-label="Session attendance" aria-live="polite" aria-relevant="additions text">${attendees.map((person, index) => {
         const personIndex = Number.isInteger(person.index) ? person.index : index;
         const displayNumber = index + 1;
         const playerName = String(person.name || 'Unnamed player').trim();
@@ -7261,11 +7827,15 @@ function openSessionDetails(sessionId) {
         const category = String(person.category || '').trim();
         const categoryLabel = category ? categoryName(category).toUpperCase() : 'PLAYER';
         const categoryClass = `category-${category ? categoryCode(category).toLowerCase() : 'other'}`;
+        const checkInTimeLabel = attendanceCheckInTimeLabel(attendanceCheckInValue(person));
         return `<article class="session-attendee-row" role="listitem">
           <span class="session-attendee-number" aria-hidden="true">${displayNumber}</span>
           <span class="session-attendee-copy">
             <span class="session-attendee-primary${genderIcon ? ' has-gender' : ''}"><strong title="${escapeHTML(`${playerName}${nickname ? ` (${nickname})` : ''}`)}">${escapeHTML(playerName)}${nickname ? ` (${escapeHTML(nickname)})` : ''}</strong>${genderIcon ? `<span class="session-attendee-gender ${genderClass}" role="img" aria-label="${escapeHTML(gender)}" title="${escapeHTML(gender)}">${genderIcon}</span>` : ''}</span>
-            <span class="player-category-badge ${escapeHTML(categoryClass)}">${escapeHTML(categoryLabel)}</span>
+            <span class="session-attendee-secondary">
+              <span class="player-category-badge ${escapeHTML(categoryClass)}">${escapeHTML(categoryLabel)}</span>
+              <span class="session-attendee-checkin-time${checkInTimeLabel ? '' : ' is-missing'}" title="${checkInTimeLabel ? `Check-in time: ${escapeHTML(checkInTimeLabel)}` : 'Check-in time not recorded'}">${escapeHTML(checkInTimeLabel || '—')}</span>
+            </span>
           </span>
           <span class="session-attendance-actions">
             <button type="button" class="btn btn-sm" data-attendance-edit="${escapeHTML(session.id)}|${personIndex}" aria-label="Edit ${escapeHTML(playerName)} attendance">Edit</button>
@@ -7275,13 +7845,57 @@ function openSessionDetails(sessionId) {
       }).join('')}</div>`
     : `<div class="session-attendance-empty"><strong>No attendance yet</strong><span>No player attendance records were saved for this session.</span></div>`;
 
+  return `<section class="session-details-card session-details-players-card" aria-labelledby="sessionAttendanceHeading" data-session-id="${escapeHTML(session.id)}" data-attendance-signature="${sessionAttendanceCardSignature(session)}">
+    <div class="session-details-card-heading">
+      <h3 id="sessionAttendanceHeading">ATTENDANCE <span class="session-details-count">(${attendees.length})</span></h3>
+    </div>
+    ${attendanceMarkup}
+  </section>`;
+}
+
+function refreshOpenSessionDetailsAttendance() {
+  const currentCard = $('.session-details-modal .session-details-players-card', $('#modalRoot'));
+  if (!currentCard) return false;
+  const sessionId = String(currentCard.dataset.sessionId || '');
+  if (!sessionId) return false;
+  const session = asArray(state.data?.sessions).find(item => String(item?.id || '') === sessionId);
+  if (!session) return false;
+  const signature = sessionAttendanceCardSignature(session);
+  if (currentCard.dataset.attendanceSignature === signature) return false;
+
+  const currentList = $('.session-attendance-list', currentCard);
+  const previousScrollTop = currentList?.scrollTop || 0;
+  const wasAtBottom = currentList
+    ? currentList.scrollHeight - currentList.clientHeight - currentList.scrollTop <= 28
+    : true;
+  const wrapper = document.createElement('div');
+  wrapper.innerHTML = sessionAttendanceCardMarkup(session).trim();
+  const nextCard = wrapper.firstElementChild;
+  if (!nextCard) return false;
+  currentCard.replaceWith(nextCard);
+
+  const nextList = $('.session-attendance-list', nextCard);
+  if (nextList) {
+    nextList.scrollTop = wasAtBottom
+      ? nextList.scrollHeight
+      : Math.min(previousScrollTop, Math.max(0, nextList.scrollHeight - nextList.clientHeight));
+  }
+  return true;
+}
+
+function openSessionDetails(sessionId) {
+  const session = state.data.sessions.find(item => item.id === sessionId);
+  if (!session) return;
+
+  const attendees = asArray(session.attendees);
+  const statusLabel = session.isLive ? 'LIVE' : 'COMPLETE';
+  const statusClass = session.isLive ? 'live' : 'ended';
+  const location = sessionLocationLabel(session);
+  const courts = sessionCourtsLabel(session);
+  const attendanceMarkup = sessionAttendanceCardMarkup(session);
+
   const body = `<div class="session-details-content">
-    <section class="session-details-card session-details-players-card" aria-labelledby="sessionAttendanceHeading">
-      <div class="session-details-card-heading">
-        <h3 id="sessionAttendanceHeading">ATTENDANCE <span class="session-details-count">(${attendees.length})</span></h3>
-      </div>
-      ${attendanceMarkup}
-    </section>
+    ${attendanceMarkup}
 
     <section class="session-details-card session-details-info-card" aria-labelledby="sessionDetailsHeading">
       <div class="session-details-info-heading">
@@ -8481,7 +9095,7 @@ function scheduleDashboardRefresh(delay = 220) {
   if (dashboardRefreshTimer) window.clearTimeout(dashboardRefreshTimer);
   dashboardRefreshTimer = window.setTimeout(() => {
     dashboardRefreshTimer = null;
-    if (!document.hidden && !state.modal) refreshData({ silent: true });
+    if (!document.hidden) refreshData({ silent: true });
   }, delay);
 }
 
@@ -8491,6 +9105,7 @@ function initEventStream() {
   state.eventStream = stream;
   const refresh = () => scheduleDashboardRefresh();
   stream.addEventListener('app-state', refresh);
+  stream.addEventListener('session-attendance', refresh);
   stream.addEventListener('cloud-records', refresh);
   stream.addEventListener('organizer-profile', refresh);
   stream.addEventListener('registered-courts', refresh);
@@ -8510,7 +9125,7 @@ async function init() {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) return;
       updateCourtStatusClocks();
-      if (!state.modal) scheduleDashboardRefresh(0);
+      scheduleDashboardRefresh(0);
     });
   } catch (error) {
     $('#pageContent').innerHTML = `<div class="empty-state"><span class="empty-icon">${icon('info')}</span><strong>Unable to connect to the Pickle Point Match server</strong><p>${escapeHTML(error.message || 'Please sign in again or check the server.')}</p><a class="btn btn-primary btn-sm" href="/?next=manage">Organizer sign in</a></div>`;

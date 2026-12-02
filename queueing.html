@@ -430,7 +430,7 @@
   <meta name="google-site-verification" content="2IiGRTU8Xb9C1dyWI4G-3sKZfvlwUyOgPZmv36MPWUE">
   <title>Pickle Point Match — Queueing</title>
 <link rel="icon" type="image/png" href="pickleball-p-emblem.png">
-  <link rel="stylesheet" href="style.css?v=ppm-stable-player-id-20261129-v3">
+  <link rel="stylesheet" href="style.css?v=queue-nickname-gray-ranking-gender-icons-20261202-v3">
   <link rel="stylesheet" href="searchbar-device-fix.css?v=searchbar-device-fix-20261022-1&mzoom=20261024-1&history-search-parity=20261104-2-clean">
   <link rel="stylesheet" href="network-skeleton.css?v=network-skeleton-20261024-1">
   <link rel="stylesheet" href="queueing-refresh.css?v=queueing-dupr-no-id-20261120-2">
@@ -1689,6 +1689,7 @@ html body[data-page="queueing"] .playing-badge::after {
   66%, 100% { content: "..."; }
 }
 </style>
+  <link rel="stylesheet" href="queueing-premium-fonts.css?v=queueing-fonts-stable-nickname-20261202-v3">
 </head>
 <body data-page="queueing">
 <div id="queueingMobileDisabledNotice" role="status" aria-live="polite" aria-labelledby="queueingMobileDisabledTitle">
@@ -1853,8 +1854,8 @@ html body[data-page="queueing"] .playing-badge::after {
         <div class="registration-inline-control registration-gender-control">
           <label class="registration-field-label">GENDER <span class="registration-required-star" aria-hidden="true">*</span></label>
           <div class="registration-choice-row gender-logo-row">
-            <button type="button" class="gender-choice gender-logo-male" data-gender="Male" aria-label="Male" title="Male"><svg class="gender-symbol gender-symbol-male" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="5.35" cy="10.65" r="3.45" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7.8 8.2 14.1 1.9M9.35 1.9h4.75v4.75" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-            <button type="button" class="gender-choice gender-logo-female" data-gender="Female" aria-label="Female" title="Female"><svg class="gender-symbol gender-symbol-female" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="4.8" r="3.55" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 8.4v5.9M5.25 11.35h5.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
+            <button type="button" class="gender-choice gender-logo-male" data-gender="Male" aria-label="Male" title="Male"><svg class="gender-symbol gender-symbol-male" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="15" r="5.5"/><path d="m13 11 7-7m-5 0h5v5"/></svg></button>
+            <button type="button" class="gender-choice gender-logo-female" data-gender="Female" aria-label="Female" title="Female"><svg class="gender-symbol gender-symbol-female" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="8.5" r="5.5"/><path d="M11 14v7m-3.5-3.5h7"/></svg></button>
           </div>
         </div>
       </div>
@@ -2142,8 +2143,8 @@ html body[data-page="queueing"] .playing-badge::after {
       </div>
       <div class="gender-filters popup-gender-filter-row" role="group" aria-label="Filter left players by gender">
         <button type="button" class="popup-gender-filter-chip gender-all active" data-left-player-gender="ALL" aria-pressed="true">All</button>
-        <button type="button" class="popup-gender-filter-chip gender-male" data-left-player-gender="Male" aria-pressed="false"><svg class="gender-symbol gender-symbol-male" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="5.35" cy="10.65" r="3.45" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M7.8 8.2 14.1 1.9M9.35 1.9h4.75v4.75" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg>Male</button>
-        <button type="button" class="popup-gender-filter-chip gender-female" data-left-player-gender="Female" aria-pressed="false"><svg class="gender-symbol gender-symbol-female" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="4.8" r="3.55" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M8 8.4v5.9M5.25 11.35h5.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>Female</button>
+        <button type="button" class="popup-gender-filter-chip gender-male" data-left-player-gender="Male" aria-pressed="false"><svg class="gender-symbol gender-symbol-male" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="15" r="5.5"/><path d="m13 11 7-7m-5 0h5v5"/></svg>Male</button>
+        <button type="button" class="popup-gender-filter-chip gender-female" data-left-player-gender="Female" aria-pressed="false"><svg class="gender-symbol gender-symbol-female" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="8.5" r="5.5"/><path d="M11 14v7m-3.5-3.5h7"/></svg>Female</button>
       </div>
     </div>
     <div id="leftPlayersPopupList" class="left-popup-list"></div>
@@ -2192,8 +2193,8 @@ Maria Santos,Female"></textarea>
       </div>
       <div class="gender-filters popup-gender-filter-row" role="group" aria-label="Filter registered players by gender">
         <button type="button" class="popup-gender-filter-chip gender-all active" data-cloud-records-gender="ALL" aria-pressed="true">All</button>
-        <button type="button" class="popup-gender-filter-chip gender-male" data-cloud-records-gender="Male" aria-pressed="false"><svg class="gender-symbol gender-symbol-male" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="5.35" cy="10.65" r="3.45" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M7.8 8.2 14.1 1.9M9.35 1.9h4.75v4.75" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg>Male</button>
-        <button type="button" class="popup-gender-filter-chip gender-female" data-cloud-records-gender="Female" aria-pressed="false"><svg class="gender-symbol gender-symbol-female" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="4.8" r="3.55" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M8 8.4v5.9M5.25 11.35h5.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>Female</button>
+        <button type="button" class="popup-gender-filter-chip gender-male" data-cloud-records-gender="Male" aria-pressed="false"><svg class="gender-symbol gender-symbol-male" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="15" r="5.5"/><path d="m13 11 7-7m-5 0h5v5"/></svg>Male</button>
+        <button type="button" class="popup-gender-filter-chip gender-female" data-cloud-records-gender="Female" aria-pressed="false"><svg class="gender-symbol gender-symbol-female" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="8.5" r="5.5"/><path d="M11 14v7m-3.5-3.5h7"/></svg>Female</button>
       </div>
     </div>
     <div class="cloud-records-content" id="cloudRecordsContent"></div>
@@ -2233,7 +2234,7 @@ Maria Santos,Female"></textarea>
       <div class="cloud-player-edit-field cloud-player-edit-dupr-field">
         <span id="cloudPlayerEditDuprLabel">DUPR ID</span>
         <div class="cloud-edit-dupr-row">
-          <svg class="cloud-edit-dupr-logo" viewBox="0 0 64 32" role="img" aria-label="DUPR logo"><defs><linearGradient id="cloudEditDuprLogoGradient" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#021861"></stop><stop offset="0.56" stop-color="#113570"></stop><stop offset="1" stop-color="#113570"></stop></linearGradient></defs><rect width="64" height="32" rx="5" fill="url(#cloudEditDuprLogoGradient)"></rect><text x="32" y="22" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="900" letter-spacing="-.7" fill="#fff">DUPR</text></svg>
+          <svg class="cloud-edit-dupr-logo" viewBox="0 0 64 32" role="img" aria-label="DUPR logo"><defs><linearGradient id="cloudEditDuprLogoGradient" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#021861"></stop><stop offset="0.56" stop-color="#113570"></stop><stop offset="1" stop-color="#113570"></stop></linearGradient></defs><rect width="64" height="32" rx="5" fill="url(#cloudEditDuprLogoGradient)"></rect><text x="32" y="22" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="850" letter-spacing="-.7" fill="#fff">DUPR</text></svg>
           <div class="cloud-edit-dupr-slots" role="group" aria-labelledby="cloudPlayerEditDuprLabel">
             <input class="cloud-edit-dupr-slot" id="cloudPlayerEditDuprSlot1" type="text" inputmode="text" placeholder="1" maxlength="1" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="DUPR ID character 1 of 6">
             <input class="cloud-edit-dupr-slot" id="cloudPlayerEditDuprSlot2" type="text" inputmode="text" placeholder="A" maxlength="1" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="DUPR ID character 2 of 6">
@@ -2312,7 +2313,7 @@ Maria Santos,Female"></textarea>
     <div class="cloud-player-edit-field cloud-player-edit-dupr-field queue-dupr-modal-field">
       <span id="queueDuprModalLabel">DUPR ID</span>
       <div class="cloud-edit-dupr-row queue-dupr-modal-row" id="queueDuprModalRow">
-        <svg class="cloud-edit-dupr-logo" viewBox="0 0 64 32" role="img" aria-label="DUPR logo"><defs><linearGradient id="queueDuprModalLogoGradient" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#021861"></stop><stop offset="0.56" stop-color="#113570"></stop><stop offset="1" stop-color="#113570"></stop></linearGradient></defs><rect width="64" height="32" rx="5" fill="url(#queueDuprModalLogoGradient)"></rect><text x="32" y="22" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="900" letter-spacing="-.7" fill="#fff">DUPR</text></svg>
+        <svg class="cloud-edit-dupr-logo" viewBox="0 0 64 32" role="img" aria-label="DUPR logo"><defs><linearGradient id="queueDuprModalLogoGradient" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#021861"></stop><stop offset="0.56" stop-color="#113570"></stop><stop offset="1" stop-color="#113570"></stop></linearGradient></defs><rect width="64" height="32" rx="5" fill="url(#queueDuprModalLogoGradient)"></rect><text x="32" y="22" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="850" letter-spacing="-.7" fill="#fff">DUPR</text></svg>
         <div class="cloud-edit-dupr-slots queue-dupr-modal-slots" role="group" aria-labelledby="queueDuprModalLabel">
           <input class="cloud-edit-dupr-slot queue-dupr-modal-slot" id="queueDuprModalSlot1" type="text" inputmode="text" placeholder="1" maxlength="1" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="DUPR ID character 1 of 6" onfocus="this.select()" onclick="this.select()" oninput="queueDuprModalSlotInput(this,0)" onpaste="queueDuprModalSlotPaste(event,0)" onkeydown="queueDuprModalSlotKeydown(event,0)">
           <input class="cloud-edit-dupr-slot queue-dupr-modal-slot" id="queueDuprModalSlot2" type="text" inputmode="text" placeholder="A" maxlength="1" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="DUPR ID character 2 of 6" onfocus="this.select()" onclick="this.select()" oninput="queueDuprModalSlotInput(this,1)" onpaste="queueDuprModalSlotPaste(event,1)" onkeydown="queueDuprModalSlotKeydown(event,1)">
@@ -2332,7 +2333,7 @@ Maria Santos,Female"></textarea>
 
 <div class="toast" id="toast"></div>
 <script src="auth-session.js?v=queueing-mobile-guard-20261113-1"></script>
-<script src="queueing-app-loader.js?v=ppm-cross-device-checkin-timestamp-20261201-v1" defer></script>
+<script src="queueing-app-loader.js?v=queue-nickname-gray-ranking-gender-icons-20261202-v2" defer></script>
 
 
 
@@ -2534,5 +2535,7 @@ html body[data-page="queueing"] textarea:not(#ppm-font-never-match-a#ppm-font-ne
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif !important;
 }
 </style>
+
+
 </body>
 </html>
