@@ -59,6 +59,16 @@
         placeId: 'google:0x32f79ffa312fcc13:0x530972c55c9f7c3b',
         mapsUrl: 'https://maps.app.goo.gl/i2oK4WniREN33NAv7'
       },
+       {
+    name: "Smash and Sip Picleball Court",
+    address: "Mabuhay Road, General Santos City, South Cotabato, Philippines",
+    label: "Smash and Sip Picleball Court, Mabuhay Road, General Santos City, South Cotabato, Philippines",
+    lat:  6.14625,
+    lon: 125.16009,
+    countrycode: 'PH',
+    source: 'verified-venue-listing',
+    mapsUrl: 'https://maps.app.goo.gl/FKCHBCcwSXqnshPZ9'
+  },
       {
         name: 'Pickle World Gensan - Lagao',
         address: '114L, Purok 12 Arradaza St, General Santos City (Dadiangas), 9500 South Cotabato, Philippines',

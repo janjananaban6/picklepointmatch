@@ -3210,9 +3210,9 @@ const VERIFIED_PH_COURT_LOCATIONS = [
     mapsUrl: 'https://www.google.com/maps/search/?api=1&query=6.131947517,125.201087952'
   },
    {
-    name: "Sip and Smash Picleball Court",
+    name: "Smash and Sip Picleball Court",
     address: "Mabuhay Road, General Santos City, South Cotabato, Philippines",
-    label: "Sip and Smash Picleball Court, Mabuhay Road, General Santos City, South Cotabato, Philippines",
+    label: "Smash and Sip Picleball Court, Mabuhay Road, General Santos City, South Cotabato, Philippines",
     lat:  6.14625,
     lon: 125.16009,
     countrycode: 'PH',
@@ -3534,7 +3534,27 @@ function searchPhilippineLocations(query) {
   const terms = normalizeCourtLocationSearchText(trimmed).split(' ')
     .filter(term => term.length > 2 && !['the', 'and', 'for', 'philippines', 'pickleball', 'court', 'courts', 'venue', 'venues', 'club', 'clubs'].includes(term));
   const requiredMatches = terms.length <= 1 ? 1 : Math.max(1, Math.ceil(terms.length * 0.5));
-  const curatedMatches = terms.length ? VERIFIED_PH_COURT_LOCATIONS.filter(feature => {
+  // Include courts registered from the Dashboard in the same location search
+  // as the curated venue list. Previously this search only queried the static
+  // VERIFIED_PH_COURT_LOCATIONS array, so newly registered venues were invisible.
+  const registeredCourtLocationEntries = asArray(state.data?.registeredCourts).map(court => {
+    const coordinates = normalizeMapLocationCoordinates(court?.locationCoordinates || court?.coordinates || court);
+    const name = String(court?.name || '').trim();
+    const address = String(court?.location || court?.address || '').trim();
+    if (!name || !address) return null;
+    return {
+      name,
+      address,
+      label: `${name}, ${address}`,
+      lat: coordinates?.lat ?? null,
+      lon: coordinates?.lon ?? null,
+      countrycode: 'PH',
+      source: 'registered-court-directory',
+      placeId: String(court?.id || '')
+    };
+  }).filter(Boolean);
+  const searchableCourtLocations = [...VERIFIED_PH_COURT_LOCATIONS, ...registeredCourtLocationEntries];
+  const curatedMatches = terms.length ? searchableCourtLocations.filter(feature => {
     const searchable = normalizeCourtLocationSearchText(`${feature.name} ${feature.address} ${/general\s+santos/i.test(feature.address) ? 'GenSan' : ''}`);
     const matches = terms.filter(term => searchable.includes(term)).length;
     return matches >= requiredMatches;
