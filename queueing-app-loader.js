@@ -96,7 +96,7 @@
     }
 
     const app = document.createElement('script');
-    app.src = 'script.js?v=queue-server-authoritative-end-session-20261203-v4-tablet-guard';
+    app.src = 'script.js?v=queue-up-next-single-player-promotion-20261203-v2';
     app.onerror = () => {
       console.error('Pickle Point Match could not load script.js.');
       window.__PPM_RELEASE_QUEUEING_STARTUP?.();

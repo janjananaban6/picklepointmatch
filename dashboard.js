@@ -3209,6 +3209,16 @@ const VERIFIED_PH_COURT_LOCATIONS = [
     source: 'verified-venue-listing',
     mapsUrl: 'https://www.google.com/maps/search/?api=1&query=6.131947517,125.201087952'
   },
+   {
+    name: "Sip and Smash Picleball Court",
+    address: "Mabuhay Road, General Santos City, South Cotabato, Philippines",
+    label: "Sip and Smash Picleball Court, Mabuhay Road, General Santos City, South Cotabato, Philippines",
+    lat:  6.14625,
+    lon: 125.16009,
+    countrycode: 'PH',
+    source: 'verified-venue-listing',
+    mapsUrl: 'https://maps.app.goo.gl/FKCHBCcwSXqnshPZ9'
+  },
   {
     name: "T-James Sporty Bar",
     address: "Purok 14-D, Katangawan, General Santos City, South Cotabato, Philippines",

@@ -2211,11 +2211,13 @@ html body[data-page="queueing"] #rankingView #leaderboardSearchInput::placeholde
 html body[data-page="queueing"] #rankingView #leaderboardSearchInput::-webkit-input-placeholder { font-weight: 400 !important; }
 
 /* Queueing-only player nickname treatment.
-   Keep the nickname muted and semibold; matching search text inherits this tone
-   instead of flashing to the global mark color/weight. */
+   Match each nickname's color to the player name while keeping its existing weight. */
 html body[data-page="queueing"] .queue-name-nickname {
-  color: #9ca3af !important;
+  color: inherit !important;
   font-weight: 650 !important;
+}
+html body[data-page="queueing"] #queueDuprEditModal .queue-dupr-modal-nickname {
+  color: inherit !important;
 }
 html body[data-page="queueing"] .queue-name-nickname .search-match-highlight {
   color: inherit !important;
@@ -2227,7 +2229,7 @@ html body[data-page="queueing"] .queue-name-nickname .search-match-highlight {
    span rule is intended for category chips, not the nickname inside <b>. */
 html body[data-page="queueing"] #rankingView #podiumList .podium-player > b .queue-name-nickname {
   display: inline !important;
-  color: #9ca3af !important;
+  color: inherit !important;
   background: transparent !important;
   border: 0 !important;
   border-radius: 0 !important;
@@ -2888,7 +2890,7 @@ Maria Santos,Female"></textarea>
 
 <div class="toast" id="toast"></div>
 <script src="auth-session.js?v=queueing-mobile-guard-20261113-1"></script>
-<script src="queueing-app-loader.js?v=queue-server-authoritative-end-session-20261203-v4-tablet-guard" defer></script>
+<script src="queueing-app-loader.js?v=queue-up-next-single-player-promotion-20261203-v2" defer></script>
 
 
 

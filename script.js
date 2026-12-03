@@ -3988,26 +3988,29 @@ function confirmSubmitScore(id){
 
 function promoteWaitingCourtTo(courtId){
   const preferred=court(courtId);
-  // Waiting Courts are only queue/holding slots. When a real matchmaking court
-  // becomes available, move the next complete waiting group into that real court,
-  // but DO NOT start the match automatically. The players must appear in the
-  // normal matchmaking area first so the operator can review them and click
-  // START MATCHMAKING manually.
+  // Waiting Courts are queue/holding slots. Once a playing court finishes,
+  // promote the next waiting group as soon as it has at least one player.
+  // Any group size (1/4 through 4/4 in Doubles, or 1/2 through 2/2 in Singles)
+  // moves into the available regular Ready Court so matchmaking can continue.
+  // The normal Ready Court controls and startMatch() keep START MATCHMAKING
+  // disabled until every required player slot is filled.
   const available=state.courts
     .filter(c=>!c.waitingOnly && !c.playing && c.players.filter(Boolean).length===0)
     .sort((a,b)=>(Number(a.number)||9999)-(Number(b.number)||9999));
   if(!available.length)return false;
 
-  const active=preferred && !preferred.waitingOnly && !preferred.playing && preferred.players.length===0
+  const active=preferred && !preferred.waitingOnly && !preferred.playing && preferred.players.filter(Boolean).length===0
     ? preferred
     : available[0];
 
   const waiting=state.courts
-    .filter(c=>c.waitingOnly && !c.playing && c.players.filter(Boolean).length===courtPlayerLimit(c))
+    .filter(c=>c.waitingOnly && !c.playing && c.players.filter(Boolean).length>=1)
     .sort((a,b)=>(Number(a.waitingOrder)||9999)-(Number(b.waitingOrder)||9999))[0];
   if(!waiting)return false;
 
-  const players=waiting.players.filter(Boolean).slice(0,courtPlayerLimit(waiting));
+  // Keep the original slot positions. Filtering Boolean() here would shift
+  // players across teams when a waiting group has an empty slot in the middle.
+  const players=waiting.players.slice(0,courtPlayerLimit(waiting));
   active.type=waiting.type||state.eventRules?.type||'Doubles';
   active.target=Number(state.eventRules?.target)||Number(active.target)||11;
   active.winBy=Number(state.eventRules?.winBy)||Number(active.winBy)||1;
@@ -4017,14 +4020,16 @@ function promoteWaitingCourtTo(courtId){
   active.scores=[0,0];
 
   players.forEach(pid=>{
+    if(pid==null)return;
     const p=player(pid);
     if(p){
       p.court=active.id;
-      state.queue=state.queue.filter(x=>x!==pid);
+      state.queue=state.queue.filter(x=>Number(x)!==Number(pid));
     }
   });
 
-  // The waiting slot is consumed once its four players are promoted.
+  // The waiting slot is consumed after its group moves to a real Ready Court,
+  // even when the group still needs players to complete matchmaking.
   state.courts=state.courts.filter(x=>x.id!==waiting.id);
 
   // Keep remaining waiting slots compact and ordered.
@@ -4155,7 +4160,9 @@ function completeMatchResult(id,winningTeamNumber,recordedScores=null){
   saveState(); render();
   const scoreText=Array.isArray(recordedScores)?` (${recordedScores[0]}–${recordedScores[1]})`:'';
   if(promoted){
-    toast(`${winningNames} won${scoreText}! +1 win each. Next Waiting Court moved to ${courtDisplayName(promoted)} — review the players, then click START MATCHMAKING.`);
+    const promotedCount=promoted.players.filter(Boolean).length;
+    const promotedLimit=courtPlayerLimit(promoted);
+    toast(`${winningNames} won${scoreText}! +1 win each. Next Up Next group moved to ${courtDisplayName(promoted)} (${promotedCount}/${promotedLimit}) — fill any open slots before START MATCHMAKING.`);
   }else{
     toast(`${winningNames} won${scoreText}! Result recorded.`);
   }
