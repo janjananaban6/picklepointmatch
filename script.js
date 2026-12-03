@@ -3,9 +3,17 @@ const IS_QUEUEING_PAGE=document.body?.dataset.page==='queueing';
 // Keyed updates preserve DOM nodes, input focus, scroll, and touch targets on every device.
 const QUEUEING_CLOCK_ICON_MARKUP=IS_QUEUEING_PAGE?'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="queueing-clock-icon lucide lucide-rotate-ccw-clock preview-icon" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>':String.fromCodePoint(0x23F1,0xFE0E);
 const queueingUserAgent=navigator.userAgent||'';
-const queueingIsIPad=/iPad/i.test(queueingUserAgent)||(/Macintosh/i.test(queueingUserAgent)&&Number(navigator.maxTouchPoints)>1);
-const queueingIsPhone=!!(navigator.userAgentData&&navigator.userAgentData.mobile===true)||/iPhone|iPod|Android.*Mobile|Windows Phone|IEMobile|BlackBerry|webOS/i.test(queueingUserAgent);
-const IS_QUEUEING_DESKTOP_OR_IPAD=IS_QUEUEING_PAGE&&(queueingIsIPad||(!queueingIsPhone&&typeof window.matchMedia==='function'&&window.matchMedia('(min-width: 768px)').matches));
+const queueingPlatform=navigator.platform||'';
+const queueingTouchPoints=Number(navigator.maxTouchPoints)||0;
+const queueingScreenWidth=Number(window.screen&&window.screen.width)||Number(window.innerWidth)||0;
+const queueingScreenHeight=Number(window.screen&&window.screen.height)||Number(window.innerHeight)||0;
+const queueingShortScreenEdge=queueingScreenWidth>0&&queueingScreenHeight>0?Math.min(queueingScreenWidth,queueingScreenHeight):0;
+// iPadOS may report Macintosh / MacIntel; tablet-sized screens are also allowed
+// even when DevTools or Chromium reports userAgentData.mobile === true.
+const queueingIsIPad=/iPad/i.test(queueingUserAgent)||(/(Macintosh|MacIntel)/i.test(queueingUserAgent+' '+queueingPlatform)&&queueingTouchPoints>1);
+const queueingIsTabletOrLarger=queueingIsIPad||queueingShortScreenEdge>=600;
+const queueingIsPhone=!queueingIsTabletOrLarger&&(!!(navigator.userAgentData&&navigator.userAgentData.mobile===true)||/iPhone|iPod|Android.*Mobile|Windows Phone|IEMobile|BlackBerry|webOS/i.test(queueingUserAgent));
+const IS_QUEUEING_DESKTOP_OR_IPAD=IS_QUEUEING_PAGE&&(queueingIsTabletOrLarger||(!queueingIsPhone&&typeof window.matchMedia==='function'&&window.matchMedia('(min-width: 768px)').matches));
 if(IS_QUEUEING_PAGE)document.documentElement.classList.toggle('queueing-desktop-ipad',IS_QUEUEING_DESKTOP_OR_IPAD);
 
 function normalizeSavedPhilippinesCoordinates(value){
@@ -267,8 +275,15 @@ function flushSharedAppStateSync(){
       const data=await response.json();
       if(response.status===409&&data.conflict){
         const localSnapshot=getSharedAppStateSnapshot();
-        if(isExplicitSessionEndState(data.state)||sessionIdentityDiffers(data.state,localSnapshot))applySharedAppState({revision:data.revision,updatedAt:data.updatedAt,clientId:data.clientId||null,state:data.state},true);
-        else if(hasFreshLocalPending(LOCAL_STATE_SAVED_AT_KEY,LOCAL_STATE_PENDING_SYNC_KEY,data.updatedAt)){
+        const remoteIsTerminal=isExplicitSessionEndState(data.state);
+        if(remoteIsTerminal||sessionIdentityDiffers(data.state,localSnapshot))applySharedAppState({revision:data.revision,updatedAt:data.updatedAt,clientId:data.clientId||null,state:data.state},true);
+        else if(isLocalTerminalEndAhead(localSnapshot,data.state)){
+          // A terminal End Session write must beat an older active snapshot even
+          // when this device clock is behind the server's clock. Retain the local
+          // terminal state and retry it using the latest server revision.
+          sharedAppRevision=Math.max(sharedAppRevision,Number(data.revision)||0);
+          appSyncPending=localSnapshot;
+        }else if(hasFreshLocalPending(LOCAL_STATE_SAVED_AT_KEY,LOCAL_STATE_PENDING_SYNC_KEY,data.updatedAt)){
           sharedAppRevision=Math.max(sharedAppRevision,Number(data.revision)||0);
           if(data.clientId==='registration-page'||[...(Array.isArray(data.state?.players)?data.state.players:[]),...(Array.isArray(data.state?.left)?data.state.left:[])].some(player=>player?.registeredCloudId)){
             const mergedRegistrationState=mergeRegistrationQueuePlayers(data.state);
@@ -287,6 +302,11 @@ function isExplicitSessionEndState(incomingState){
   // sessionEndedAt is the terminal marker. Trust it even if an older client
   // accidentally retained stale arrays in its copy of the ended session.
   return !!(incomingState&&incomingState.sessionEndedAt&&incomingState.sessionActive===false);
+}
+function isLocalTerminalEndAhead(localState,remoteState){
+  const localSessionId=getSessionId(localState);
+  return isExplicitSessionEndState(localState)&&!isExplicitSessionEndState(remoteState)&&
+    !!localSessionId&&localSessionId===getSessionId(remoteState);
 }
 function stableStateValue(value){
   if(Array.isArray(value))return value.map(stableStateValue);
@@ -494,6 +514,14 @@ function applySharedAppState(payload,force=false){
   });
   const isRegistrationQueueUpdate=IS_QUEUEING_PAGE&&!force&&(payload.clientId==='registration-page'||payload.clientId==='registration-page-merge'||hasNewRegisteredPlayer);
   const isExplicitSessionEnd=isExplicitSessionEndState(incomingState);
+  // A local terminal marker must not be replaced by a same-session active echo,
+  // even if this device clock is behind the server's clock. Re-submit the end
+  // marker against the latest revision instead of restoring an ended queue.
+  if(isLocalTerminalEndAhead(localStateBeforeUpdate,incomingState)){
+    appSyncPending=localStateBeforeUpdate;
+    if(sharedSyncAvailable)flushSharedAppStateSync();
+    return;
+  }
   // A confirmed remote End Session must beat stale, locally pending queue data.
   // Otherwise a second device could re-upload its old queue and keep the session alive.
   const sessionChanged=sessionIdentityDiffers(incomingState);
@@ -1509,19 +1537,29 @@ function openEndSessionConfirmation(){
     const latestLog=Array.isArray(state.logs)?[...state.logs].reverse().find(log=>log&&(log.endedAt||log.startedAt)):null;
     dateInput.value=duprCsvDate(latestLog?.endedAt||latestLog?.startedAt||new Date());
   }
-  renderEndSessionAttendees(matches);
-  // Show the separate attendee panel at the same time as the End Session dialog.
-  setEndSessionAttendeePanelOpen(true);
+
+  // Start the dialog transition before building attendee lists. On large
+  // sessions, the roster rendering can take long enough to make the click
+  // feel unresponsive if it runs before the first visible frame.
+  const prepareSessionDetails=()=>{
+    if(modal.classList.contains('hidden')||modal.classList.contains('is-closing'))return;
+    renderEndSessionAttendees(matches);
+    // Show the separate attendee panel at the same time as the End Session dialog.
+    setEndSessionAttendeePanelOpen(true);
+    syncDuprCsvDownloadButtons();
+  };
   if(IS_QUEUEING_DESKTOP_OR_IPAD&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
     requestAnimationFrame(()=>{
-      if(!modal.classList.contains('hidden')&&!modal.classList.contains('is-closing')){
-        modal.classList.add('is-open');
-      }
+      if(modal.classList.contains('hidden')||modal.classList.contains('is-closing'))return;
+      modal.classList.add('is-open');
+      // The dialog has now had a frame to begin opening; prepare heavier roster
+      // content afterwards so it does not delay the initial transition.
+      requestAnimationFrame(prepareSessionDetails);
     });
   }else{
     modal.classList.add('is-open');
+    prepareSessionDetails();
   }
-  syncDuprCsvDownloadButtons();
 }
 
 function closeEndSessionConfirmation(){
@@ -1548,28 +1586,39 @@ function closeEndSessionConfirmation(){
 }
 
 let endSessionSaveInProgress=false;
-async function endSession(){
-  if(endSessionSaveInProgress)return;
-  endSessionSaveInProgress=true;
-  const confirmButton=$('endSessionConfirm');
-  const cancelButton=$('endSessionCancel');
-  const originalButtonText=confirmButton?.textContent||'End Session';
-  if(confirmButton){confirmButton.disabled=true;confirmButton.textContent='Saving session…';}
-  if(cancelButton)cancelButton.disabled=true;
-  try{
-    archiveLiveSession();
-    await waitForCloudRecordsSync();
-  }catch(error){
-    endSessionSaveInProgress=false;
-    if(confirmButton){confirmButton.disabled=false;confirmButton.textContent=originalButtonText;}
-    if(cancelButton)cancelButton.disabled=false;
-    toast(error?.message||'Unable to save the completed session. Your live queue has been kept.');
-    return;
+let endSessionSavingDotsTimer=null;
+function startEndSessionSavingAnimation(button){
+  if(!button)return;
+  if(endSessionSavingDotsTimer!==null){
+    clearInterval(endSessionSavingDotsTimer);
+    endSessionSavingDotsTimer=null;
   }
+  const label=document.createElement('span');
+  label.className='end-session-saving-label';
+  label.textContent='SAVING SESSION';
+  const dots=document.createElement('span');
+  dots.className='end-session-saving-dots';
+  dots.setAttribute('aria-hidden','true');
+  dots.textContent='.';
+  button.replaceChildren(label,dots);
+  button.classList.add('is-saving');
+  button.setAttribute('aria-label','Saving session');
+  let dotCount=1;
+  endSessionSavingDotsTimer=window.setInterval(()=>{
+    dotCount=dotCount%3+1;
+    dots.textContent='.'.repeat(dotCount);
+  },420);
+}
+function stopEndSessionSavingAnimation(){
+  if(endSessionSavingDotsTimer!==null){
+    clearInterval(endSessionSavingDotsTimer);
+    endSessionSavingDotsTimer=null;
+  }
+}
+function resetLocalQueueAfterEnd(endedAt){
   closeEndSessionConfirmation();
   try{LEGACY_STORAGE_KEYS.forEach(k=>localStorage.removeItem(k));}
   catch(e){console.warn('PickleQ reset cleanup failed',e);}
-
   state.players=[];
   state.left=[];
   state.queue=[];
@@ -1586,7 +1635,7 @@ async function endSession(){
   state.eventRules={target:11,winBy:1,type:'Doubles'};
   state.sessionMetrics={cloudCheckins:0,newRegistered:0};
   state.sessionActive=false;
-  state.sessionEndedAt=new Date().toISOString();
+  state.sessionEndedAt=endedAt;
   state.sessionName='Open Play — Oct 6, 2026';
   state.duprMatch=false;
   state.duprLocation='';
@@ -1598,23 +1647,101 @@ async function endSession(){
   openCategoryPlayerId=null;
   openGenderPlayerId=null;
   registrationGender='';
-  // Restore the setup controls to their original defaults without forcing a reload.
   document.querySelectorAll('#liveQueueMatchType .live-queue-choice').forEach(btn=>btn.classList.toggle('active',btn.dataset.value==='Doubles'));
   document.querySelectorAll('#liveQueueWinBy .live-queue-choice').forEach(btn=>btn.classList.toggle('active',btn.dataset.value==='1'));
   document.querySelectorAll('#liveQueueGameMode .live-queue-game').forEach(btn=>btn.classList.toggle('active',btn.dataset.target==='11'));
   if($('liveQueueRecordResults'))$('liveQueueRecordResults').checked=false;
-  // Persist the empty queue to shared storage before any subsequent refresh.
-  // Keeping the page alive avoids cancelling the just-started sync request.
   saveState();
-  try{await waitForAppStateSync();}
-  catch(error){console.warn('Completed session is archived; queue-state sync is still pending:',error);}
   publishLiveViewState(true);
-  endSessionSaveInProgress=false;
-  if(document.body?.dataset.page==='queueing'){
-    window.location.assign('/session');
-    return;
+}
+async function endSession(){
+  if(endSessionSaveInProgress)return;
+  endSessionSaveInProgress=true;
+  const confirmButton=$('endSessionConfirm');
+  const cancelButton=$('endSessionCancel');
+  const originalButtonMarkup=confirmButton?.innerHTML||'End Session';
+  if(confirmButton){
+    confirmButton.disabled=true;
+    startEndSessionSavingAnimation(confirmButton);
   }
-  showLiveQueueStartScreen();
+  if(cancelButton)cancelButton.disabled=true;
+
+  // Let the browser paint the saving state before archive preparation or any
+  // synchronous local work. This removes the apparent pause after confirmation.
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+
+  const sessionId=String(state.sessionId||createSessionId());
+  const endedAt=new Date().toISOString();
+  state.sessionId=sessionId;
+  let archiveError=null;
+  try{
+    // Build the archive locally first. The upload is allowed a short window,
+    // but it is no longer a prerequisite for closing the live queue.
+    archiveLiveSession();
+  }catch(error){
+    archiveError=error;
+    console.warn('End Session: archive preparation failed; the live queue will still be closed:',error);
+  }
+
+  try{
+    if(isHttpApp()){
+      if(!archiveError){
+        try{await waitForCloudRecordsSync(3500);}
+        catch(error){console.warn('End Session: cloud archive is still pending; continuing with the server-side session close:',error?.message||error);}
+      }
+      const response=await fetch('/api/end-session',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        cache:'no-store',
+        credentials:'same-origin',
+        body:JSON.stringify({sessionId,endedAt})
+      });
+      const data=await response.json().catch(()=>({}));
+      if(response.ok&&data.ok&&data.state){
+        sharedAppRevision=Math.max(sharedAppRevision,Number(data.revision)||0);
+        appSyncPending=null;
+        stopEndSessionSavingAnimation();
+        applySharedAppState({revision:data.revision,updatedAt:data.updatedAt,clientId:data.clientId||'end-session',state:data.state},true);
+        // applySharedAppState performs the existing Queueing -> Session redirect
+        // after persisting the confirmed terminal state in this browser.
+        if(archiveError){
+          try{sessionStorage.setItem('ppm-end-session-archive-warning','The live session ended, but its Registered Player Cloud archive needs to be checked.');}catch(e){}
+        }
+        endSessionSaveInProgress=false;
+        return;
+      }
+      if(data.state&&isExplicitSessionEndState(data.state)&&getSessionId(data.state)===sessionId){
+        sharedAppRevision=Math.max(sharedAppRevision,Number(data.revision)||0);
+        appSyncPending=null;
+        stopEndSessionSavingAnimation();
+        applySharedAppState({revision:data.revision,updatedAt:data.updatedAt,clientId:data.clientId||'end-session',state:data.state},true);
+        endSessionSaveInProgress=false;
+        return;
+      }
+      if(data.state&&sessionIdentityDiffers(data.state,{sessionId})){
+        applySharedAppState({revision:data.revision,updatedAt:data.updatedAt,clientId:data.clientId||null,state:data.state},true);
+      }
+      throw new Error(data.error||'The server could not confirm the end of this live session. Please refresh Queueing and try again.');
+    }
+
+    // Local-file fallback: there is no shared server to coordinate with.
+    stopEndSessionSavingAnimation();
+    resetLocalQueueAfterEnd(endedAt);
+    endSessionSaveInProgress=false;
+    if(document.body?.dataset.page==='queueing')window.location.assign('/session');
+    else showLiveQueueStartScreen();
+  }catch(error){
+    endSessionSaveInProgress=false;
+    stopEndSessionSavingAnimation();
+    if(confirmButton){
+      confirmButton.disabled=false;
+      confirmButton.classList.remove('is-saving');
+      confirmButton.removeAttribute('aria-label');
+      confirmButton.innerHTML=originalButtonMarkup;
+    }
+    if(cancelButton)cancelButton.disabled=false;
+    toast(error?.message||'Unable to end the live session. Your queue is still available.');
+  }
 }
 
 function isLiveRankingEnabled(){
@@ -3931,7 +4058,60 @@ function recordMatchWin(id,winningTeam){
   if(!c||!c.playing||c.players.filter(Boolean).length!==courtPlayerLimit(c))return;
   const teamNumber=Number(winningTeam);
   if(teamNumber!==1&&teamNumber!==2)return;
+
+  const footer=document.querySelector(`.live-footer[data-court="${id}"]`);
+  if(!footer||footer.classList.contains('win-confirming'))return;
+  if(footer.classList.contains('delete-confirming'))cancelDeleteMatch(id);
+
+  const teamLabel=isSinglesCourt(c)?`Player ${teamNumber}`:`Team ${teamNumber}`;
+  footer.classList.add('win-confirming');
+  footer.dataset.pendingWinTeam=String(teamNumber);
+  footer.innerHTML=`
+    <button class="cancel-match delete-match-disabled" type="button" disabled aria-disabled="true">Delete Match</button>
+    <div class="live-actions live-actions-win-only"><div class="mix-action-wrap"><button class="mix-live mix-live-disabled" type="button" disabled aria-disabled="true">${courtMixActionLabel(c)}</button></div></div>
+    <div class="submit-score-note win-match-note">
+      <span>Record ${teamLabel} as the winner? This will end the live match.</span>
+      <div class="submit-score-note-actions">
+        <button class="submit-score-confirm-btn" type="button" onclick="confirmRecordMatchWin(${id})">Confirm</button>
+        <button class="submit-score-cancel-btn" type="button" onclick="cancelRecordMatchWin(${id})">Cancel</button>
+      </div>
+    </div>`;
+
+  const courtCard=footer.closest('.court-card');
+  courtCard?.querySelectorAll('.team-win-btn').forEach(button=>{
+    button.disabled=true;
+    button.setAttribute('aria-disabled','true');
+  });
+}
+
+function confirmRecordMatchWin(id){
+  if(state.recordScores)return;
+  const c=court(id);
+  const footer=document.querySelector(`.live-footer[data-court="${id}"]`);
+  if(!c||!c.playing||c.players.filter(Boolean).length!==courtPlayerLimit(c)||!footer?.classList.contains('win-confirming'))return;
+  const teamNumber=Number(footer.dataset.pendingWinTeam);
+  if(teamNumber!==1&&teamNumber!==2)return;
   completeMatchResult(id,teamNumber,null);
+}
+
+function cancelRecordMatchWin(id){
+  const c=court(id);
+  const footer=document.querySelector(`.live-footer[data-court="${id}"]`);
+  if(!c||!c.playing||!footer?.classList.contains('win-confirming'))return;
+  restoreWinOnlyFooter(c,footer);
+}
+
+function restoreWinOnlyFooter(c,footer){
+  if(!c||!footer)return;
+  footer.classList.remove('delete-confirming','win-confirming');
+  footer.classList.add('win-only-footer');
+  footer.dataset.pendingWinTeam='';
+  footer.innerHTML=`<button class="cancel-match" data-court="${c.id}" onclick="requestCancelMatch(${c.id})">Delete Match</button><div class="live-actions live-actions-win-only"><div class="mix-action-wrap"><button class="mix-live" onclick="mixCourt(${c.id})">${courtMixActionLabel(c)}</button></div></div>`;
+  const courtCard=footer.closest('.court-card');
+  courtCard?.querySelectorAll('.team-win-btn').forEach(button=>{
+    button.disabled=false;
+    button.removeAttribute('aria-disabled');
+  });
 }
 
 function completeMatchResult(id,winningTeamNumber,recordedScores=null){
@@ -4025,8 +4205,7 @@ function cancelDeleteMatch(id){
     footer.classList.remove('win-only-footer');
     footer.innerHTML=`<button class="cancel-match" data-court="${c.id}" onclick="requestCancelMatch(${c.id})">Delete Match</button><button class="mix-live" onclick="mixCourt(${c.id})">${courtMixActionLabel(c)}</button><button class="submit-score" data-court="${c.id}" onclick="requestSubmitScore(${c.id})" ${canSubmit?'':'disabled'}>Submit Score</button>`;
   }else{
-    footer.classList.add('win-only-footer');
-    footer.innerHTML=`<button class="cancel-match" data-court="${c.id}" onclick="requestCancelMatch(${c.id})">Delete Match</button><div class="live-actions live-actions-win-only"><div class="mix-action-wrap"><button class="mix-live" onclick="mixCourt(${c.id})">${courtMixActionLabel(c)}</button></div></div>`;
+    restoreWinOnlyFooter(c,footer);
   }
 }
 function confirmCancelMatch(id){

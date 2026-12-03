@@ -96,7 +96,7 @@
     }
 
     const app = document.createElement('script');
-    app.src = 'script.js?v=queue-nickname-render-stable-premium-fonts-20261202-v3';
+    app.src = 'script.js?v=queue-server-authoritative-end-session-20261203-v4-tablet-guard';
     app.onerror = () => {
       console.error('Pickle Point Match could not load script.js.');
       window.__PPM_RELEASE_QUEUEING_STARTUP?.();

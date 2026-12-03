@@ -917,7 +917,7 @@ body{overflow-y:auto;}
 .podium-medal{font-size:22px;text-align:center;}
 .podium-player{display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
 .podium-player b{color:#273646;white-space:nowrap;}
-.podium-player span{font-weight:900;color:#3c8fc6;background:#e7f3ff;border-radius:8px;}
+.podium-player > span{font-weight:900;color:#3c8fc6;background:#e7f3ff;border-radius:8px;}
 .podium-rank{text-align:right;font-size:9px;font-weight:900;color:#c78427;}
 .podium-rank sup{font-size:6px;}
 .podium-stats{grid-column:2/4;display:flex;align-items:center;justify-content:flex-start;margin-top:-2px;min-width:0;}
@@ -1566,7 +1566,7 @@ only its list may scroll. */
 .podium-medal{font-size:23px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.08));}
 .podium-player{gap:6px;flex-wrap:nowrap;min-width:0;}
 .podium-player b{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;}
-.podium-player span{font-size:8px;padding:3px 6px;flex:0 0 auto;}
+.podium-player > span{font-size:8px;padding:3px 6px;flex:0 0 auto;}
 .podium-rank{font-size:10px;color:#b7791f;}
 .podium-rank sup{font-size:7px;}
 .podium-stats{margin-top:2px;}
@@ -1623,7 +1623,7 @@ only its list may scroll. */
 .podium-medal{font-size:20px;filter:none;}
 .podium-player{gap:4px;}
 .podium-player b{font-size:10px;}
-.podium-player span{font-size:7px;padding:2px 5px;border-radius:7px;}
+.podium-player > span{font-size:7px;padding:2px 5px;border-radius:7px;}
 .podium-rank{font-size:11px;}
 .podium-stats span{font-size:7px;}
 .leaderboard-heading{gap:5px;margin:0 0 7px!important;padding:0 1px;}
@@ -1645,7 +1645,7 @@ only its list may scroll. */
 .podium-card{grid-template-columns:26px minmax(0,1fr) 31px;gap:5px;padding:7px 7px;min-height:50px;}
 .podium-medal{font-size:19px;}
 .podium-player b{font-size:9.5px;}
-.podium-player span{font-size:6.5px;padding:2px 4px;}
+.podium-player > span{font-size:6.5px;padding:2px 4px;}
 .podium-stats span{font-size:6.5px;}
 .ranking-row{grid-template-columns:25px minmax(0,1fr) 53px;gap:5px;padding:7px 6px;min-height:55px;}
 .ranking-row.rank-1 .ranking-position,.ranking-row.rank-2 .ranking-position,.ranking-row.rank-3 .ranking-position{font-size:16px;}
@@ -22257,3 +22257,81 @@ html body[data-page="queueing"] .gender-symbol path {
   stroke-width: 1.8 !important;
 }
 
+
+
+/* End Session feedback: smooth tap response and a live, cycling saving label.
+   Scoped only to the Queueing End Session controls; the existing button design
+   and layout remain unchanged. */
+html body[data-page="queueing"] header.topbar .top-actions > #endSessionBtn {
+  transition: color .16s ease, opacity .16s ease, transform .16s ease !important;
+  transform-origin: center !important;
+  -webkit-tap-highlight-color: transparent;
+}
+html body[data-page="queueing"] header.topbar .top-actions > #endSessionBtn:active {
+  opacity: .68 !important;
+  transform: scale(.96) !important;
+}
+html body[data-page="queueing"] #endSessionModal #endSessionConfirm {
+  transition: background-color .18s ease, color .18s ease, border-color .18s ease,
+    box-shadow .18s ease, opacity .18s ease !important;
+}
+html body[data-page="queueing"] #endSessionModal #endSessionConfirm.is-saving {
+  cursor: progress !important;
+  opacity: .96 !important;
+}
+html body[data-page="queueing"] #endSessionModal #endSessionConfirm .end-session-saving-label {
+  display: inline-block !important;
+  white-space: nowrap !important;
+  font-size: .92em !important;
+  letter-spacing: .035em !important;
+  animation: endSessionSavingLabelIn .18s ease-out both;
+}
+html body[data-page="queueing"] #endSessionModal #endSessionConfirm .end-session-saving-dots {
+  display: inline-block !important;
+  min-width: 1.1em !important;
+  text-align: left !important;
+  letter-spacing: .04em !important;
+  font-variant-numeric: tabular-nums !important;
+}
+@keyframes endSessionSavingLabelIn {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body[data-page="queueing"] header.topbar .top-actions > #endSessionBtn,
+  html body[data-page="queueing"] #endSessionModal #endSessionConfirm,
+  html body[data-page="queueing"] #endSessionModal #endSessionConfirm .end-session-saving-label {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+
+/* Win-only result confirmation — mirror the existing inline Submit Score prompt. */
+.live-footer.win-only-footer.win-confirming .delete-match-disabled,
+.live-footer.win-only-footer.win-confirming .mix-live-disabled{
+  height:40px!important;
+  min-height:40px!important;
+  border-radius:9px!important;
+  opacity:.62!important;
+  cursor:not-allowed!important;
+}
+.live-footer.win-only-footer.win-confirming .delete-match-disabled{
+  background:#fff!important;
+  border:1px solid #f1bfc4!important;
+  color:#d95761!important;
+}
+.live-footer.win-only-footer.win-confirming .mix-live-disabled{
+  filter:saturate(.62)!important;
+}
+#courtsList .court-card.court-live-card .live-footer.win-only-footer.win-confirming .win-match-note{
+  grid-column:1 / -1!important;
+  order:2!important;
+  width:100%!important;
+  box-sizing:border-box!important;
+}
+.matchmaking-sheet .team-win-btn:disabled{
+  opacity:.58!important;
+  cursor:not-allowed!important;
+  transform:none!important;
+}

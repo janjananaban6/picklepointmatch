@@ -7918,3 +7918,44 @@ html body.live-view-page #pageRankingList .live-ranking-playing::after {
     animation: none !important;
   }
 }
+
+
+/* LIVE PAGE ONLY — gentle, slow snowfall. The overlay is decorative and never
+   captures pointer/touch input or changes the layout of the page. */
+html body.live-view-page #ppm-live-snowfall {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482990;
+  overflow: hidden;
+  pointer-events: none;
+  contain: layout style paint;
+}
+html body.live-view-page #ppm-live-snowfall .ppm-live-snowflake {
+  position: absolute;
+  top: -12vh;
+  left: var(--flake-left);
+  display: block;
+  color: rgba(255, 255, 255, .96);
+  font-family: "Segoe UI Symbol", "Apple Symbols", sans-serif;
+  font-size: var(--flake-size);
+  font-weight: 400;
+  line-height: 1;
+  opacity: var(--flake-opacity);
+  text-shadow: 0 1px 3px rgba(58, 83, 111, .42), 0 0 7px rgba(255, 255, 255, .36);
+  transform: translate3d(0, -12vh, 0);
+  animation: ppm-live-snowflake-fall var(--flake-duration) linear var(--flake-delay) infinite;
+  will-change: transform;
+}
+@keyframes ppm-live-snowflake-fall {
+  0% {
+    transform: translate3d(0, -12vh, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(var(--flake-drift), 112vh, 0) rotate(var(--flake-spin));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body.live-view-page #ppm-live-snowfall {
+    display: none !important;
+  }
+}

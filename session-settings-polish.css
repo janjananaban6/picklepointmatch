@@ -336,3 +336,72 @@
   position: relative;
   z-index: 25;
 }
+
+
+/* SESSION PAGE — required map pin on every session + focused existing-session view. */
+#liveQueueStartScreen .live-queue-dupr-location-help {
+  margin-top: 3px;
+  font-size: 9px;
+  line-height: 1.25;
+  color: #607980;
+}
+
+html body[data-page="start"] #liveQueueStartScreen.has-existing-live-queue > .live-queue-start-card {
+  width: min(100%, 440px) !important;
+  max-width: 440px !important;
+  gap: 0 !important;
+}
+html body[data-page="start"] #liveQueueStartScreen.has-existing-live-queue .live-queue-form-section,
+html body[data-page="start"] #liveQueueStartScreen.has-existing-live-queue .live-queue-start-panel-matching,
+html body[data-page="start"] #liveQueueStartScreen.has-existing-live-queue .live-queue-start-panel-actions {
+  display: none !important;
+}
+html body[data-page="start"] #liveQueueStartScreen.has-existing-live-queue .live-queue-start-panel-settings {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  width: 100% !important;
+  padding: 14px 15px !important;
+  border: 1px solid #d4e2e4 !important;
+  border-radius: 14px !important;
+  background: #fff !important;
+  box-shadow: 0 4px 14px rgba(24,56,62,.045) !important;
+}
+html body[data-page="start"] #liveQueueStartScreen.has-existing-live-queue #existingLiveQueueCard {
+  width: 100%;
+  margin: 0 !important;
+  padding: 12px !important;
+}
+html body[data-page="start"] #liveQueueStartScreen.has-existing-live-queue #existingLiveQueueStats {
+  width: 100%;
+  margin: 0 !important;
+  gap: 8px !important;
+}
+html body[data-page="start"] #liveQueueStartScreen.has-existing-live-queue #continueLiveQueueBtn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  min-height: 44px !important;
+  margin: 0 !important;
+  padding: 0 16px !important;
+  border-radius: 10px !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  letter-spacing: .01em;
+}
+html body[data-page="start"] #liveQueueStartScreen.has-existing-live-queue #continueLiveQueueBtn .continue-live-queue-icon {
+  display: block !important;
+  width: 18px !important;
+  height: 18px !important;
+  flex: 0 0 18px !important;
+}
+@media (max-width: 520px) {
+  html body[data-page="start"] #liveQueueStartScreen.has-existing-live-queue .live-queue-start-panel-settings {
+    padding: 12px !important;
+  }
+  html body[data-page="start"] #liveQueueStartScreen.has-existing-live-queue #existingLiveQueueStats {
+    gap: 6px !important;
+  }
+}

@@ -1051,13 +1051,14 @@
     const list = $('liveQueueDuprLocationSuggestions');
     const input = $('liveQueueDuprLocation');
     if (!list || !input) return;
-    locationSuggestFeatures = features;
+    const pinReadyFeatures = (Array.isArray(features) ? features : []).filter(feature => !!normalizeSelectedLocationCoordinates(feature));
+    locationSuggestFeatures = pinReadyFeatures;
     locationSuggestActiveIndex = -1;
-    if (!features.length) {
-      showLocationMessage('No matching Philippines location', 'Try the venue name with its city, barangay, or province. You can also enter a full address manually.');
+    if (!pinReadyFeatures.length) {
+      showLocationMessage('No map-pin location found', 'Try the venue name with its city, barangay, or province.');
       return;
     }
-    list.innerHTML = features.map((feature, index) => `
+    list.innerHTML = pinReadyFeatures.map((feature, index) => `
       <button type="button" class="live-queue-location-option" role="option" aria-selected="false" data-location-option="${index}">
         <strong>${escapeLocationText(feature.name)}</strong>
         <small>${escapeLocationText(feature.address || feature.label)}</small>
@@ -1133,7 +1134,7 @@
     } catch (error) {
       if (error?.name === 'AbortError' || requestId !== locationSuggestRequestId) return;
       if (curatedMatches.length) renderLocationSuggestions(curatedMatches);
-      else showLocationMessage('Location search unavailable', 'Check your internet connection and try again, or enter the complete court address manually.');
+      else showLocationMessage('Location search unavailable', 'Check your internet connection and try another Philippines location search.');
     }
   }
 
@@ -1217,21 +1218,17 @@
   }
 
   function syncDuprLocationVisibility() {
-    const toggle = $('liveQueueDupr');
     const field = $('liveQueueDuprLocationField');
     const input = $('liveQueueDuprLocation');
-    const duprEnabled = !!toggle?.checked;
-    // Court location is useful for dashboard map pins on every session,
-    // even when DUPR export is disabled. Only DUPR sessions require it.
     if (field) {
       field.classList.remove('hidden');
-      field.classList.toggle('is-required', duprEnabled);
+      field.classList.add('is-required');
     }
     if (input) {
       input.disabled = hasExistingQueue(currentState);
-      input.required = duprEnabled;
-      input.setAttribute('aria-required', String(duprEnabled));
-      if (!duprEnabled || String(input.value || '').trim()) input.setCustomValidity('');
+      input.required = true;
+      input.setAttribute('aria-required', 'true');
+      if (getSelectedLocationCoordinates()) input.setCustomValidity('');
     }
   }
 
@@ -1273,6 +1270,7 @@
 
   function applyQueueAvailability() {
     const existing = hasExistingQueue(currentState);
+    $('liveQueueStartScreen')?.classList.toggle('has-existing-live-queue', existing);
     $('existingLiveQueueCard')?.classList.toggle('hidden', !existing);
     $('existingLiveQueueStats')?.classList.toggle('hidden', !existing);
 
@@ -1314,12 +1312,16 @@
       create.setAttribute('aria-disabled', create.disabled ? 'true' : 'false');
     }
     const continueButton = $('continueLiveQueueBtn');
-    if (continueButton) continueButton.disabled = !existing || isNavigating;
+    if (continueButton) {
+      continueButton.classList.toggle('hidden', !existing);
+      continueButton.disabled = !existing || isNavigating;
+    }
   }
 
   async function refreshSharedState() {
     const localState = readLocalState();
     currentState = localState;
+    applyQueueAvailability();
 
     if (location.protocol === 'http:' || location.protocol === 'https:') {
       try {
@@ -1400,21 +1402,22 @@
   async function createQueue() {
     if (isNavigating || !stateCheckComplete || hasExistingQueue(currentState)) return;
 
-    // A DUPR session must have a real location before its queue can be created.
+    // Every session needs a selected Philippines map pin, whether DUPR is on or off.
     const duprLocationInput = $('liveQueueDuprLocation');
-    const duprEnabled = !!$('liveQueueDupr')?.checked;
     const duprLocation = String(duprLocationInput?.value || '').trim();
-    if (duprLocationInput) {
-      duprLocationInput.required = duprEnabled;
-      duprLocationInput.setAttribute('aria-required', String(duprEnabled));
-      if (duprEnabled && !duprLocation) {
-        duprLocationInput.setCustomValidity('Enter the CSV location before creating a DUPR session.');
+    const locationCoordinates = getSelectedLocationCoordinates();
+    if (!duprLocationInput || !duprLocation || !locationCoordinates) {
+      if (duprLocationInput) {
+        duprLocationInput.required = true;
+        duprLocationInput.setAttribute('aria-required', 'true');
+        duprLocationInput.setCustomValidity('Choose a Philippines location from the suggestions to save its map pin.');
         duprLocationInput.reportValidity();
         duprLocationInput.focus();
-        return;
+        if (duprLocation.length >= 3 && !locationCoordinates) queuePhilippinesLocationSearch(duprLocation);
       }
-      duprLocationInput.setCustomValidity('');
+      return;
     }
+    duprLocationInput.setCustomValidity('');
 
     isNavigating = true;
     applyQueueAvailability();
@@ -1471,8 +1474,32 @@
   $('liveQueueSessionName')?.addEventListener('scroll', renderSessionNamePreview);
   $('liveQueueSessionName')?.addEventListener('keydown', event => {
     const input = event.currentTarget;
-    const prefixLength = getPrefix(!!$('liveQueueDupr')?.checked).length + 1;
-    if ((input.selectionStart || 0) < prefixLength && !['Tab', 'Shift', 'Control', 'Alt', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+    const raw = String(input.value || '');
+    const prefix = `${getPrefix(!!$('liveQueueDupr')?.checked)} `;
+    const prefixLength = prefix.length;
+    const selectionStart = input.selectionStart ?? 0;
+    const selectionEnd = input.selectionEnd ?? selectionStart;
+
+    // Ctrl/Cmd+A selects only the editable session title, never the match prefix.
+    if ((event.ctrlKey || event.metaKey) && String(event.key || '').toLowerCase() === 'a') {
+      event.preventDefault();
+      try { input.setSelectionRange(prefixLength, raw.length); } catch (_) {}
+      return;
+    }
+
+    // If the prefix is included in a mouse/touch selection, delete only the title.
+    if ((event.key === 'Backspace' || event.key === 'Delete') && selectionStart < prefixLength) {
+      event.preventDefault();
+      if (selectionEnd > selectionStart) {
+        const suffix = selectionEnd > prefixLength ? raw.slice(selectionEnd) : raw.slice(prefixLength);
+        input.value = `${prefix}${suffix}`;
+        enforceSessionPrefix();
+      }
+      try { input.setSelectionRange(prefixLength, prefixLength); } catch (_) {}
+      return;
+    }
+
+    if (selectionStart < prefixLength && !['Tab', 'Shift', 'Control', 'Alt', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
       event.preventDefault();
       try { input.setSelectionRange(prefixLength, prefixLength); } catch (_) {}
     }

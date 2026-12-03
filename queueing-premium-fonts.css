@@ -64,7 +64,7 @@ button { font-weight: 700; }
 .gender-inline { font-weight: 850; }
 .gender-menu button { font-weight: 850; }
 .gender-logo-male,.gender-logo-female { font-weight: 700; }
-.podium-player span { font-weight: 850; }
+.podium-player > span { font-weight: 850; }
 .podium-rank { font-weight: 850; }
 .rank-category { font-weight: 850; }
 .ranking-level { font-weight: 850; }
@@ -516,4 +516,27 @@ html body[data-page="queueing"] .queue-name-nickname {
 html body[data-page="queueing"] .queue-name-nickname .search-match-highlight {
   color: inherit !important;
   font-weight: inherit !important;
+}
+
+/* Ranking podium only: keep every nickname typographically identical to its
+   surrounding player name on desktop, tablet, and mobile. The broad podium
+   span rule is intended for category chips, not the nickname inside <b>. */
+html body[data-page="queueing"] #rankingView #podiumList .podium-player > b .queue-name-nickname {
+  display: inline !important;
+  color: #9ca3af !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  font-family: inherit !important;
+  font-size: inherit !important;
+  font-style: inherit !important;
+  font-weight: 650 !important;
+  letter-spacing: inherit !important;
+  line-height: inherit !important;
+  text-decoration: none !important;
+  text-transform: none !important;
+  vertical-align: baseline !important;
 }

@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 
 const ROOT = __dirname;
-const APP_BUILD_VERSION = 'ppm-dashboard-session-attendance-live-20261202-v1';
+const APP_BUILD_VERSION = 'ppm-queueing-premium-fonts-inline-20261203-v2';
 const SESSION_IMPORT_API_PATH = '/api/organizer-dashboard/sessions/import';
 const DATA_DIR = process.env.PICKLE_DATA_DIR ? path.resolve(process.env.PICKLE_DATA_DIR) : path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'live-state.json');
@@ -38,7 +38,7 @@ function organizerMenuActionVisibilityFor(account) {
     : {};
   return Object.fromEntries(ORGANIZER_MENU_ACTION_KEYS.map(key => [key, organizerMenuActionFlagEnabled(saved[key])]));
 }
-const allowedFiles = new Set(['index.html','panel.html','panel.css','panel.js','session.html','session-brand.css','session-settings-polish.css','queueing-refresh.css','login.css','login.js','auth-session.js','queueing.html','start-page.js','queueing-app-loader.js','style.css','script.js','pickleball-p-emblem.png','live-session-indicator.png','team-player-empty-icon.png','live.html','live-view.css','live-view.js','Registration.html','registration-app.js','registration-page.css','registration-page-panel-icon.png','searchbar-device-fix.css','network-skeleton.css','network-skeleton.js','network-validation.js','tab-auth.js','registration-avatar-01.png','registration-avatar-02.png','registration-avatar-03.png','registration-avatar-04.png','registration-avatar-05.png','registration-avatar-06.png','registration-avatar-07.png','registration-avatar-08.png','registration-avatar-09.png','registration-avatar-10.png','registration-avatar-11.png','registration-avatar-12.png','registration-avatar-13.png','registration-avatar-14.png','registration-avatar-15.png','registration-avatar-16.png','registration-avatar-17.png','registration-avatar-18.png','registration-avatar-19.png','registration-avatar-20.png','registration-avatar-21.png','dashboard.html','dashboard.css','dashboard.js']);
+const allowedFiles = new Set(['index.html','panel.html','panel.css','panel.js','session.html','session-brand.css','session-settings-polish.css','queueing-refresh.css','queueing-premium-fonts.css','login.css','login.js','auth-session.js','queueing.html','start-page.js','queueing-app-loader.js','style.css','script.js','pickleball-p-emblem.png','live-session-indicator.png','team-player-empty-icon.png','live.html','live-view.css','live-view.js','Registration.html','registration-app.js','registration-page.css','registration-page-panel-icon.png','searchbar-device-fix.css','network-skeleton.css','network-skeleton.js','network-validation.js','tab-auth.js','registration-avatar-01.png','registration-avatar-02.png','registration-avatar-03.png','registration-avatar-04.png','registration-avatar-05.png','registration-avatar-06.png','registration-avatar-07.png','registration-avatar-08.png','registration-avatar-09.png','registration-avatar-10.png','registration-avatar-11.png','registration-avatar-12.png','registration-avatar-13.png','registration-avatar-14.png','registration-avatar-15.png','registration-avatar-16.png','registration-avatar-17.png','registration-avatar-18.png','registration-avatar-19.png','registration-avatar-20.png','registration-avatar-21.png','dashboard.html','dashboard.css','dashboard.js']);
 let latestState = null;
 let sharedAppState = null;
 let sharedAppRevision = 0;
@@ -1850,7 +1850,11 @@ function isStaleSessionWrite(currentEntry, incoming, body) {
   if (isEndedSessionState(current)) {
     // The only active write allowed after an end is a new session with a new ID.
     if (incomingActive) return !incomingId || incomingId === currentId;
-    return incomingId !== currentId;
+    // A same-session inactive snapshot is not enough to prove that it is the
+    // terminal state. Reject it unless it carries the explicit end marker;
+    // otherwise a late tab with an old/partial snapshot can erase the marker.
+    if (incomingId === currentId) return !isEndedSessionState(incoming);
+    return true;
   }
 
   if (currentActive) {
@@ -2120,7 +2124,7 @@ async function handle(req, res) {
     url.pathname.startsWith('/api/panel/') ||
     url.pathname.startsWith('/api/organizer-dashboard') ||
     url.pathname === '/api/organizer-settings' ||
-    ['/api/login','/api/logout','/api/register-organizer','/api/register-player','/api/app-state','/api/cloud-records','/api/live-state','/api/live-theme'].includes(url.pathname)
+    ['/api/login','/api/logout','/api/register-organizer','/api/register-player','/api/app-state','/api/end-session','/api/cloud-records','/api/live-state','/api/live-theme'].includes(url.pathname)
   );
   if (isPrivilegedMutation && !sameOriginRequest(req)) {
     return sendJson(res, 403, {ok:false,error:'Cross-origin request blocked.'});
@@ -2599,7 +2603,7 @@ async function handle(req, res) {
 
   // Organizer data mutations require a valid signed HttpOnly organizer cookie.
   // Public player registration is handled separately.
-  if (req.method === 'POST' && ['/api/app-state','/api/cloud-records','/api/live-state'].includes(url.pathname) && !hasRoleSession(req, 'organizer')) {
+  if (req.method === 'POST' && ['/api/app-state','/api/end-session','/api/cloud-records','/api/live-state'].includes(url.pathname) && !hasRoleSession(req, 'organizer')) {
     return sendJson(res, 401, {ok:false,error:'Organizer login required.'});
   }
   if (req.method === 'POST' && url.pathname === '/api/live-theme' && !isAuthenticated(req)) {
@@ -2773,6 +2777,106 @@ async function handle(req, res) {
         return sendJson(res, 200, {ok:true,accepted:true,revision:entry.revision,updatedAt:entry.updatedAt,unchanged:JSON.stringify(entry.state)===JSON.stringify(snapshot)});
       });
     } catch (err) { return sendJson(res, err.statusCode || 500, {ok:false,error:err.statusCode===413?'Payload too large':err.message||'Unable to save organizer queue state'}); }
+  }
+
+  // End a live session from the server's latest authoritative queue snapshot.
+  // This is deliberately separate from Registered Player Cloud archival so a
+  // slow/conflicted cloud-record upload cannot prevent the live queue ending.
+  if (url.pathname === '/api/end-session' && req.method === 'POST') {
+    try {
+      const auth = getAuthSession(req);
+      const organizerId = auth?.role === 'organizer' ? String(auth.organizerId || '') : '';
+      if (!organizerId) return sendJson(res,401,{ok:false,error:'Organizer login required.'});
+      const body = await readBody(req,16 * 1024);
+      const requestedSessionId = String(body?.sessionId || '').trim().slice(0,160);
+      if (!requestedSessionId) return sendJson(res,400,{ok:false,error:'A live session ID is required to end this session.'});
+      const requestedEnd = body?.endedAt ? new Date(String(body.endedAt)) : new Date();
+      if (!Number.isFinite(requestedEnd.getTime())) return sendJson(res,400,{ok:false,error:'Invalid session end time.'});
+      const endedAt = requestedEnd.toISOString();
+
+      return await withOrganizerAppStateWriteLock(organizerId, async () => {
+        const currentEntry = getOrganizerAppEntry(organizerId);
+        const currentState = currentEntry?.state;
+        const currentSessionId = getSessionId(currentState);
+
+        // Make retries idempotent. A second device may already have ended the
+        // same session and received the server event before this request lands.
+        if (isEndedSessionState(currentState) && currentSessionId === requestedSessionId) {
+          return sendJson(res,200,{ok:true,accepted:true,alreadyEnded:true,revision:currentEntry.revision,updatedAt:currentEntry.updatedAt,state:currentState,clientId:currentEntry.clientId || 'end-session'});
+        }
+
+        // Never let a delayed End Session click close a different/newer live
+        // session that was started on another device.
+        if (!currentState || currentState.sessionActive !== true || (currentSessionId && currentSessionId !== requestedSessionId)) {
+          return sendJson(res,409,{ok:false,conflict:true,error:'The live session changed on another device. Refresh Queueing and check the current session.',revision:currentEntry.revision || 0,updatedAt:currentEntry.updatedAt || null,state:currentState || null,clientId:currentEntry.clientId || null});
+        }
+
+        const terminalState = withoutOpgFields(JSON.parse(JSON.stringify(currentState)));
+        terminalState.sessionId = requestedSessionId;
+        terminalState.players = [];
+        terminalState.left = [];
+        terminalState.queue = [];
+        terminalState.lockedPartners = [];
+        terminalState.courts = [];
+        terminalState.logs = [];
+        terminalState.nextPlayer = 1;
+        terminalState.nextCourt = 1;
+        terminalState.nextWaitingCourt = 1;
+        terminalState.nextLog = 1;
+        terminalState.sessionMetrics = {cloudCheckins:0,newRegistered:0};
+        terminalState.sessionActive = false;
+        terminalState.sessionEndedAt = endedAt;
+        terminalState.eventRules = {target:11,winBy:1,type:'Doubles'};
+        terminalState.sessionName = 'Open Play — Oct 6, 2026';
+        terminalState.duprMatch = false;
+        terminalState.duprLocation = '';
+        terminalState.duprLocationCoordinates = null;
+        terminalState.duprLabelsEnabled = true;
+        terminalState.recordScores = false;
+        terminalState.matchingMode = 'balanced';
+        terminalState.winnersLosersNextGroup = 'winners';
+
+        // Preserve the complete server-known attendee roster before clearing
+        // the live arrays. Failure to update the separate attendance mirror is
+        // logged but must not leave the live queue stuck in an active state.
+        try {
+          const attendance = getOrganizerAttendance(organizerId);
+          const bucket = getAttendanceBucket(attendance,requestedSessionId,[]);
+          if (mergeAttendanceRoster(bucket,appStateAttendanceRoster(currentState))) {
+            await saveOrganizerAttendance(organizerId,attendance);
+          }
+        } catch (attendanceError) {
+          console.warn('End Session: attendance archive will need repair:',attendanceError?.message || attendanceError);
+        }
+
+        const entry = {
+          revision:(Number(currentEntry.revision) || 0) + 1,
+          updatedAt:new Date().toISOString(),
+          clientId:'end-session',
+          state:terminalState
+        };
+        try {
+          await saveOrganizerAppState(organizerId,entry);
+        } catch (saveError) {
+          organizerAppStates.set(organizerId,currentEntry);
+          throw saveError;
+        }
+
+        const transitionLiveState = makeSessionTransitionLiveSnapshot(terminalState,getOrganizerLiveState(organizerId),entry.updatedAt);
+        try {
+          await saveOrganizerLiveState(organizerId,transitionLiveState);
+          broadcast(transitionLiveState,organizerId);
+        } catch (liveSaveError) {
+          console.warn('End Session: Live View snapshot will refresh on its next update:',liveSaveError?.message || liveSaveError);
+        }
+        if (getOrganizerAppEntry(organizerId).revision === entry.revision) {
+          broadcastNamedEvent('app-state',{revision:entry.revision,updatedAt:entry.updatedAt,clientId:entry.clientId,state:entry.state,organizerId},organizerId);
+        }
+        return sendJson(res,200,{ok:true,accepted:true,revision:entry.revision,updatedAt:entry.updatedAt,state:terminalState,clientId:entry.clientId});
+      });
+    } catch (err) {
+      return sendJson(res,err.statusCode || 500,{ok:false,error:err.statusCode===413?'Payload too large':err.message || 'Unable to end the live session.'});
+    }
   }
 
   // Registered Player Cloud is stored on the server, not in each browser only.
