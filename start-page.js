@@ -10,6 +10,7 @@
   const $ = id => document.getElementById(id);
 
   let currentState = null;
+  let activeSessions = [];
   let sharedStateRevision = 0;
   let stateCheckComplete = false;
   let isNavigating = false;
@@ -1235,7 +1236,7 @@
       field.classList.add('is-required');
     }
     if (input) {
-      input.disabled = hasExistingQueue(currentState);
+      input.disabled = activeSessions.length >= 2;
       input.required = true;
       input.setAttribute('aria-required', 'true');
       if (getSelectedLocationCoordinates()) input.setCustomValidity('');
@@ -1248,7 +1249,7 @@
     if (!recordToggle) return;
 
     const duprEnabled = !!duprToggle?.checked;
-    const existing = hasExistingQueue(currentState);
+    const atSessionLimit = activeSessions.length >= 2;
     if (duprEnabled) recordToggle.checked = true;
 
     recordToggle.required = duprEnabled;
@@ -1256,7 +1257,7 @@
     recordToggle.setAttribute('aria-label', duprEnabled
       ? 'Record game scores (required for DUPR matches)'
       : 'Record game scores');
-    recordToggle.disabled = existing || duprEnabled || recordToggle.dataset.originallyDisabled === 'true';
+    recordToggle.disabled = atSessionLimit || duprEnabled || recordToggle.dataset.originallyDisabled === 'true';
     recordToggle.setAttribute('aria-disabled', String(recordToggle.disabled));
 
     const row = recordToggle.closest('.record-results-toggle-row');
@@ -1278,39 +1279,59 @@
     if (toggle) toggle.setAttribute('aria-label', enabled ? 'DUPR ON — show labels in Queueing' : 'DUPR OFF — hide labels in Queueing');
   }
 
-  function applyQueueAvailability() {
-    const existing = hasExistingQueue(currentState);
-    $('liveQueueStartScreen')?.classList.toggle('has-existing-live-queue', existing);
-    $('existingLiveQueueCard')?.classList.toggle('hidden', !existing);
-    $('existingLiveQueueStats')?.classList.toggle('hidden', !existing);
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
+      '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+    }[character]));
+  }
 
-    if (existing) {
-      $('existingLiveQueueName').textContent = String(currentState.sessionName || 'Existing live queue');
-      $('existingLiveQueuePlayersCount').textContent = String(Array.isArray(currentState.queue) ? currentState.queue.length : 0);
-      $('existingLiveQueueCourtsCount').textContent = String(Array.isArray(currentState.courts) ? currentState.courts.filter(court => !court.waitingOnly).length : 0);
-      $('existingLiveQueueMatchesCount').textContent = String(Array.isArray(currentState.logs) ? currentState.logs.length : 0);
-      $('liveQueueStartSubtitle').textContent = 'An existing live queue is ready. Continue it to keep managing the same session.';
-      if ($('liveQueueSessionName')) {
-        $('liveQueueSessionName').value = String(currentState.sessionName || '(NON DUPR MATCH) Open Play');
-        $('liveQueueSessionName').disabled = true;
-      }
-      if ($('liveQueueRecordResults')) $('liveQueueRecordResults').checked = !!currentState.recordScores;
-      if ($('liveQueueDupr')) $('liveQueueDupr').checked = !!currentState.duprMatch;
-      if ($('liveQueueDuprLocation')) $('liveQueueDuprLocation').value = String(currentState.duprLocation || '');
-      setSelectedLocationCoordinates(currentState.duprLocationCoordinates || currentState.locationCoordinates || null);
-      if ($('liveQueueDuprLabels')) $('liveQueueDuprLabels').checked = currentState.duprLabelsEnabled !== false;
-      syncDuprLabelToggleText();
-      syncDuprLocationVisibility();
-      renderSessionNamePreview();
+  function renderActiveSessions() {
+    const card = $('existingLiveQueueCard');
+    const list = $('existingLiveQueueSessionsList');
+    const count = $('activeLiveSessionCount');
+    const sessions = Array.isArray(activeSessions) ? activeSessions.slice(0, 2) : [];
+    card?.classList.toggle('hidden', sessions.length === 0);
+    if (count) count.textContent = `${sessions.length} of 2 active`;
+    if (!list) return;
+    list.innerHTML = sessions.map((session, index) => {
+      const sessionId = String(session.sessionId || '').trim();
+      const name = escapeHtml(session.sessionName || `Live Queue ${index + 1}`);
+      const players = Math.max(0, Number(session.playerCount) || 0);
+      const courts = Math.max(0, Number(session.courtCount) || 0);
+      const matches = Math.max(0, Number(session.matchCount) || 0);
+      return `<div class="active-live-session-row">
+        <div class="active-live-session-copy">
+          <strong>${name}</strong>
+          <span>${players} players in queue · ${courts} courts · ${matches} matches</span>
+        </div>
+        <button type="button" class="active-live-session-continue" data-session-id="${escapeHtml(sessionId)}" ${!sessionId || isNavigating ? 'disabled' : ''}>Continue</button>
+      </div>`;
+    }).join('');
+  }
+
+  function applyQueueAvailability() {
+    const activeCount = activeSessions.length;
+    const atSessionLimit = activeCount >= 2;
+    const sessionsCard = $('existingLiveQueueCard');
+    $('liveQueueStartScreen')?.classList.toggle('has-existing-live-queue', false);
+    $('liveQueueStartScreen')?.classList.toggle('has-active-live-sessions', activeCount > 0);
+    $('liveQueueStartScreen')?.classList.toggle('at-session-limit', atSessionLimit);
+    if (sessionsCard) sessionsCard.classList.toggle('hidden', activeCount === 0);
+    renderActiveSessions();
+
+    if (atSessionLimit) {
+      $('liveQueueStartSubtitle').textContent = 'Maximum reached: 2 live sessions are active. Continue either session below, or end one before creating another.';
+    } else if (activeCount === 1) {
+      $('liveQueueStartSubtitle').textContent = 'One live session is active. You can create one more session without affecting the existing one.';
     } else {
       $('liveQueueStartSubtitle').textContent = 'Create a live queue session before entering the queueing workspace.';
-      if ($('liveQueueSessionName')) $('liveQueueSessionName').disabled = false;
     }
 
+    if ($('liveQueueSessionName')) $('liveQueueSessionName').disabled = atSessionLimit;
     syncDuprLabelToggleText();
     syncDuprLocationVisibility();
     document.querySelectorAll('#liveQueueMatchType button, #liveQueueWinBy button, #liveQueueGameMode button, #liveQueueMatchingMode button, #liveQueueStartScreen .live-queue-toggle-row input').forEach(control => {
-      control.disabled = existing || control.dataset.originallyDisabled === 'true';
+      control.disabled = atSessionLimit || control.dataset.originallyDisabled === 'true';
       control.setAttribute('aria-disabled', control.disabled ? 'true' : 'false');
     });
     syncDuprRecordingResults();
@@ -1318,14 +1339,11 @@
     if (recordResults) recordResults.setAttribute('aria-disabled', recordResults.disabled ? 'true' : 'false');
     const create = $('createLiveQueueBtn');
     if (create) {
-      create.disabled = !stateCheckComplete || existing || isNavigating;
+      create.disabled = !stateCheckComplete || atSessionLimit || isNavigating;
       create.setAttribute('aria-disabled', create.disabled ? 'true' : 'false');
+      create.title = atSessionLimit ? 'Two live sessions are already active' : '';
     }
-    const continueButton = $('continueLiveQueueBtn');
-    if (continueButton) {
-      continueButton.classList.toggle('hidden', !existing);
-      continueButton.disabled = !existing || isNavigating;
-    }
+    renderActiveSessions();
   }
 
   async function refreshSharedState() {
@@ -1335,9 +1353,16 @@
 
     if (location.protocol === 'http:' || location.protocol === 'https:') {
       try {
-        const response = await fetch(`/api/app-state?_=${Date.now()}`, { cache: 'no-store' });
-        if (response.ok) {
-          const payload = await response.json();
+        const [sessionsResponse, stateResponse] = await Promise.all([
+          fetch(`/api/active-sessions?_=${Date.now()}`, { cache: 'no-store' }),
+          fetch(`/api/app-state?_=${Date.now()}`, { cache: 'no-store' })
+        ]);
+        if (sessionsResponse.ok) {
+          const sessionsPayload = await sessionsResponse.json();
+          activeSessions = Array.isArray(sessionsPayload.sessions) ? sessionsPayload.sessions.slice(0, 2) : [];
+        }
+        if (stateResponse.ok) {
+          const payload = await stateResponse.json();
           if (Number(payload && payload.revision) > sharedStateRevision) sharedStateRevision = Number(payload.revision) || sharedStateRevision;
           if (payload && payload.state && typeof payload.state === 'object') {
             const sessionChanged = sessionIdentityDiffers(payload.state, localState);
@@ -1354,41 +1379,34 @@
           }
         }
       } catch (_) {
-        // Fall back to this browser's saved state if the shared server is offline.
+        // Retain cached state and the most recent active-session list if offline.
       }
+    } else if (hasExistingQueue(localState)) {
+      const localSessionId = sessionId(localState);
+      activeSessions = localSessionId ? [{
+        sessionId:localSessionId,
+        sessionName:String(localState.sessionName || 'Live Queue'),
+        playerCount:Array.isArray(localState.queue) ? localState.queue.length : 0,
+        courtCount:Array.isArray(localState.courts) ? localState.courts.filter(court => !court.waitingOnly).length : 0,
+        matchCount:Array.isArray(localState.logs) ? localState.logs.length : 0
+      }] : [];
     }
 
     stateCheckComplete = true;
     applyQueueAvailability();
-    if (!hasExistingQueue(currentState)) syncSessionName();
+    if (!activeSessions.length) syncSessionName();
   }
 
   function startSharedStateStream() {
     if (!(location.protocol === 'http:' || location.protocol === 'https:') || typeof EventSource === 'undefined') return;
     try {
       sharedStateSource = new EventSource('/api/shared-events');
-      const source = sharedStateSource;
-      source.addEventListener('app-state', event => {
-        try {
-          const payload = JSON.parse(event.data || '{}');
-          const revision = Number(payload.revision) || 0;
-          if (revision && revision <= sharedStateRevision) return;
-          if (!payload.state || typeof payload.state !== 'object') return;
-          if (revision) sharedStateRevision = revision;
-          const localState = readLocalState();
-          const sessionChanged = sessionIdentityDiffers(payload.state, currentState || localState);
-          const remoteIsTerminal = isEndedSession(payload.state);
-          const localIsTerminal = isEndedSession(currentState || localState);
-          if (!sessionChanged && !remoteIsTerminal && !localIsTerminal && readLocalPendingIsNewer(payload.updatedAt)) return;
-          currentState = payload.state;
-          stateCheckComplete = true;
-          if (sessionChanged || remoteIsTerminal || localIsTerminal) persistRemoteState(currentState, payload.updatedAt);
-          applyQueueAvailability();
-          if (!hasExistingQueue(currentState)) syncSessionName();
-        } catch (_) {}
+      sharedStateSource.addEventListener('app-state', () => {
+        refreshSharedState().catch(() => {});
       });
-      source.onerror = () => {
-        // EventSource reconnects automatically; the existing polling remains as fallback.
+      sharedStateSource.addEventListener('cloud-records', () => {});
+      sharedStateSource.onerror = () => {
+        // EventSource reconnects automatically; polling remains as fallback.
       };
     } catch (_) {}
   }
@@ -1409,8 +1427,15 @@
     };
   }
 
+  function createStartSessionId() {
+    const unique = window.crypto && typeof window.crypto.randomUUID === 'function'
+      ? window.crypto.randomUUID()
+      : `${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+    return `session-${Date.now()}-${unique}`;
+  }
+
   async function createQueue() {
-    if (isNavigating || !stateCheckComplete || hasExistingQueue(currentState)) return;
+    if (isNavigating || !stateCheckComplete || activeSessions.length >= 2) return;
 
     // Every session needs a selected Philippines map pin, whether DUPR is on or off.
     const duprLocationInput = $('liveQueueDuprLocation');
@@ -1432,27 +1457,26 @@
     isNavigating = true;
     applyQueueAvailability();
 
-    // Recheck shared state immediately before creating so another device's session is not overwritten.
+    // Recheck the server's active-session count before opening a new isolated queue.
     await refreshSharedState();
-    if (hasExistingQueue(currentState)) {
-      applyQueueAvailability();
+    if (activeSessions.length >= 2) {
       isNavigating = false;
       applyQueueAvailability();
       return;
     }
 
     const config = collectStartConfig();
+    config.sessionId = createStartSessionId();
     try {
       sessionStorage.setItem(PENDING_START_CONFIG_KEY, JSON.stringify(config));
       sessionStorage.setItem('liveQueueView', 'workspace');
     } catch (_) {
-      // sessionStorage is normally available for same-tab navigation; if blocked, don't lose the user's configuration silently.
       isNavigating = false;
       applyQueueAvailability();
       window.alert('Your browser blocked session storage, so the queue could not be opened. Please allow site storage and try again.');
       return;
     }
-    window.location.assign('/queueing?create=1');
+    window.location.assign(`/queueing?create=1&session=${encodeURIComponent(config.sessionId)}`);
   }
 
   document.querySelectorAll('#liveQueueMatchType .live-queue-choice').forEach(button => button.addEventListener('click', () => {
@@ -1515,10 +1539,13 @@
     }
   });
   $('createLiveQueueBtn')?.addEventListener('click', createQueue);
-  $('continueLiveQueueBtn')?.addEventListener('click', () => {
-    if (!hasExistingQueue(currentState) || isNavigating) return;
+  $('existingLiveQueueSessionsList')?.addEventListener('click', event => {
+    const button = event.target.closest('[data-session-id]');
+    const targetSessionId = String(button?.dataset.sessionId || '').trim();
+    if (!targetSessionId || button.disabled || isNavigating) return;
     isNavigating = true;
-    window.location.assign('/queueing');
+    applyQueueAvailability();
+    window.location.assign(`/queueing?session=${encodeURIComponent(targetSessionId)}`);
   });
 
   syncSessionName();
@@ -1528,8 +1555,11 @@
   refreshSharedState().catch(() => {
     stateCheckComplete = true;
     currentState = readLocalState();
+    if (hasExistingQueue(currentState) && !activeSessions.length && sessionId(currentState)) {
+      activeSessions = [{sessionId:sessionId(currentState),sessionName:currentState.sessionName,playerCount:Array.isArray(currentState.queue)?currentState.queue.length:0,courtCount:Array.isArray(currentState.courts)?currentState.courts.filter(court=>!court.waitingOnly).length:0,matchCount:Array.isArray(currentState.logs)?currentState.logs.length:0}];
+    }
     applyQueueAvailability();
-    if (!hasExistingQueue(currentState)) syncSessionName();
+    if (!activeSessions.length) syncSessionName();
   });
 
   startSharedStateStream();

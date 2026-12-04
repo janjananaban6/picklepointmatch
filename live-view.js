@@ -4,12 +4,14 @@
   const livePagePathSlug = livePagePathMatch ? decodeURIComponent(livePagePathMatch[1]) : '';
   const livePageQueryScope = String(new URLSearchParams(window.location.search).get('organizer') || '').trim();
   const organizerScope = livePageQueryScope || livePagePathSlug;
-  const LIVE_VIEW_STORAGE_KEY = `picklepoint_live_view_state_v1${organizerScope ? '_' + organizerScope.replace(/[^a-zA-Z0-9_-]/g,'') : ''}`;
+  const livePageSessionId = String(new URLSearchParams(window.location.search).get('session') || '').trim();
+  const sessionStorageSuffix = livePageSessionId ? '_' + livePageSessionId.replace(/[^a-zA-Z0-9_-]/g,'') : '';
+  const LIVE_VIEW_STORAGE_KEY = `picklepoint_live_view_state_v1${organizerScope ? '_' + organizerScope.replace(/[^a-zA-Z0-9_-]/g,'') : ''}${sessionStorageSuffix}`;
   // Resolve the public organizer scope from the first successful snapshot when
   // the page is opened without an explicit organizer query parameter.
   let resolvedOrganizerId = organizerScope;
-  const LIVE_CHANNEL_NAME = `pickle-point-match-live-view${organizerScope ? '-' + organizerScope.replace(/[^a-zA-Z0-9_-]/g,'') : ''}`;
-  function scopedApiUrl(path, params = {}) { const url = new URL(path, window.location.origin); const scope = resolvedOrganizerId || organizerScope; if (scope) url.searchParams.set('organizer',scope); Object.entries(params).forEach(([key,value])=>url.searchParams.set(key,String(value))); return url.pathname+url.search; }
+  const LIVE_CHANNEL_NAME = `pickle-point-match-live-view${organizerScope ? '-' + organizerScope.replace(/[^a-zA-Z0-9_-]/g,'') : ''}${sessionStorageSuffix ? '-' + sessionStorageSuffix.slice(1) : ''}`;
+  function scopedApiUrl(path, params = {}) { const url = new URL(path, window.location.origin); const scope = resolvedOrganizerId || organizerScope; if (scope) url.searchParams.set('organizer',scope); if (livePageSessionId) url.searchParams.set('session',livePageSessionId); Object.entries(params).forEach(([key,value])=>url.searchParams.set(key,String(value))); return url.pathname+url.search; }
   const THEME_STORAGE_KEY = 'picklepoint_live_view_theme_v2';
   // Respect an existing device choice; otherwise start in the light palette.
   let hadLocalThemePreference = false;

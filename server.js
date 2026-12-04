@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 
 const ROOT = __dirname;
-const APP_BUILD_VERSION = 'ppm-queueing-premium-fonts-inline-20261203-v2';
+const APP_BUILD_VERSION = 'ppm-two-live-sessions-security-hardening-20261204-v3';
 const SESSION_IMPORT_API_PATH = '/api/organizer-dashboard/sessions/import';
 const DATA_DIR = process.env.PICKLE_DATA_DIR ? path.resolve(process.env.PICKLE_DATA_DIR) : path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'live-state.json');
@@ -52,8 +52,10 @@ let sharedCloudPersistenceQueue = Promise.resolve();
 let liveTheme = 'light';
 const subscribers = new Set();
 const liveSubscriberScopes = new Map();
+const liveSubscriberSessionScopes = new Map();
 const sharedSubscribers = new Set();
 const sharedSubscriberScopes = new Map();
+const sharedSubscriberSessionScopes = new Map();
 const sharedSubscriberPublic = new Map();
 const requestRateBuckets = new Map();
 let rateLimiterOperations = 0;
@@ -63,6 +65,7 @@ let registeredCourtsDirectory = [];
 let nextClubIdSequence = 1;
 const organizerAppStates = new Map();
 const organizerLiveStates = new Map();
+const MAX_ACTIVE_LIVE_SESSIONS = 2;
 const organizerAttendanceRecords = new Map();
 // Serialize queue-state writes per organizer. Registration-page commits and
 // normal queue autosaves must not both read the same revision and overwrite
@@ -463,9 +466,9 @@ function organizerLiveProfileStatsFor(organizerId) {
   const recordedMatchCount = allLogs.filter(log =>
     String(log?.organizerId || '') === organizerId || (log?.sessionId && sessionIds.has(String(log.sessionId)))
   ).length;
-  const appState = getOrganizerAppEntry(organizerId)?.state;
-  const liveSessionId = appState?.sessionActive === true && !isEndedSessionState(appState) ? getSessionId(appState) : '';
-  const sessionCount = sessions.length + (liveSessionId && !sessionIds.has(liveSessionId) ? 1 : 0);
+  const activeLiveEntries = activeOrganizerAppSessions(organizerId);
+  const liveSessionIds = activeLiveEntries.map(entry => getSessionId(entry.state)).filter(Boolean);
+  const sessionCount = sessions.length + liveSessionIds.filter(sessionId => !sessionIds.has(sessionId)).length;
   return {registeredPlayerCount, recordedMatchCount, sessionCount};
 }
 function organizerPublicRecord(account) {
@@ -523,8 +526,53 @@ function resolveOrganizerId(req, url, body = null, allowDefault = false) {
   return null;
 }
 function defaultAppEntry() { return {revision:0,updatedAt:null,clientId:null,state:null}; }
-function getOrganizerAppEntry(id) { return id ? (organizerAppStates.get(id) || defaultAppEntry()) : {revision:sharedAppRevision,updatedAt:sharedAppUpdatedAt,clientId:sharedAppClientId,state:sharedAppState}; }
-function getOrganizerLiveState(id) { return id ? (organizerLiveStates.get(id) || null) : latestState; }
+function getOrganizerAppEntry(id, requestedSessionId = '') {
+  if (!id) return {revision:sharedAppRevision,updatedAt:sharedAppUpdatedAt,clientId:sharedAppClientId,state:sharedAppState};
+  const primary = organizerAppStates.get(id) || defaultAppEntry();
+  const sessionId = String(requestedSessionId || '').trim();
+  if (!sessionId || getSessionId(primary.state) === sessionId) return primary;
+  const scoped = primary.sessionEntries && primary.sessionEntries[sessionId];
+  return scoped && typeof scoped === 'object' ? scoped : defaultAppEntry();
+}
+function buildOrganizerAppStorageEntry(id, entry, requestedSessionId = '') {
+  const primary = organizerAppStates.get(id) || defaultAppEntry();
+  const sessionId = String(requestedSessionId || getSessionId(entry?.state) || '').trim();
+  if (!primary.state || !sessionId || getSessionId(primary.state) === sessionId) {
+    return {...entry,sessionEntries:primary.sessionEntries && typeof primary.sessionEntries === 'object' ? primary.sessionEntries : {}};
+  }
+  return {...primary,sessionEntries:{...(primary.sessionEntries || {}),[sessionId]:entry}};
+}
+function activeOrganizerAppSessions(id) {
+  const primary = organizerAppStates.get(id) || defaultAppEntry();
+  const entries = [];
+  if (primary.state?.sessionActive === true && !isEndedSessionState(primary.state) && getSessionId(primary.state)) entries.push(primary);
+  for (const entry of Object.values(primary.sessionEntries || {})) {
+    if (entry?.state?.sessionActive === true && !isEndedSessionState(entry.state) && getSessionId(entry.state)) entries.push(entry);
+  }
+  return entries.sort((a,b) => String(a.updatedAt || '').localeCompare(String(b.updatedAt || '')));
+}
+function getOrganizerLiveState(id, requestedSessionId = '') {
+  if (!id) return latestState;
+  const primary = organizerLiveStates.get(id) || null;
+  const sessionId = String(requestedSessionId || '').trim();
+  if (!sessionId || String(primary?.sessionId || '') === sessionId) return primary;
+  const scoped = primary?.sessionEntries && primary.sessionEntries[sessionId];
+  return scoped && typeof scoped === 'object' ? scoped : null;
+}
+function publicLiveStateSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return snapshot;
+  if (!Object.prototype.hasOwnProperty.call(snapshot,'sessionEntries')) return snapshot;
+  const {sessionEntries: _sessionEntries, ...publicSnapshot} = snapshot;
+  return publicSnapshot;
+}
+function buildOrganizerLiveStorageEntry(id, snapshot, requestedSessionId = '') {
+  const primary = organizerLiveStates.get(id) || null;
+  const sessionId = String(requestedSessionId || getSessionId(snapshot) || '').trim();
+  if (!primary || !sessionId || String(primary.sessionId || '') === sessionId) {
+    return {...snapshot,sessionEntries:primary?.sessionEntries && typeof primary.sessionEntries === 'object' ? primary.sessionEntries : {}};
+  }
+  return {...primary,sessionEntries:{...(primary.sessionEntries || {}),[sessionId]:snapshot}};
+}
 function organizerDataPath(prefix, id) { return path.join(DATA_DIR, `${prefix}-${String(id).replace(/[^a-zA-Z0-9_-]/g, '')}.json`); }
 function defaultOrganizerAttendance() { return {sessions:{}}; }
 function getOrganizerAttendance(id) {
@@ -698,9 +746,11 @@ function sessionLogAttendanceRoster(logs, sessionId) {
   }
   return roster;
 }
-async function saveOrganizerAppState(id, entry) {
-  organizerAppStates.set(id, entry);
-  await saveStoredBatch([{key:`app-state:${id}`,filePath:organizerDataPath('app-state',id),value:entry}]);
+async function saveOrganizerAppState(id, entry, requestedSessionId = '') {
+  const storedEntry = buildOrganizerAppStorageEntry(id, entry, requestedSessionId);
+  organizerAppStates.set(id, storedEntry);
+  await saveStoredBatch([{key:`app-state:${id}`,filePath:organizerDataPath('app-state',id),value:storedEntry}]);
+  return getOrganizerAppEntry(id, requestedSessionId || getSessionId(entry?.state));
 }
 function registeredCloudIdOf(player) {
   return String(player?.registeredCloudId || player?.registrationCloudId || '').trim();
@@ -820,9 +870,11 @@ function mergeRegisteredQueuePlayersIntoSnapshot(incomingState, currentState) {
   merged.nextPlayer = Math.max(Number(merged.nextPlayer) || 1, Number(currentState.nextPlayer) || 1, maxPlayerId + 1);
   return changed ? merged : null;
 }
-async function saveOrganizerLiveState(id, snapshot) {
-  organizerLiveStates.set(id, snapshot);
-  await saveStoredBatch([{key:`live-state:${id}`,filePath:organizerDataPath('live-state',id),value:snapshot}]);
+async function saveOrganizerLiveState(id, snapshot, requestedSessionId = '') {
+  const storedSnapshot = buildOrganizerLiveStorageEntry(id, snapshot, requestedSessionId);
+  organizerLiveStates.set(id, storedSnapshot);
+  await saveStoredBatch([{key:`live-state:${id}`,filePath:organizerDataPath('live-state',id),value:storedSnapshot}]);
+  return getOrganizerLiveState(id, requestedSessionId || getSessionId(snapshot));
 }
 async function deleteStoredKey(key, filePath) {
   if (dbPool) await dbPool.query('DELETE FROM pickle_point_storage WHERE storage_key = $1', [key]);
@@ -1243,6 +1295,26 @@ function sameOriginRequest(req) {
   const expectedProtocol = forwardedProto || (req.socket?.encrypted ? 'https' : 'http');
   return parsed.protocol === `${expectedProtocol}:`;
 }
+// Public DUPR registration lookup is needed by the QR check-in flow, but it
+// must only be callable by a page loaded from this exact origin. Prefer browser
+// Fetch Metadata, then fall back to Origin or Referer for older mobile browsers.
+// This is a cross-site request defense, not proof of the player's identity.
+function sameOriginBrowserRequest(req) {
+  const fetchSite = String(req.headers['sec-fetch-site'] || '').trim().toLowerCase();
+  const origin = String(req.headers.origin || '').trim();
+  if (fetchSite) return fetchSite === 'same-origin' && (!origin || sameOriginRequest(req));
+  if (origin) return sameOriginRequest(req);
+  const referer = String(req.headers.referer || '').trim();
+  if (!referer) return false;
+  let parsed;
+  try { parsed = new URL(referer); } catch (_) { return false; }
+  const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim();
+  const requestHost = String(forwardedHost || req.headers.host || '').trim();
+  if (!requestHost || parsed.host.toLowerCase() !== requestHost.toLowerCase()) return false;
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  const expectedProtocol = forwardedProto || (req.socket?.encrypted ? 'https' : 'http');
+  return parsed.protocol === `${expectedProtocol}:`;
+}
 function isDuprRegistrationSessionState(state) {
   const sessionName = String(state?.sessionName || '').trim();
   // The explicit NON DUPR marker must override an older saved DUPR flag.
@@ -1253,7 +1325,7 @@ function canExposeRegistrationDuprDetails(organizerId, requestedSessionId) {
   if (!organizerId || !requestedSessionId) return false;
   const status = getOrganizerRegistrationSessionStatus(organizerId, requestedSessionId);
   if (!status.active) return false;
-  return isDuprRegistrationSessionState(getOrganizerAppEntry(organizerId)?.state);
+  return isDuprRegistrationSessionState(getOrganizerAppEntry(organizerId, requestedSessionId)?.state);
 }
 function registeredCloudDuprId(player) {
   const value = [player?.duprId, player?.duprID, player?.dupr_id, player?.dupr]
@@ -1812,7 +1884,7 @@ function isEndedSessionState(state) {
   return !!(state && state.sessionActive === false && state.sessionEndedAt);
 }
 function getOrganizerRegistrationSessionStatus(organizerId, expectedSessionId = '') {
-  const appState = getOrganizerAppEntry(organizerId).state;
+  const appState = getOrganizerAppEntry(organizerId, expectedSessionId).state;
   const sessionId = getSessionId(appState);
   const sessionActive = !!(appState && appState.sessionActive === true && sessionId && !isEndedSessionState(appState));
   const sessionMismatch = sessionActive && !!expectedSessionId && String(expectedSessionId) !== sessionId;
@@ -1976,9 +2048,9 @@ function enrichLiveStateAvatars(state) {
 // The organizer app state is the source of truth for lock-in pairs. Rebuild
 // partner labels for both the public queue and ranking instead of relying on
 // the browser's published snapshot, whose allowlisted queue fields omit them.
-function enrichLiveStateLockedPartners(liveState, organizerId) {
+function enrichLiveStateLockedPartners(liveState, organizerId, requestedSessionId = '') {
   if (!liveState || typeof liveState !== 'object') return liveState;
-  const appState = getOrganizerAppEntry(organizerId)?.state;
+  const appState = getOrganizerAppEntry(organizerId, requestedSessionId || getSessionId(liveState))?.state;
   if (!appState || !Array.isArray(appState.lockedPartners)) return liveState;
 
   const roster = [
@@ -2050,21 +2122,29 @@ function normalizeTimestamp(value) {
   }
   return null;
 }
-function broadcast(snapshot = latestState, organizerId = null) {
+function broadcast(snapshot = latestState, organizerId = null, requestedSessionId = '') {
   if (!snapshot) return;
   // The initial GET endpoint already enriched old snapshots. Keep the SSE path
   // identical; otherwise a raw event arriving after the GET strips avatarId and
   // makes Live View revert from profile images to initials.
-  const publishedSnapshot = enrichLiveStateAvatars(enrichLiveStateLockedPartners(snapshot, organizerId));
+  const sessionId = String(requestedSessionId || getSessionId(snapshot) || '').trim();
+  const publishedSnapshot = enrichLiveStateAvatars(enrichLiveStateLockedPartners(publicLiveStateSnapshot(snapshot), organizerId, sessionId));
   const packet = `event: live-state\ndata: ${JSON.stringify(publishedSnapshot)}\n\n`;
   for (const res of subscribers) {
     if ((liveSubscriberScopes.get(res) || null) !== (organizerId || null)) continue;
-    try { res.write(packet); } catch (_) { subscribers.delete(res); liveSubscriberScopes.delete(res); }
+    const subscribedSessionId = String(liveSubscriberSessionScopes.get(res) || '').trim();
+    if (subscribedSessionId && subscribedSessionId !== sessionId) continue;
+    try { res.write(packet); } catch (_) { subscribers.delete(res); liveSubscriberScopes.delete(res); liveSubscriberSessionScopes.delete(res); }
   }
 }
-function broadcastNamedEvent(eventName, payload, organizerId = null) {
+function broadcastNamedEvent(eventName, payload, organizerId = null, requestedSessionId = '') {
+  const sessionId = String(requestedSessionId || payload?.state?.sessionId || '').trim();
   for (const res of sharedSubscribers) {
     if (['app-state','organizer-profile','session-attendance'].includes(eventName) && (sharedSubscriberScopes.get(res) || null) !== (organizerId || null)) continue;
+    if (eventName === 'app-state') {
+      const subscribedSessionId = String(sharedSubscriberSessionScopes.get(res) || '').trim();
+      if (subscribedSessionId && subscribedSessionId !== sessionId) continue;
+    }
     // Attendance-change notices contain no player data and are only relevant to
     // the authenticated organizer dashboard, never public registration pages.
     if (eventName === 'session-attendance' && sharedSubscriberPublic.get(res) === true) continue;
@@ -2073,20 +2153,21 @@ function broadcastNamedEvent(eventName, payload, organizerId = null) {
     try { res.write(packet); } catch (_) {
       sharedSubscribers.delete(res);
       sharedSubscriberScopes.delete(res);
+      sharedSubscriberSessionScopes.delete(res);
       sharedSubscriberPublic.delete(res);
     }
   }
 }
 function broadcastTheme() {
   const packet = `event: live-theme\ndata: ${liveTheme}\n\n`;
-  for (const res of subscribers) { try { res.write(packet); } catch (_) { subscribers.delete(res); liveSubscriberScopes.delete(res); } }
+  for (const res of subscribers) { try { res.write(packet); } catch (_) { subscribers.delete(res); liveSubscriberScopes.delete(res); liveSubscriberSessionScopes.delete(res); } }
 }
 function broadcastOrganizerProfileUpdate(organizerId) {
   if (!organizerId) return;
   const packet = `event: organizer-profile\ndata: ${JSON.stringify({updatedAt:new Date().toISOString()})}\n\n`;
   for (const res of subscribers) {
     if ((liveSubscriberScopes.get(res) || null) !== organizerId) continue;
-    try { res.write(packet); } catch (_) { subscribers.delete(res); liveSubscriberScopes.delete(res); }
+    try { res.write(packet); } catch (_) { subscribers.delete(res); liveSubscriberScopes.delete(res); liveSubscriberSessionScopes.delete(res); }
   }
   broadcastNamedEvent('organizer-profile',{updatedAt:new Date().toISOString()},organizerId);
 }
@@ -2644,6 +2725,26 @@ async function handle(req, res) {
   });
   if (url.pathname === '/api/live-theme' && req.method === 'GET') return sendJson(res, 200, {ok:true,theme:liveTheme});
 
+  // List the organizer's currently active queue sessions. The server enforces
+  // the same two-session limit during writes, so simultaneous devices cannot
+  // create a third session by racing the start screen.
+  if (url.pathname === '/api/active-sessions' && req.method === 'GET') {
+    const auth = getAuthSession(req);
+    if (auth?.role !== 'organizer' || !auth.organizerId) return sendJson(res,401,{ok:false,error:'Organizer login required.'});
+    const sessions = activeOrganizerAppSessions(auth.organizerId).map(entry => {
+      const state = entry.state || {};
+      return {
+        sessionId:getSessionId(state),
+        sessionName:String(state.sessionName || 'Live Queue'),
+        updatedAt:entry.updatedAt || null,
+        playerCount:Array.isArray(state.queue) ? state.queue.length : 0,
+        courtCount:Array.isArray(state.courts) ? state.courts.filter(court => !court?.waitingOnly).length : 0,
+        matchCount:Array.isArray(state.logs) ? state.logs.length : 0
+      };
+    });
+    return sendJson(res,200,{ok:true,maxSessions:MAX_ACTIVE_LIVE_SESSIONS,activeCount:sessions.length,sessions});
+  }
+
   // Organizer app state is available to the signed-in organizer or through a
   // valid organizer-scoped registration link; generic public reads are blocked.
   if (url.pathname === '/api/app-state' && req.method === 'GET') {
@@ -2656,7 +2757,8 @@ async function handle(req, res) {
       : (hasRoleSession(req, 'organizer') ? auth?.organizerId : null);
     if (requestedScope && !organizerId) return sendJson(res,404,{ok:false,error:'Organizer account was not found or is inactive.'});
     if (!organizerId) return sendJson(res,401,{ok:false,error:'An organizer-specific registration link or organizer login is required.'});
-    const entry = getOrganizerAppEntry(organizerId);
+    const requestedSessionId = String(url.searchParams.get('session') || '').trim();
+    const entry = getOrganizerAppEntry(organizerId,requestedSessionId);
     const organizerAccount = accountById(organizerId);
     const state = requestedScope ? publicRegistrationAppState(entry.state) : entry.state;
     return sendJson(res, 200, {ok:true,revision:entry.revision,state,updatedAt:entry.updatedAt,clientId:entry.clientId||null,organizerId,organizerSlug:String(organizerAccount?.slug || ''),organizerLogo:organizerLogoFor(organizerAccount)});
@@ -2673,13 +2775,22 @@ async function handle(req, res) {
           !Array.isArray(incoming.queue) || !Array.isArray(incoming.courts) || !Array.isArray(incoming.logs)) {
         return sendJson(res, 400, {ok:false,error:'Invalid shared application state'});
       }
+      const requestedSessionId = String(url.searchParams.get('session') || body.sessionId || getSessionId(incoming) || '').trim().slice(0,160);
+      if (!requestedSessionId) return sendJson(res,400,{ok:false,error:'A session ID is required to save this live queue.'});
+      if (getSessionId(incoming) && getSessionId(incoming) !== requestedSessionId) {
+        return sendJson(res,409,{ok:false,conflict:true,staleSession:true,error:'This update belongs to a different live session.'});
+      }
       return await withOrganizerAppStateWriteLock(organizerId, async () => {
-        const currentEntry = getOrganizerAppEntry(organizerId);
+        const currentEntry = getOrganizerAppEntry(organizerId,requestedSessionId);
         if (body.onlyIfEmpty && currentEntry.state) {
           return sendJson(res, 200, {ok:true,accepted:false,unchanged:true,revision:currentEntry.revision,state:currentEntry.state,updatedAt:currentEntry.updatedAt});
         }
         let snapshot = withoutOpgFields(JSON.parse(JSON.stringify(incoming)));
-        snapshot.sessionId = getSessionId(snapshot) || null;
+        snapshot.sessionId = requestedSessionId;
+        const isNewActiveSession = snapshot.sessionActive === true && !isEndedSessionState(snapshot) && currentEntry.state?.sessionActive !== true;
+        if (isNewActiveSession && activeOrganizerAppSessions(organizerId).length >= MAX_ACTIVE_LIVE_SESSIONS) {
+          return sendJson(res,409,{ok:false,sessionLimit:true,maxSessions:MAX_ACTIVE_LIVE_SESSIONS,error:'Only 2 live sessions can be active at the same time. End one session before creating another.'});
+        }
         if (isStaleSessionWrite(currentEntry, snapshot, body)) {
           return sendJson(res, 409, {ok:false,conflict:true,staleSession:true,error:'This update belongs to an older session',revision:currentEntry.revision,state:currentEntry.state,updatedAt:currentEntry.updatedAt,clientId:currentEntry.clientId||null});
         }
@@ -2689,14 +2800,9 @@ async function handle(req, res) {
         // A registration QR writes directly to the organizer queue. If an older
         // queue autosave arrives after that commit, merge the registration into
         // the stale snapshot instead of returning a conflict that older clients
-        // may retry by overwriting the new player. The lock above also closes
-        // the race where both requests previously read the same revision.
+        // may retry by overwriting the new player.
         let registrationSnapshotProtected = false;
         if (!body.onlyIfEmpty && !startsFreshSessionAfterEnd) {
-          // Some already-open queue tabs receive the registration event, advance
-          // their revision, then upload an older local snapshot. Revision checks
-          // alone cannot detect that echo because it now carries the latest
-          // revision. Protect this one immediate registration echo as well.
           if (currentEntry.clientId === 'registration-page' || currentEntry.clientId === 'registration-page-merge') {
             const immediateMerge = mergeRegisteredQueuePlayersIntoSnapshot(snapshot, currentEntry.state);
             if (immediateMerge) {
@@ -2715,10 +2821,7 @@ async function handle(req, res) {
           }
         }
         // Attendance is cumulative for the whole open-play session, not only
-        // the players who remain in the queue. Persist players + Left Players on
-        // every accepted shared-state update, before terminal cleanup clears the
-        // live arrays. Also capture the last accepted state when a device ends a
-        // session, so a stale or empty end-session snapshot cannot lose attendees.
+        // the players who remain in the queue. Persist it before terminal cleanup.
         const attendanceSessionId = getSessionId(snapshot);
         if (attendanceSessionId) {
           const attendance = getOrganizerAttendance(organizerId);
@@ -2726,21 +2829,16 @@ async function handle(req, res) {
           const rosterToMerge = [];
           const previousState = currentEntry.state;
           if (getSessionId(previousState) === attendanceSessionId &&
-              previousState?.sessionActive === true &&
-              !isEndedSessionState(previousState)) {
+              previousState?.sessionActive === true && !isEndedSessionState(previousState)) {
             rosterToMerge.push(...appStateAttendanceRoster(previousState));
           }
-          if (getSessionId(snapshot) === attendanceSessionId &&
-              (snapshot.sessionActive === true || isEndedSessionState(snapshot))) {
+          if (snapshot.sessionActive === true || isEndedSessionState(snapshot)) {
             rosterToMerge.push(...appStateAttendanceRoster(snapshot));
           }
-          if (mergeAttendanceRoster(bucket, rosterToMerge)) {
-            await saveOrganizerAttendance(organizerId, attendance);
-          }
+          if (mergeAttendanceRoster(bucket, rosterToMerge)) await saveOrganizerAttendance(organizerId, attendance);
         }
 
-        // A terminal end marker is authoritative. Never allow stale arrays to
-        // survive as an apparently active queue on another device.
+        // A terminal End Session write is authoritative for this session only.
         if (isEndedSessionState(snapshot)) {
           snapshot.players = [];
           snapshot.left = [];
@@ -2756,25 +2854,23 @@ async function handle(req, res) {
         }
         let entry = currentEntry;
         if (JSON.stringify(currentEntry.state) !== JSON.stringify(snapshot)) {
-          const previousSessionId = getSessionId(currentEntry.state);
-          entry = {revision:currentEntry.revision+1,updatedAt:new Date().toISOString(),clientId:registrationSnapshotProtected?'registration-page-merge':(String(body.clientId||'').slice(0,100)||null),state:snapshot};
-          await saveOrganizerAppState(organizerId,entry);
-          if (getOrganizerAppEntry(organizerId).revision === entry.revision) {
-            const nextSessionId = getSessionId(snapshot);
-            const sessionChanged = previousSessionId !== nextSessionId;
-            if (isEndedSessionState(snapshot) || sessionChanged) {
-              const transitionLiveState = makeSessionTransitionLiveSnapshot(snapshot, getOrganizerLiveState(organizerId), entry.updatedAt);
-              await saveOrganizerLiveState(organizerId, transitionLiveState);
-              if (getOrganizerAppEntry(organizerId).revision === entry.revision && getOrganizerLiveState(organizerId) === transitionLiveState) {
-                broadcast(transitionLiveState, organizerId);
+          entry = {revision:(Number(currentEntry.revision)||0)+1,updatedAt:new Date().toISOString(),clientId:registrationSnapshotProtected?'registration-page-merge':(String(body.clientId||'').slice(0,100)||null),state:snapshot};
+          await saveOrganizerAppState(organizerId,entry,requestedSessionId);
+          const savedEntry = getOrganizerAppEntry(organizerId,requestedSessionId);
+          if (savedEntry.revision === entry.revision) {
+            const sessionTransition = isEndedSessionState(snapshot) || !currentEntry.state;
+            if (sessionTransition) {
+              const transitionLiveState = makeSessionTransitionLiveSnapshot(snapshot,getOrganizerLiveState(organizerId,requestedSessionId),entry.updatedAt);
+              await saveOrganizerLiveState(organizerId,transitionLiveState,requestedSessionId);
+              if (getOrganizerAppEntry(organizerId,requestedSessionId).revision === entry.revision &&
+                  getOrganizerLiveState(organizerId,requestedSessionId) === transitionLiveState) {
+                broadcast(transitionLiveState,organizerId,requestedSessionId);
               }
             }
-            if (getOrganizerAppEntry(organizerId).revision === entry.revision) {
-              broadcastNamedEvent('app-state',{revision:entry.revision,updatedAt:entry.updatedAt,clientId:entry.clientId,state:entry.state,organizerId},organizerId);
-            }
+            broadcastNamedEvent('app-state',{revision:entry.revision,updatedAt:entry.updatedAt,clientId:entry.clientId,state:entry.state,organizerId},organizerId,requestedSessionId);
           }
         }
-        return sendJson(res, 200, {ok:true,accepted:true,revision:entry.revision,updatedAt:entry.updatedAt,unchanged:JSON.stringify(entry.state)===JSON.stringify(snapshot)});
+        return sendJson(res,200,{ok:true,accepted:true,revision:entry.revision,updatedAt:entry.updatedAt,unchanged:JSON.stringify(entry.state)===JSON.stringify(snapshot)});
       });
     } catch (err) { return sendJson(res, err.statusCode || 500, {ok:false,error:err.statusCode===413?'Payload too large':err.message||'Unable to save organizer queue state'}); }
   }
@@ -2795,7 +2891,7 @@ async function handle(req, res) {
       const endedAt = requestedEnd.toISOString();
 
       return await withOrganizerAppStateWriteLock(organizerId, async () => {
-        const currentEntry = getOrganizerAppEntry(organizerId);
+        const currentEntry = getOrganizerAppEntry(organizerId,requestedSessionId);
         const currentState = currentEntry?.state;
         const currentSessionId = getSessionId(currentState);
 
@@ -2856,21 +2952,22 @@ async function handle(req, res) {
           state:terminalState
         };
         try {
-          await saveOrganizerAppState(organizerId,entry);
+          await saveOrganizerAppState(organizerId,entry,requestedSessionId);
         } catch (saveError) {
-          organizerAppStates.set(organizerId,currentEntry);
+          const restoredStorage = buildOrganizerAppStorageEntry(organizerId,currentEntry,requestedSessionId);
+          organizerAppStates.set(organizerId,restoredStorage);
           throw saveError;
         }
 
-        const transitionLiveState = makeSessionTransitionLiveSnapshot(terminalState,getOrganizerLiveState(organizerId),entry.updatedAt);
+        const transitionLiveState = makeSessionTransitionLiveSnapshot(terminalState,getOrganizerLiveState(organizerId,requestedSessionId),entry.updatedAt);
         try {
-          await saveOrganizerLiveState(organizerId,transitionLiveState);
-          broadcast(transitionLiveState,organizerId);
+          await saveOrganizerLiveState(organizerId,transitionLiveState,requestedSessionId);
+          broadcast(transitionLiveState,organizerId,requestedSessionId);
         } catch (liveSaveError) {
           console.warn('End Session: Live View snapshot will refresh on its next update:',liveSaveError?.message || liveSaveError);
         }
-        if (getOrganizerAppEntry(organizerId).revision === entry.revision) {
-          broadcastNamedEvent('app-state',{revision:entry.revision,updatedAt:entry.updatedAt,clientId:entry.clientId,state:entry.state,organizerId},organizerId);
+        if (getOrganizerAppEntry(organizerId,requestedSessionId).revision === entry.revision) {
+          broadcastNamedEvent('app-state',{revision:entry.revision,updatedAt:entry.updatedAt,clientId:entry.clientId,state:entry.state,organizerId},organizerId,requestedSessionId);
         }
         return sendJson(res,200,{ok:true,accepted:true,revision:entry.revision,updatedAt:entry.updatedAt,state:terminalState,clientId:entry.clientId});
       });
@@ -2895,6 +2992,7 @@ async function handle(req, res) {
   // Return one player's DUPR details only after they select that player on a
   // registration page tied to the organizer's currently active DUPR session.
   if (url.pathname === '/api/registration-player-details' && req.method === 'GET') {
+    if (!sameOriginBrowserRequest(req)) return sendJson(res,403,{ok:false,error:'Player details are available only from the active registration page.'});
     const detailAttempt = rateLimitRecord(`registration-player-details:${requestClientIp(req)}`, 120, 10 * 60 * 1000, true);
     if (!detailAttempt.allowed) return sendRateLimited(res, detailAttempt.retryAfter, 'Too many player-detail requests. Please wait before trying again.');
     const requestedScope = String(url.searchParams.get('organizer') || '').trim();
@@ -2986,9 +3084,13 @@ async function handle(req, res) {
       }
       if (hasSavedAttendance || bucket.participants.length) attendanceBySession[id] = bucket.participants;
     }
-    const liveState = appEntry.state;
-    const liveSessionId = liveState?.sessionActive === true && !isEndedSessionState(liveState) ? getSessionId(liveState) : '';
-    if (liveSessionId) {
+    // Every parallel Live Queue contributes to its own attendance bucket.
+    // Keep appState below pointed at the legacy/primary state for older
+    // dashboard clients, but do not omit secondary live sessions here.
+    for (const activeEntry of activeOrganizerAppSessions(organizerId)) {
+      const liveState = activeEntry.state;
+      const liveSessionId = getSessionId(liveState);
+      if (!liveSessionId) continue;
       const hasSavedAttendance = !!attendance.sessions?.[liveSessionId];
       const bucket = getAttendanceBucket(attendance,liveSessionId,[]);
       if (mergeAttendanceRoster(bucket,appStateAttendanceRoster(liveState))) attendanceChanged = true;
@@ -3008,6 +3110,14 @@ async function handle(req, res) {
       organizer:{id:organizerId,slug:String(account?.slug || ''),username:auth.username || account?.username || '',displayName:account?.displayName || auth.displayName || auth.username || 'Organizer',logo:organizerLogoFor(account),duprId:organizerDuprIdFor(account),showOnLeaderboard:account?.showOnLeaderboard !== false,organizerBackground:organizerProfile.background,organizerNotes:organizerProfile.notes,organizerReclubUrl:organizerProfile.reclubUrl,organizerFacebookUrl:organizerProfile.facebookUrl,menuActionVisibility:organizerMenuActionVisibilityFor(account),registeredCourts:publicRegisteredCourtsFor(organizerId)},
       appState:appEntry.state || null,
       appRevision:appEntry.revision || 0,
+      // Send every active live queue to the organizer dashboard. `appState`
+      // remains the primary state for older dashboard builds, while the
+      // current dashboard uses this session-scoped list to render both queues.
+      activeSessions:activeOrganizerAppSessions(organizerId).map(entry => ({
+        revision:entry.revision || 0,
+        updatedAt:entry.updatedAt || null,
+        state:entry.state
+      })),
       records:{players,sessions,logs,attendanceBySession},
       updatedAt:sharedCloudUpdatedAt
     });
@@ -3350,8 +3460,7 @@ async function handle(req, res) {
       records.players = profileMerge.players;
       records.logs = Array.isArray(records.logs) ? records.logs : [];
       records.sessions = Array.isArray(records.sessions) ? records.sessions : [];
-      const appState = getOrganizerAppEntry(organizerId).state;
-      const activeSessionId = appState?.sessionActive === true && !isEndedSessionState(appState) ? getSessionId(appState) : '';
+      const activeSessionIds = new Set(activeOrganizerAppSessions(organizerId).map(entry => getSessionId(entry.state)).filter(Boolean));
       const activeOrganizers = organizerAccounts
         .filter(item => item && item.active === true && effectiveApprovalStatus(item) === 'approved')
         .sort((a,b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
@@ -3406,7 +3515,7 @@ async function handle(req, res) {
         const id = String(source.id || source.sessionId || '').trim().slice(0,200);
         const sessionName = String(source.sessionName || source.name || source.title || '').normalize('NFC').trim().replace(/\s+/g,' ').slice(0,200);
         if (!id || !sessionName) { invalidCount += 1; continue; }
-        if (activeSessionId && id === String(activeSessionId)) {
+        if (activeSessionIds.has(id)) {
           invalidCount += 1;
           blockedSessionIds.add(id);
           continue;
@@ -3893,7 +4002,7 @@ async function handle(req, res) {
       const participantIndex = Number(organizerParticipantMutationMatch[2]);
       if (!sessionId || sessionId.length > 200 || !Number.isSafeInteger(participantIndex) || participantIndex < 0) return sendJson(res,400,{ok:false,error:'Invalid attendance record.'});
       const organizerId = auth.organizerId;
-      const appState = getOrganizerAppEntry(organizerId).state;
+      const appState = getOrganizerAppEntry(organizerId,sessionId).state;
       const isCurrentLiveSession = appState?.sessionActive === true && getSessionId(appState) === sessionId && !isEndedSessionState(appState);
       const activeOrganizers = organizerAccounts.filter(item => item && item.active === true && effectiveApprovalStatus(item) === 'approved').sort((a,b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
       const legacyOwnerId = activeOrganizers[0]?.id || null;
@@ -3947,7 +4056,7 @@ async function handle(req, res) {
       catch (_) { return sendJson(res,400,{ok:false,error:'Invalid match reference.'}); }
       if (!sessionId || sessionId.length > 200 || !matchId || matchId.length > 100) return sendJson(res,400,{ok:false,error:'Invalid match reference.'});
       const organizerId = auth.organizerId;
-      const appEntry = getOrganizerAppEntry(organizerId);
+      const appEntry = getOrganizerAppEntry(organizerId,sessionId);
       const currentAppState = appEntry.state;
       const isCurrentLiveSession = currentAppState?.sessionActive === true && getSessionId(currentAppState) === sessionId && !isEndedSessionState(currentAppState);
       const applyScore = log => {
@@ -4090,8 +4199,8 @@ async function handle(req, res) {
           nextState.logs.splice(index,1);
         }
         const entry = {revision:(Number(appEntry.revision)||0)+1,updatedAt:new Date().toISOString(),clientId:'organizer-dashboard-match-manager',state:nextState};
-        await saveOrganizerAppState(organizerId,entry);
-        broadcastNamedEvent('app-state',{revision:entry.revision,updatedAt:entry.updatedAt,clientId:entry.clientId,state:entry.state,organizerId},organizerId);
+        await saveOrganizerAppState(organizerId,entry,sessionId);
+        broadcastNamedEvent('app-state',{revision:entry.revision,updatedAt:entry.updatedAt,clientId:entry.clientId,state:entry.state,organizerId},organizerId,sessionId);
         return sendJson(res,200,{ok:true,matchId,revision:entry.revision,updatedAt:entry.updatedAt});
       }
 
@@ -4147,7 +4256,7 @@ async function handle(req, res) {
       const belongsToOrganizer = String(existing.organizerId || '') === organizerId || (!existing.organizerId && legacyOwnerId === organizerId);
       if (!belongsToOrganizer) return sendJson(res,404,{ok:false,error:'Session not found.'});
 
-      const appState = getOrganizerAppEntry(organizerId).state;
+      const appState = getOrganizerAppEntry(organizerId,sessionId).state;
       if (appState?.sessionActive === true && getSessionId(appState) === sessionId && !isEndedSessionState(appState)) {
         return sendJson(res,409,{ok:false,error:'This session is still live. End it before editing or deleting it.'});
       }
@@ -4341,7 +4450,7 @@ async function handle(req, res) {
       const requestedSessionId = String(url.searchParams.get('session') || body?.sessionId || '').trim();
       // The active organizer session is authoritative. Do not let a modified or
       // stale public URL switch a live DUPR session into non-DUPR registration.
-      const isDuprSession = isDuprRegistrationSessionState(getOrganizerAppEntry(organizerId)?.state);
+      const isDuprSession = isDuprRegistrationSessionState(getOrganizerAppEntry(organizerId, requestedSessionId)?.state);
       const duprId = isDuprSession ? String(body?.duprId || '').trim().toUpperCase() : '';
       const selfRating = isDuprSession ? String(body?.selfRating || '').trim() : '';
 
@@ -4395,7 +4504,7 @@ async function handle(req, res) {
 
           registrationSessionStatus = getOrganizerRegistrationSessionStatus(organizerId, requestedSessionId);
           if (!registrationSessionStatus.active) return sendJson(res,409,registrationSessionUnavailableResponse(registrationSessionStatus));
-          const organizerEntry = getOrganizerAppEntry(organizerId);
+          const organizerEntry = getOrganizerAppEntry(organizerId, requestedSessionId);
           const organizerState = organizerEntry?.state ? JSON.parse(JSON.stringify(organizerEntry.state)) : null;
           if (!organizerState || organizerState.sessionActive !== true || getSessionId(organizerState) !== registrationSessionStatus.sessionId) {
             return sendJson(res,409,registrationSessionUnavailableResponse(getOrganizerRegistrationSessionStatus(organizerId,requestedSessionId)));
@@ -4460,13 +4569,17 @@ async function handle(req, res) {
           sharedCloudRevision += 1;
           sharedCloudUpdatedAt = checkedInAt;
           sharedCloudClientId = 'registration-page';
+          // Keep this value in the enclosing check-in scope: it is needed
+          // after persistence to update the in-memory organizer state and
+          // broadcast the completed check-in to connected devices.
+          const storedOrganizerEntry = buildOrganizerAppStorageEntry(organizerId,nextOrganizerEntry,requestedSessionId);
           try {
             // Persist the profile update and this organizer's queue entry
             // together (one transaction on database-backed deployments).
             await persistSharedCloudRecords([{
               key:`app-state:${organizerId}`,
               filePath:organizerDataPath('app-state',organizerId),
-              value:nextOrganizerEntry
+              value:storedOrganizerEntry
             }]);
           } catch (error) {
             sharedCloudRecords = previousCloudRecords;
@@ -4475,9 +4588,9 @@ async function handle(req, res) {
             sharedCloudClientId = previousCloudClientId;
             throw error;
           }
-          organizerAppStates.set(organizerId,nextOrganizerEntry);
+          organizerAppStates.set(organizerId,storedOrganizerEntry);
           broadcastNamedEvent('cloud-records',{revision:sharedCloudRevision,updatedAt:sharedCloudUpdatedAt,clientId:sharedCloudClientId,records:sharedCloudRecords});
-          broadcastNamedEvent('app-state',{revision:nextOrganizerEntry.revision,updatedAt:nextOrganizerEntry.updatedAt,clientId:nextOrganizerEntry.clientId,state:nextOrganizerEntry.state,organizerId},organizerId);
+          broadcastNamedEvent('app-state',{revision:nextOrganizerEntry.revision,updatedAt:nextOrganizerEntry.updatedAt,clientId:nextOrganizerEntry.clientId,state:nextOrganizerEntry.state,organizerId},organizerId,requestedSessionId);
           // Return a minimal player payload. A cloud profile may include an
           // uploaded avatar data URL, which the check-in page does not need.
           return sendJson(res,200,{ok:true,player:{cloudId:cloudPlayer.cloudId,ppmId:cloudPlayer.ppmId,name:playerName,nickname,gender,category,duprId:playerDuprId,selfRating:playerSelfRating},queuePlayer:{id:queuePlayer.id,ppmId:queuePlayer.ppmId,name:queuePlayer.name,registeredCloudId:queuePlayer.registeredCloudId,nickname,gender,category,duprId:playerDuprId,selfRating:playerSelfRating,queuedAt:queuePlayer.queuedAt,checkInTimestamp:queuePlayer.checkInTimestamp,waitingSince:queuePlayer.waitingSince},queued:true,queuePosition:organizerState.queue.length,cloudOnly:false,cloudCount:sharedCloudRecords.players.length,cloudRevision:sharedCloudRevision,appRevision:nextOrganizerEntry.revision,organizerId,checkIn:true,profileUpdated:true});
@@ -4513,7 +4626,7 @@ async function handle(req, res) {
 
         registrationSessionStatus = getOrganizerRegistrationSessionStatus(organizerId, requestedSessionId);
         if (!registrationSessionStatus.active) return sendJson(res, 409, registrationSessionUnavailableResponse(registrationSessionStatus));
-        const organizerEntry = getOrganizerAppEntry(organizerId);
+        const organizerEntry = getOrganizerAppEntry(organizerId, requestedSessionId);
         const organizerState = organizerEntry?.state ? JSON.parse(JSON.stringify(organizerEntry.state)) : null;
         if (!organizerState || organizerState.sessionActive !== true || getSessionId(organizerState) !== registrationSessionStatus.sessionId) {
           return sendJson(res, 409, registrationSessionUnavailableResponse(getOrganizerRegistrationSessionStatus(organizerId, requestedSessionId)));
@@ -4559,14 +4672,15 @@ async function handle(req, res) {
         sharedCloudRevision += 1;
         sharedCloudUpdatedAt = registeredAt;
         sharedCloudClientId = 'registration-page';
+        const storedOrganizerEntry = buildOrganizerAppStorageEntry(organizerId,nextOrganizerEntry,requestedSessionId);
         await persistSharedCloudRecords([{
           key:`app-state:${organizerId}`,
           filePath:organizerDataPath('app-state',organizerId),
-          value:nextOrganizerEntry
+          value:storedOrganizerEntry
         }]);
-        organizerAppStates.set(organizerId,nextOrganizerEntry);
+        organizerAppStates.set(organizerId,storedOrganizerEntry);
         broadcastNamedEvent('cloud-records',{revision:sharedCloudRevision,updatedAt:sharedCloudUpdatedAt,clientId:sharedCloudClientId,records:sharedCloudRecords});
-        broadcastNamedEvent('app-state',{revision:nextOrganizerEntry.revision,updatedAt:nextOrganizerEntry.updatedAt,clientId:nextOrganizerEntry.clientId,state:nextOrganizerEntry.state,organizerId},organizerId);
+        broadcastNamedEvent('app-state',{revision:nextOrganizerEntry.revision,updatedAt:nextOrganizerEntry.updatedAt,clientId:nextOrganizerEntry.clientId,state:nextOrganizerEntry.state,organizerId},organizerId,requestedSessionId);
         return sendJson(res, 200, {ok:true,player:cloudPlayer,queuePlayer,queued:true,queuePosition:organizerState.queue.length,cloudOnly:false,cloudCount:sharedCloudRecords.players.length,cloudRevision:sharedCloudRevision,appRevision:nextOrganizerEntry.revision,organizerId});
       }));
     } catch (err) {
@@ -4590,8 +4704,10 @@ async function handle(req, res) {
     // that scope even if this browser has a different organizer login cookie.
     const organizerId = requestedScope ? (accountByPublicIdentifier(requestedScope)?.id || null) : resolveOrganizerId(req,url,null,true);
     if (requestedScope && !organizerId) return sendJson(res,404,{ok:false,error:'Organizer account was not found or is inactive.'});
+    const requestedSessionId = String(url.searchParams.get('session') || '').trim();
     const organizer = organizerId ? accountById(organizerId) : null;
-    const liveState = enrichLiveStateAvatars(enrichLiveStateLockedPartners(getOrganizerLiveState(organizerId), organizerId));
+    const scopedLiveState = publicLiveStateSnapshot(getOrganizerLiveState(organizerId,requestedSessionId));
+    const liveState = enrichLiveStateAvatars(enrichLiveStateLockedPartners(scopedLiveState, organizerId,requestedSessionId));
     const profileDetails = organizer ? organizerProfileDetailsFor(organizer) : {background:null,notes:'',reclubUrl:null,facebookUrl:null};
     const profileStats = organizer ? organizerLiveProfileStatsFor(organizerId) : {registeredPlayerCount:0,recordedMatchCount:0,sessionCount:0};
     return sendJson(res, 200, {
@@ -4612,7 +4728,9 @@ async function handle(req, res) {
       const organizerId = auth.organizerId;
       const body = await readBody(req);
       if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.sessionName !== 'string') return sendJson(res, 400, {ok:false,error:'Invalid live view state'});
-      const authoritativeAppState = getOrganizerAppEntry(organizerId).state;
+      const requestedSessionId = String(url.searchParams.get('session') || getSessionId(body) || '').trim();
+      if (!requestedSessionId || (getSessionId(body) && getSessionId(body) !== requestedSessionId)) return sendJson(res,400,{ok:false,error:'A matching live session ID is required.'});
+      const authoritativeAppState = getOrganizerAppEntry(organizerId,requestedSessionId).state;
       if (authoritativeAppState) {
         const authoritativeId = getSessionId(authoritativeAppState);
         const postedId = getSessionId(body);
@@ -4692,7 +4810,7 @@ async function handle(req, res) {
       }
 
       // Heartbeats and the public Live View snapshot are isolated per organizer.
-      const previousState = getOrganizerLiveState(organizerId);
+      const previousState = getOrganizerLiveState(organizerId,requestedSessionId);
       if (previousState) {
         const previousComparable = {...previousState};
         const nextComparable = {...snapshot};
@@ -4700,17 +4818,17 @@ async function handle(req, res) {
         delete nextComparable.updatedAt;
         if (JSON.stringify(previousComparable) === JSON.stringify(nextComparable)) {
           snapshot.updatedAt = snapshot.updatedAt || new Date().toISOString();
-          if (organizerId) organizerLiveStates.set(organizerId,snapshot);
+          if (organizerId) { const storedSnapshot = buildOrganizerLiveStorageEntry(organizerId,snapshot,requestedSessionId); organizerLiveStates.set(organizerId,storedSnapshot); }
           else latestState = snapshot;
           return sendJson(res, 200, {ok:true,updatedAt:snapshot.updatedAt,unchanged:true});
         }
       }
       if (organizerId) {
-        await saveOrganizerLiveState(organizerId,snapshot);
-        const latestAppState = getOrganizerAppEntry(organizerId).state;
-        const stillAuthoritative = getOrganizerLiveState(organizerId) === snapshot &&
+        await saveOrganizerLiveState(organizerId,snapshot,requestedSessionId);
+        const latestAppState = getOrganizerAppEntry(organizerId,requestedSessionId).state;
+        const stillAuthoritative = getOrganizerLiveState(organizerId,requestedSessionId) === snapshot &&
           (!latestAppState || (getSessionId(latestAppState) === getSessionId(snapshot) && (latestAppState.sessionActive === true) === (snapshot.active === true)));
-        if (stillAuthoritative) broadcast(snapshot,organizerId);
+        if (stillAuthoritative) broadcast(snapshot,organizerId,requestedSessionId);
       } else {
         await persistState(snapshot);
       }
@@ -4730,16 +4848,18 @@ async function handle(req, res) {
     if (!streamLimit.allowed) return sendRateLimited(res, streamLimit.retryAfter, 'Too many live data connections. Please wait and retry.');
     res.writeHead(200, {'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store, no-cache, no-transform','Connection':'keep-alive','X-Accel-Buffering':'no'});
     res.write('retry: 5000\n\n');
-    const appEntry = getOrganizerAppEntry(organizerId);
+    const requestedSessionId = String(url.searchParams.get('session') || '').trim();
+    const appEntry = getOrganizerAppEntry(organizerId,requestedSessionId);
     const initialAppPayload = {...appEntry,organizerId};
     const initialCloudPayload = {revision:sharedCloudRevision,updatedAt:sharedCloudUpdatedAt,clientId:sharedCloudClientId,records:sharedCloudRecords};
     res.write(`event: app-state\ndata: ${JSON.stringify(publicScope ? publicSharedEventPayload('app-state', initialAppPayload) : initialAppPayload)}\n\n`);
     if (sharedCloudRecords) res.write(`event: cloud-records\ndata: ${JSON.stringify(publicScope ? publicSharedEventPayload('cloud-records', initialCloudPayload) : initialCloudPayload)}\n\n`);
     sharedSubscribers.add(res);
     sharedSubscriberScopes.set(res,organizerId || null);
+    sharedSubscriberSessionScopes.set(res,requestedSessionId);
     sharedSubscriberPublic.set(res,publicScope);
     const heartbeat = setInterval(()=>{try{res.write(': keep-alive\n\n');}catch(_){cleanup();}},20000);
-    const cleanup = () => { clearInterval(heartbeat); sharedSubscribers.delete(res); sharedSubscriberScopes.delete(res); sharedSubscriberPublic.delete(res); };
+    const cleanup = () => { clearInterval(heartbeat); sharedSubscribers.delete(res); sharedSubscriberScopes.delete(res); sharedSubscriberSessionScopes.delete(res); sharedSubscriberPublic.delete(res); };
     res.on('close', cleanup);
     res.on('error', cleanup);
     req.on('aborted', cleanup);
@@ -4753,13 +4873,15 @@ async function handle(req, res) {
     if (requestedScope && !organizerId) return sendJson(res,404,{ok:false,error:'Organizer account was not found or is inactive.'});
     res.writeHead(200, {'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache, no-transform','Connection':'keep-alive','X-Accel-Buffering':'no'});
     res.write('retry: 2000\n\n');
-    const scopedState = getOrganizerLiveState(organizerId);
-    if (scopedState) res.write(`event: live-state\ndata: ${JSON.stringify(enrichLiveStateAvatars(enrichLiveStateLockedPartners(scopedState, organizerId)))}\n\n`);
+    const requestedSessionId = String(url.searchParams.get('session') || '').trim();
+    const scopedState = getOrganizerLiveState(organizerId,requestedSessionId);
+    if (scopedState) res.write(`event: live-state\ndata: ${JSON.stringify(enrichLiveStateAvatars(enrichLiveStateLockedPartners(publicLiveStateSnapshot(scopedState), organizerId,requestedSessionId)))}\n\n`);
     res.write(`event: live-theme\ndata: ${liveTheme}\n\n`);
     subscribers.add(res);
     liveSubscriberScopes.set(res,organizerId || null);
+    liveSubscriberSessionScopes.set(res,requestedSessionId);
     const heartbeat = setInterval(()=>{try{res.write(': keep-alive\n\n');}catch(_){cleanup();}},20000);
-    const cleanup = () => { clearInterval(heartbeat); subscribers.delete(res); liveSubscriberScopes.delete(res); };
+    const cleanup = () => { clearInterval(heartbeat); subscribers.delete(res); liveSubscriberScopes.delete(res); liveSubscriberSessionScopes.delete(res); };
     res.on('close', cleanup);
     res.on('error', cleanup);
     req.on('aborted', cleanup);
@@ -4994,13 +5116,19 @@ async function handle(req, res) {
     for (const account of organizerAccounts) {
       const orgApp = await loadStored(`app-state:${account.id}`,organizerDataPath('app-state',account.id));
       if (orgApp && typeof orgApp === 'object' && orgApp.state && typeof orgApp.state === 'object') {
-        const cleanedOrgApp = {...orgApp,state:withoutOpgFields(orgApp.state)};
+        const cleanedSessionEntries = Object.fromEntries(Object.entries(orgApp.sessionEntries && typeof orgApp.sessionEntries === 'object' ? orgApp.sessionEntries : {})
+          .filter(([,entry]) => entry && typeof entry === 'object')
+          .map(([sessionId,entry]) => [sessionId,{...entry,state:entry.state && typeof entry.state === 'object' ? withoutOpgFields(entry.state) : entry.state}]));
+        const cleanedOrgApp = {...orgApp,state:withoutOpgFields(orgApp.state),sessionEntries:cleanedSessionEntries};
         if (JSON.stringify(cleanedOrgApp) !== JSON.stringify(orgApp)) await saveOrganizerAppState(account.id,cleanedOrgApp);
         else organizerAppStates.set(account.id,cleanedOrgApp);
       }
       const orgLive = await loadStored(`live-state:${account.id}`,organizerDataPath('live-state',account.id));
       if (orgLive && typeof orgLive === 'object') {
-        const cleanedOrgLive = withoutOpgFields(orgLive);
+        const cleanedLiveSessionEntries = Object.fromEntries(Object.entries(orgLive.sessionEntries && typeof orgLive.sessionEntries === 'object' ? orgLive.sessionEntries : {})
+          .filter(([,entry]) => entry && typeof entry === 'object')
+          .map(([sessionId,entry]) => [sessionId,withoutOpgFields(entry)]));
+        const cleanedOrgLive = {...withoutOpgFields(orgLive),sessionEntries:cleanedLiveSessionEntries};
         if (JSON.stringify(cleanedOrgLive) !== JSON.stringify(orgLive)) await saveOrganizerLiveState(account.id,cleanedOrgLive);
         else organizerLiveStates.set(account.id,cleanedOrgLive);
       }
@@ -5018,19 +5146,24 @@ async function handle(req, res) {
       await saveOrganizerLiveState(migrationTarget.id,latestState);
     }
 
-    // Reconcile persisted Live View snapshots on startup too. A previous build
-    // may have saved the queue state but missed the separate Live View write.
+    // Reconcile each persisted Live View snapshot independently on startup.
+    // A previous build may have saved one queue state but missed its Live View
+    // write; repairing one session must never replace another session's view.
     for (const account of organizerAccounts) {
-      const appEntry = getOrganizerAppEntry(account.id);
-      const appState = appEntry.state;
-      if (!appState || typeof appState !== 'object') continue;
-      const liveState = getOrganizerLiveState(account.id);
-      const identityMismatch = !!(getSessionId(appState) || getSessionId(liveState)) && getSessionId(appState) !== getSessionId(liveState);
-      const activityMismatch = !!liveState && (appState.sessionActive === true) !== (liveState.active === true);
-      const nameMismatch = !!(liveState && appState.sessionActive === true && liveState.sessionName && appState.sessionName && String(liveState.sessionName) !== String(appState.sessionName));
-      if (isEndedSessionState(appState) || identityMismatch || activityMismatch || nameMismatch || (!liveState && appState.sessionActive === true)) {
-        const reconciled = makeSessionTransitionLiveSnapshot(appState, liveState, appEntry.updatedAt || new Date().toISOString());
-        await saveOrganizerLiveState(account.id,reconciled);
+      const storedApp = organizerAppStates.get(account.id) || defaultAppEntry();
+      const appEntries = [storedApp,...Object.values(storedApp.sessionEntries || {})];
+      for (const appEntry of appEntries) {
+        const appState = appEntry?.state;
+        const sessionId = getSessionId(appState);
+        if (!appState || typeof appState !== 'object' || !sessionId) continue;
+        const liveState = getOrganizerLiveState(account.id,sessionId);
+        const identityMismatch = !!(getSessionId(appState) || getSessionId(liveState)) && getSessionId(appState) !== getSessionId(liveState);
+        const activityMismatch = !!liveState && (appState.sessionActive === true) !== (liveState.active === true);
+        const nameMismatch = !!(liveState && appState.sessionActive === true && liveState.sessionName && appState.sessionName && String(liveState.sessionName) !== String(appState.sessionName));
+        if (isEndedSessionState(appState) || identityMismatch || activityMismatch || nameMismatch || (!liveState && appState.sessionActive === true)) {
+          const reconciled = makeSessionTransitionLiveSnapshot(appState, liveState, appEntry.updatedAt || new Date().toISOString());
+          await saveOrganizerLiveState(account.id,reconciled,sessionId);
+        }
       }
     }
 
@@ -5081,7 +5214,10 @@ async function handle(req, res) {
     for(const res of sharedSubscribers){try{res.end();}catch(_){}}
     sharedSubscribers.clear();
     sharedSubscriberScopes.clear();
+    sharedSubscriberSessionScopes.clear();
     sharedSubscriberPublic.clear();
+    liveSubscriberScopes.clear();
+    liveSubscriberSessionScopes.clear();
     server.close(async()=>{
       if (dbPool) { try { await dbPool.end(); } catch (_) {} }
       process.exit(0);

@@ -442,7 +442,7 @@
   <meta name="google-site-verification" content="2IiGRTU8Xb9C1dyWI4G-3sKZfvlwUyOgPZmv36MPWUE">
   <title>Pickle Point Match — Queueing</title>
 <link rel="icon" type="image/png" href="pickleball-p-emblem.png">
-  <link rel="stylesheet" href="style.css?v=queue-podium-nickname-span-scope-20261203-v4&end-session-feedback=20261203-v1">
+  <link rel="stylesheet" href="style.css?v=queue-picker-nickname-match-podium-20261204-v1&end-session-feedback=20261203-v1">
   <link rel="stylesheet" href="searchbar-device-fix.css?v=searchbar-device-fix-20261022-1&mzoom=20261024-1&history-search-parity=20261104-2-clean">
   <link rel="stylesheet" href="network-skeleton.css?v=network-skeleton-20261024-1">
   <link rel="stylesheet" href="queueing-refresh.css?v=queueing-dupr-no-id-20261120-2">
@@ -1701,7 +1701,7 @@ html body[data-page="queueing"] .playing-badge::after {
   66%, 100% { content: "..."; }
 }
 </style>
-  <style id="queueing-premium-fonts-inline-20261203-v2">
+  <style id="queueing-premium-fonts-inline-20261204-v1">
 /* Queueing-only typography overrides.
    This file is loaded in <head> so the font-weight hierarchy is ready before
    the workspace paints. The declaration order from the previous final cascade
@@ -2210,26 +2210,68 @@ html body[data-page="queueing"] #rankingView #leaderboardSearchInput { font-weig
 html body[data-page="queueing"] #rankingView #leaderboardSearchInput::placeholder,
 html body[data-page="queueing"] #rankingView #leaderboardSearchInput::-webkit-input-placeholder { font-weight: 400 !important; }
 
-/* Queueing-only player nickname treatment.
-   Match each nickname's color to the player name while keeping its existing weight. */
+/* Queueing-wide nickname treatment: smaller and muted like the expanded podium. */
 html body[data-page="queueing"] .queue-name-nickname {
-  color: inherit !important;
-  font-weight: 650 !important;
+  display: inline !important;
+  color: #60777b !important;
+  font-size: .8em !important;
+  font-weight: 600 !important;
+  line-height: inherit !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  vertical-align: baseline !important;
 }
 html body[data-page="queueing"] #queueDuprEditModal .queue-dupr-modal-nickname {
-  color: inherit !important;
+  color: #60777b !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
 }
 html body[data-page="queueing"] .queue-name-nickname .search-match-highlight {
   color: inherit !important;
+  font-size: inherit !important;
   font-weight: inherit !important;
 }
 
-/* Ranking podium only: keep every nickname typographically identical to its
-   surrounding player name on desktop, tablet, and mobile. The broad podium
-   span rule is intended for category chips, not the nickname inside <b>. */
+/* Court picker: explicitly mirror expanded-podium name/nickname hierarchy.
+   The picker has its own high-specificity name rule, so give its nested nickname
+   a matching, equally specific rule instead of relying on the Queueing-wide base. */
+html body[data-page="queueing"] #courtsList .court-picker .picker-player-list .picker-player .picker-info .picker-meta > b {
+  color: #263547 !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  line-height: 1.1 !important;
+}
+html body[data-page="queueing"] #courtsList .court-picker .picker-player-list .picker-player .picker-info .picker-meta > b .queue-name-nickname {
+  display: inline !important;
+  color: #60777b !important;
+  font-size: 8px !important;
+  font-weight: 600 !important;
+  line-height: inherit !important;
+  font-family: inherit !important;
+  font-style: inherit !important;
+  letter-spacing: inherit !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  vertical-align: baseline !important;
+}
+html body[data-page="queueing"] #courtsList .court-picker .picker-player-list .picker-player .picker-info .picker-meta > b .queue-name-nickname .search-match-highlight {
+  color: inherit !important;
+  font-size: inherit !important;
+  font-weight: inherit !important;
+}
+
+/* Compact leaderboard podium: use the same smaller nickname treatment. */
 html body[data-page="queueing"] #rankingView #podiumList .podium-player > b .queue-name-nickname {
   display: inline !important;
-  color: inherit !important;
+  color: #60777b !important;
   background: transparent !important;
   border: 0 !important;
   border-radius: 0 !important;
@@ -2237,9 +2279,9 @@ html body[data-page="queueing"] #rankingView #podiumList .podium-player > b .que
   padding: 0 !important;
   margin: 0 !important;
   font-family: inherit !important;
-  font-size: inherit !important;
+  font-size: .8em !important;
   font-style: inherit !important;
-  font-weight: 650 !important;
+  font-weight: 600 !important;
   letter-spacing: inherit !important;
   line-height: inherit !important;
   text-decoration: none !important;
@@ -2890,7 +2932,7 @@ Maria Santos,Female"></textarea>
 
 <div class="toast" id="toast"></div>
 <script src="auth-session.js?v=queueing-mobile-guard-20261113-1"></script>
-<script src="queueing-app-loader.js?v=queue-up-next-single-player-promotion-20261203-v2" defer></script>
+<script src="queueing-app-loader.js?v=two-live-sessions-20261204-v1&picker-nickname-markup=20261204-v2" defer></script>
 
 
 

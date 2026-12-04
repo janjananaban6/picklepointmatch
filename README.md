@@ -6,6 +6,8 @@ The HUSAY DINKERS management dashboard at `/manage` is the single organizer dash
 
 If the original queueing system is already online on Render, deploy this project to the **same GitHub repository/branch and the same Render web service**. Keep the existing `DATABASE_URL`, `SESSION_SECRET`, organizer accounts and other environment variables. Do not create a new database or Blueprint for the dashboard.
 
+**Private data safety:** The deployment ZIP intentionally contains no populated `data/` files or `node_modules/`. Keep your original ZIP as a private backup. Before deploying, verify that the existing PostgreSQL database already contains your organizer accounts, Registered Player Cloud, sessions, attendance and match history. Do not deploy the source-only ZIP to an empty database. Follow `DEPLOYMENT-SECURITY-CHECKLIST.md` to import the private backup if needed.
+
 ## Session CSV import backend verification
 
 The session CSV importer uses `POST /api/organizer-dashboard/sessions/import` in `server.js`.
@@ -15,7 +17,7 @@ to the same Render web service and branch. The ZIP is laid out with `server.js` 
 at the extracted repository root.
 
 After deploying, verify `/api/health` on the same Render domain: it must report build
-`ppm-player-edit-actions-20261128-v1` and `capabilities.sessionImport: true`. If not, the
+`ppm-two-live-sessions-security-hardening-20261204-v3` and `capabilities.sessionImport: true`. If not, the
 existing Render service is still running an older backend or the wrong repository branch
 or Root Directory was deployed. See `SESSION-IMPORT-DEPLOYMENT-FIX.txt`.
 

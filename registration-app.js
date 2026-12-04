@@ -64,6 +64,7 @@
   function scopedApiUrl(path, params = {}) {
     const url = new URL(path, window.location.origin);
     if (organizerScope) url.searchParams.set('organizer', organizerScope);
+    if (registrationSessionId) url.searchParams.set('session', registrationSessionId);
     Object.entries(params).forEach(([key,value]) => url.searchParams.set(key, String(value)));
     return url.pathname + url.search;
   }

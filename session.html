@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=session-all-devices-20261203-1">
   <link rel="stylesheet" href="session-brand.css?v=20261024-2">
-  <link rel="stylesheet" href="session-settings-polish.css?v=session-all-devices-20261203-icons-2">
+  <link rel="stylesheet" href="session-settings-polish.css?v=two-live-sessions-20261204-v1">
   <link rel="stylesheet" href="network-skeleton.css?v=network-validation-20261027-1">
   <script src="network-skeleton.js?v=network-skeleton-20261024-1"></script>
   <script src="network-validation.js?v=network-validation-20261106-1"></script>
@@ -35,35 +35,15 @@
       </div>
 
       <div id="existingLiveQueueCard" class="existing-live-queue hidden">
-        <div class="existing-live-queue-icon">▶</div>
-        <div class="existing-live-queue-copy">
-          <strong>Existing Live Queue</strong>
-          <span id="existingLiveQueueName">Live Queue</span>
+        <div class="existing-live-queue-heading">
+          <div class="existing-live-queue-icon">▶</div>
+          <div class="existing-live-queue-copy">
+            <strong>Active Live Sessions</strong>
+            <span id="activeLiveSessionCount">0 of 2 active</span>
+          </div>
         </div>
+        <div id="existingLiveQueueSessionsList" class="active-live-sessions-list" aria-label="Active live sessions"></div>
       </div>
-
-      <div id="existingLiveQueueStats" class="existing-live-queue-stats hidden" aria-label="Existing live queue statistics">
-        <div class="existing-live-queue-stat">
-          <span class="existing-live-queue-stat-label">Players on Queue</span>
-          <strong id="existingLiveQueuePlayersCount">0</strong>
-        </div>
-        <div class="existing-live-queue-stat">
-          <span class="existing-live-queue-stat-label">Court Session</span>
-          <strong id="existingLiveQueueCourtsCount">0</strong>
-        </div>
-        <div class="existing-live-queue-stat">
-          <span class="existing-live-queue-stat-label">Matches Total</span>
-          <strong id="existingLiveQueueMatchesCount">0</strong>
-        </div>
-      </div>
-      <button type="button" id="continueLiveQueueBtn" class="continue-live-queue-btn hidden">
-        <span>Continue to this Session</span>
-        <svg class="continue-live-queue-icon" xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-          <path d="m10 17 5-5-5-5"/>
-          <path d="M15 12H3"/>
-          <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
-        </svg>
-      </button>
 
       <div class="live-queue-form-section">
         <label class="live-queue-field-label">SESSION NAME</label>
@@ -149,6 +129,6 @@
   <footer class="page-footer"><span>● PICKLE POINT MATCH</span></footer>
 </div>
 <script src="auth-session.js?v=organizer-role-cookie-session-20261203-icons-2"></script>
-<script>window.PPM_AUTH_READY?.then(status=>{if(!status||status.role!=='organizer')return;const app=document.createElement('script');app.src='start-page.js?v=session-all-devices-20261203-1';app.onerror=()=>console.error('Pickle Point Match could not load the organizer start screen.');document.body.appendChild(app);});</script>
+<script>window.PPM_AUTH_READY?.then(status=>{if(!status||status.role!=='organizer')return;const app=document.createElement('script');app.src='start-page.js?v=two-live-sessions-20261204-v1';app.onerror=()=>console.error('Pickle Point Match could not load the organizer start screen.');document.body.appendChild(app);});</script>
 </body>
 </html>

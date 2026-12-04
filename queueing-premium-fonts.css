@@ -506,26 +506,36 @@ html body[data-page="queueing"] #rankingView #leaderboardSearchInput { font-weig
 html body[data-page="queueing"] #rankingView #leaderboardSearchInput::placeholder,
 html body[data-page="queueing"] #rankingView #leaderboardSearchInput::-webkit-input-placeholder { font-weight: 400 !important; }
 
-/* Queueing-only player nickname treatment.
-   Match each nickname's color to the player name while keeping its existing weight. */
+/* Queueing-wide nickname treatment: smaller and muted like the expanded podium. */
 html body[data-page="queueing"] .queue-name-nickname {
-  color: inherit !important;
-  font-weight: 650 !important;
+  display: inline !important;
+  color: #60777b !important;
+  font-size: .8em !important;
+  font-weight: 600 !important;
+  line-height: inherit !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  vertical-align: baseline !important;
 }
 html body[data-page="queueing"] #queueDuprEditModal .queue-dupr-modal-nickname {
-  color: inherit !important;
+  color: #60777b !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
 }
 html body[data-page="queueing"] .queue-name-nickname .search-match-highlight {
   color: inherit !important;
+  font-size: inherit !important;
   font-weight: inherit !important;
 }
 
-/* Ranking podium only: keep every nickname typographically identical to its
-   surrounding player name on desktop, tablet, and mobile. The broad podium
-   span rule is intended for category chips, not the nickname inside <b>. */
+/* Compact leaderboard podium: use the same smaller nickname treatment. */
 html body[data-page="queueing"] #rankingView #podiumList .podium-player > b .queue-name-nickname {
   display: inline !important;
-  color: inherit !important;
+  color: #60777b !important;
   background: transparent !important;
   border: 0 !important;
   border-radius: 0 !important;
@@ -533,9 +543,9 @@ html body[data-page="queueing"] #rankingView #podiumList .podium-player > b .que
   padding: 0 !important;
   margin: 0 !important;
   font-family: inherit !important;
-  font-size: inherit !important;
+  font-size: .8em !important;
   font-style: inherit !important;
-  font-weight: 650 !important;
+  font-weight: 600 !important;
   letter-spacing: inherit !important;
   line-height: inherit !important;
   text-decoration: none !important;

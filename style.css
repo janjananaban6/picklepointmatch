@@ -21964,7 +21964,7 @@ html body #queueDuprEditModal .queue-dupr-modal-name-line strong {
   font-size: 12px !important;
   font-weight: 800 !important;
 }
-html body #queueDuprEditModal .queue-dupr-modal-nickname { color: #728078 !important; font-size: 10px !important; font-weight: 600 !important; }
+html body #queueDuprEditModal .queue-dupr-modal-nickname { color: #60777b !important; font-size: 10px !important; font-weight: 600 !important; }
 html body #queueDuprEditModal .queue-dupr-modal-gender { display: inline-flex !important; align-items: center !important; justify-content: center !important; width: 14px !important; height: 14px !important; }
 html body #queueDuprEditModal .queue-dupr-modal-gender svg { display: block !important; width: 13px !important; height: 13px !important; fill: none !important; }
 html body #queueDuprEditModal .queue-dupr-modal-gender.male { color: #3284be !important; }

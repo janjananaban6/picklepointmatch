@@ -425,6 +425,16 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
 .live-session-banner strong{display:block;font-size:14px;color:#183c25}
 .live-session-banner p{margin:4px 0 0;font-size:12px;color:#62746a}
 .live-session-actions{display:flex;flex-wrap:wrap;gap:8px}
+.live-sessions-dashboard{display:grid;gap:8px;min-width:0}
+.live-sessions-dashboard-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#435448;font-size:10px;font-weight:800;letter-spacing:.2px}
+.live-sessions-dashboard-heading span{color:#6b7a70;font-size:9px;font-weight:700}
+.live-sessions-dashboard-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;min-width:0}
+.live-sessions-dashboard-list .live-session-banner{min-width:0;align-items:flex-start;flex-direction:column;justify-content:space-between;gap:10px;height:100%;box-sizing:border-box}
+.live-sessions-dashboard-list .live-session-copy{min-width:0}
+.live-sessions-dashboard-list .live-session-copy strong{overflow-wrap:anywhere}
+.live-sessions-dashboard-list .live-session-actions{width:100%;gap:6px}
+.live-sessions-dashboard-list .live-session-actions .btn{flex:1 1 auto}
+@media(max-width:700px){.live-sessions-dashboard-list{grid-template-columns:minmax(0,1fr)}}
 .status-pill.live{display:inline-flex;align-items:center;gap:5px;vertical-align:middle;background:#e6f7ec;color:#176c38}
 .live-status-dot{width:6px;height:6px;flex:0 0 6px;border-radius:50%;background:#20a052;box-shadow:none;animation:dashboard-live-dot-fade 2.4s ease-in-out infinite}
 .status-pill.ended{background:#eef1ef;color:#68736c}

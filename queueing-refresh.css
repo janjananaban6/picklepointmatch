@@ -1573,7 +1573,9 @@ html body[data-page="queueing"] #queueDuprEditModal .queue-dupr-modal-name-line 
 }
 html body[data-page="queueing"] #queueDuprEditModal .queue-dupr-modal-nickname {
   max-width: 100% !important;
+  color: #60777b !important;
   font-size: 10px !important;
+  font-weight: 600 !important;
   line-height: 1.25 !important;
   overflow-wrap: anywhere !important;
 }

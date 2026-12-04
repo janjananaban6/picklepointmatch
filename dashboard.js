@@ -817,10 +817,24 @@ function normalizeAttendees(rawPeople) {
 }
 function normalizeLegacyDashboard(payload) {
   const rawRecords = payload?.records || {};
-  const appState = payload?.appState && typeof payload.appState === 'object' ? payload.appState : null;
+  const fallbackAppState = payload?.appState && typeof payload.appState === 'object' ? payload.appState : null;
   const attendanceBySession = rawRecords.attendanceBySession && typeof rawRecords.attendanceBySession === 'object' ? rawRecords.attendanceBySession : {};
   const rawPlayers = asArray(rawRecords.players);
   const rawArchived = asArray(rawRecords.sessions);
+  const suppliedActiveStates = asArray(payload?.activeSessions).map(entry => entry?.state && typeof entry.state === 'object' ? entry.state : entry).filter(state =>
+    state && typeof state === 'object' && state.sessionActive === true && !state.sessionEndedAt && String(state.sessionId || '').trim()
+  );
+  // Compatibility with a server that has not yet sent `activeSessions`.
+  const activeStateCandidates = suppliedActiveStates.length
+    ? suppliedActiveStates
+    : [fallbackAppState].filter(state => state && state.sessionActive === true && !state.sessionEndedAt && String(state.sessionId || '').trim());
+  const activeStateBySessionId = new Map();
+  for (const liveState of activeStateCandidates) {
+    const sessionId = String(liveState.sessionId || '').trim();
+    if (sessionId && !activeStateBySessionId.has(sessionId)) activeStateBySessionId.set(sessionId, liveState);
+  }
+  const liveStateEntries = [...activeStateBySessionId.entries()].map(([id, state]) => ({ id, state }));
+  const appState = liveStateEntries[0]?.state || fallbackAppState;
   const logsBySession = new Map();
   for (const log of asArray(rawRecords.logs)) {
     const sessionId = getLogSessionId(log);
@@ -828,7 +842,8 @@ function normalizeLegacyDashboard(payload) {
     if (!logsBySession.has(sessionId)) logsBySession.set(sessionId, []);
     logsBySession.get(sessionId).push(log);
   }
-  const activeSessionId = appState?.sessionActive === true && !appState?.sessionEndedAt ? String(appState.sessionId || '') : '';
+  const activeSessionIds = new Set(liveStateEntries.map(entry => entry.id));
+  const activeSessionId = liveStateEntries[0]?.id || '';
 
   const archiveSessions = rawArchived.map(session => {
     const id = String(session?.id || '');
@@ -870,23 +885,22 @@ function normalizeLegacyDashboard(payload) {
     };
   });
 
-  let liveSession = null;
-  if (activeSessionId) {
-    const saved = Array.isArray(attendanceBySession[activeSessionId]) ? attendanceBySession[activeSessionId] : [];
-    const queueRoster = [...asArray(appState?.players), ...asArray(appState?.left)];
-    const liveLogAttendance = asArray(appState?.logs).flatMap(log => [
+  const liveSessions = liveStateEntries.map(({ id, state: liveState }) => {
+    const saved = Array.isArray(attendanceBySession[id]) ? attendanceBySession[id] : [];
+    const queueRoster = [...asArray(liveState?.players), ...asArray(liveState?.left)];
+    const liveLogAttendance = asArray(liveState?.logs).flatMap(log => [
       ...asArray(log?.team1Players),
       ...asArray(log?.team2Players)
     ]);
     const people = mergeAttendanceSnapshots(saved, queueRoster, liveLogAttendance);
-    const start = sessionTimestampFromId(activeSessionId) || (asArray(appState?.logs)[0]?.startedAt || null);
+    const start = sessionTimestampFromId(id) || (asArray(liveState?.logs)[0]?.startedAt || null);
     const startParts = localDateParts(start);
-    const liveLogs = asArray(appState?.logs);
-    const courts = asArray(appState?.courts).map(court => String(court?.name || (court?.number ? `Court ${court.number}` : '')).trim()).filter(Boolean);
-    liveSession = {
-      id: activeSessionId,
-      title: String(appState?.sessionName || 'Current Open Play'),
-      sessionName: String(appState?.sessionName || 'Current Open Play'),
+    const liveLogs = asArray(liveState?.logs);
+    const courts = asArray(liveState?.courts).map(court => String(court?.name || (court?.number ? `Court ${court.number}` : '')).trim()).filter(Boolean);
+    return {
+      id,
+      title: String(liveState?.sessionName || 'Current Open Play'),
+      sessionName: String(liveState?.sessionName || 'Current Open Play'),
       date: startParts.date || todayISO(),
       startTime: startParts.time || '',
       endTime: '',
@@ -899,14 +913,18 @@ function normalizeLegacyDashboard(payload) {
       courtNames: courts,
       matchCount: liveLogs.length,
       playerCount: people.length,
-      location: String(appState?.duprLocation || appState?.location || '').trim(),
-      locationCoordinates: normalizeMapLocationCoordinates(appState?.duprLocationCoordinates || appState?.locationCoordinates),
-      raw: appState
+      location: String(liveState?.duprLocation || liveState?.location || '').trim(),
+      locationCoordinates: normalizeMapLocationCoordinates(liveState?.duprLocationCoordinates || liveState?.locationCoordinates),
+      raw: liveState
     };
-  }
-
-  const sessions = [...(liveSession ? [liveSession] : []), ...archiveSessions.filter(session => session.id !== activeSessionId)]
-    .sort((a, b) => (a.isLive ? -1 : b.isLive ? 1 : String(b.endedAt || b.startedAt || '').localeCompare(String(a.endedAt || a.startedAt || ''))));
+  });
+  const liveSession = liveSessions[0] || null;
+  const liveStatesBySession = Object.fromEntries(liveStateEntries.map(entry => [entry.id, entry.state]));
+  const sessions = [...liveSessions, ...archiveSessions.filter(session => !activeSessionIds.has(session.id))]
+    .sort((a, b) => {
+      if (a.isLive !== b.isLive) return a.isLive ? -1 : 1;
+      return String(b.startedAt || b.endedAt || '').localeCompare(String(a.startedAt || a.endedAt || ''));
+    });
 
   const logs = [];
   const logKeys = new Set();
@@ -958,7 +976,9 @@ function normalizeLegacyDashboard(payload) {
     });
   };
   asArray(rawRecords.logs).forEach(log => appendLog(log));
-  if (liveSession) asArray(appState?.logs).forEach(log => appendLog(log, activeSessionId));
+  for (const liveEntry of liveStateEntries) {
+    asArray(liveEntry.state?.logs).forEach(log => appendLog(log, liveEntry.id));
+  }
   logs.sort((a, b) => String(b.playedAt || '').localeCompare(String(a.playedAt || '')));
 
   const players = rawPlayers.map(player => ({
@@ -1193,16 +1213,17 @@ function normalizeLegacyDashboard(payload) {
     }
   }
 
-  const locations = [liveSession?.location, ...archiveSessions.map(item => item.location)].filter(Boolean);
+  const locations = [...liveSessions.map(item => item.location), ...archiveSessions.map(item => item.location)].filter(Boolean);
   const venueName = locations[0] || '';
   const venues = venueName ? [{ id: 'legacy-session-location', name: venueName, address: venueName, city: '', notes: '' }] : [];
   const courtMap = new Map();
-  if (liveSession && appState) {
-    asArray(appState.courts).forEach(court => {
-      const id = String(court?.id ?? court?.number ?? court?.name ?? courtMap.size + 1);
+  for (const liveEntry of liveStateEntries) {
+    asArray(liveEntry.state?.courts).forEach(court => {
+      const localId = String(court?.id ?? court?.number ?? court?.name ?? courtMap.size + 1);
+      const id = `${liveEntry.id}:${localId}`;
       courtMap.set(id, {
         id,
-        name: String(court?.name || (court?.number ? `Court ${court.number}` : 'Court')),
+        name: `${String(liveEntry.state?.sessionName || 'Live Session')} · ${String(court?.name || (court?.number ? `Court ${court.number}` : 'Court'))}`,
         status: court?.playing ? 'Active' : court?.waitingOnly ? 'Waiting' : asArray(court?.players).length ? 'Ready' : 'Available',
         venueId: venues[0]?.id || '',
         surface: 'Pickleball court',
@@ -1247,8 +1268,9 @@ function normalizeLegacyDashboard(payload) {
     settings,
     liveSessionId: activeSessionId,
     liveState: appState,
-    queueCount: asArray(appState?.queue).length,
-    onCourtCount: asArray(appState?.courts).reduce((sum, court) => sum + (court?.playing ? asArray(court.players).length : 0), 0)
+    liveStatesBySession,
+    queueCount: liveStateEntries.reduce((sum, entry) => sum + asArray(entry.state?.queue).length, 0),
+    onCourtCount: liveStateEntries.reduce((sum, entry) => sum + asArray(entry.state?.courts).reduce((count, court) => count + (court?.playing ? asArray(court.players).length : 0), 0), 0)
   };
 }
 
@@ -1349,17 +1371,17 @@ async function refreshData({ silent = false } = {}) {
       if (!person || typeof person !== 'object') return person;
       return { id: person.id, name: person.name, nickname: person.nickname, waitingSince: person.waitingSince, queuedAt: person.queuedAt };
     });
-    const live = nextData.liveState;
-    const liveStateSignature = live ? {
-      players: signaturePlayers(live.players),
-      left: signaturePlayers(live.left),
-      queue: signaturePlayers(live.queue),
-      courts: asArray(live.courts).map(court => ({
+    const liveStateSignature = Object.fromEntries(Object.entries(nextData.liveStatesBySession || {}).map(([sessionId, live]) => [sessionId, {
+      sessionName: live?.sessionName,
+      players: signaturePlayers(live?.players),
+      left: signaturePlayers(live?.left),
+      queue: signaturePlayers(live?.queue),
+      courts: asArray(live?.courts).map(court => ({
         id: court?.id, number: court?.number, name: court?.name, playing: court?.playing,
         waitingOnly: court?.waitingOnly, waitingOrder: court?.waitingOrder, start: court?.start,
         players: signaturePlayers(court?.players)
       }))
-    } : null;
+    }]));
     const nextSignature = JSON.stringify({
       organizer: nextOrganizer,
       data: {
@@ -1640,7 +1662,12 @@ function sessionCourtsLabel(session) {
   return courts.join(', ') || 'Court details not saved';
 }
 function sessionPlayersLabel(session) { return `${(session.attendees || []).length} player${(session.attendees || []).length === 1 ? '' : 's'}`; }
-function getLiveSession() { return state.data?.sessions.find(session => session.isLive) || null; }
+function getLiveSessions() { return asArray(state.data?.sessions).filter(session => session?.isLive === true); }
+function getLiveSession() { return getLiveSessions()[0] || null; }
+function getLiveState(sessionId = '') {
+  const id = String(sessionId || getLiveSession()?.id || '');
+  return state.data?.liveStatesBySession?.[id] || (id === String(state.data?.liveSessionId || '') ? state.data?.liveState : null) || {};
+}
 function isDuprRegistrationSession(session) {
   return rankingSessionType(session) === 'DUPR';
 }
@@ -1652,6 +1679,15 @@ function getRegistrationUrl(session = getLiveSession()) {
     dupr: isDuprRegistrationSession(session) ? '1' : '0'
   });
   return `/registration?${params.toString()}`;
+}
+function getLiveViewUrl(session = getLiveSession()) {
+  const slug = String(state.organizer?.slug || '').trim();
+  const path = slug ? `/${encodeURIComponent(slug)}/live` : '/live';
+  const params = new URLSearchParams();
+  if (!slug && state.organizer?.id) params.set('organizer', String(state.organizer.id));
+  if (session?.id) params.set('session', String(session.id));
+  const query = params.toString();
+  return query ? `${path}?${query}` : path;
 }
 function navigateTo(path) { window.location.assign(path); }
 function openToolTab(path) { window.open(path, '_blank', 'noopener'); }
@@ -1869,12 +1905,17 @@ function scrollAttendanceChartToLatest(viewport = $('.page-dashboard .attendance
   });
 }
 function liveBanner() {
-  const session = getLiveSession();
-  if (!session) return '';
-  const registrationUrl = getRegistrationUrl(session);
-  const queueCount = Number(state.data.queueCount) || 0;
-  const courtsPlaying = asArray(state.data.liveState?.courts).filter(court => court?.playing).length;
-  return `<section class="live-session-banner"><div><strong><span class="status-pill live"><span class="live-status-dot" aria-hidden="true"></span>LIVE NOW</span> ${escapeHTML(session.title)}</strong><p>${sessionPlayersLabel(session)} checked in · ${queueCount} waiting in queue · ${courtsPlaying} active court${courtsPlaying === 1 ? '' : 's'}</p></div><div class="live-session-actions"><a class="btn btn-sm btn-primary" href="/queueing" target="_blank" rel="noopener">Open Queueing</a>${registrationUrl ? `<a class="btn btn-sm" href="${escapeHTML(registrationUrl)}" target="_blank" rel="noopener">Registration</a>` : ''}<a class="btn btn-sm" href="/live" target="_blank" rel="noopener">Live View</a></div></section>`;
+  const sessions = getLiveSessions();
+  if (!sessions.length) return '';
+  const cards = sessions.map(session => {
+    const liveState = getLiveState(session.id);
+    const registrationUrl = getRegistrationUrl(session);
+    const queueCount = asArray(liveState.queue).length;
+    const courtsPlaying = asArray(liveState.courts).filter(court => court?.playing).length;
+    const sessionQuery = `?session=${encodeURIComponent(session.id)}`;
+    return `<section class="live-session-banner" data-live-session-card="${escapeHTML(session.id)}"><div class="live-session-copy"><strong><span class="status-pill live"><span class="live-status-dot" aria-hidden="true"></span>LIVE NOW</span> ${escapeHTML(session.title)}</strong><p>${sessionPlayersLabel(session)} checked in · ${queueCount} waiting in queue · ${courtsPlaying} active court${courtsPlaying === 1 ? '' : 's'}</p></div><div class="live-session-actions"><a class="btn btn-sm btn-primary" href="/queueing${sessionQuery}" target="_blank" rel="noopener">Open Queueing</a>${registrationUrl ? `<a class="btn btn-sm" href="${escapeHTML(registrationUrl)}" target="_blank" rel="noopener">Registration</a>` : ''}<a class="btn btn-sm" href="${escapeHTML(getLiveViewUrl(session))}" target="_blank" rel="noopener">Live View</a></div></section>`;
+  }).join('');
+  return `<div class="live-sessions-dashboard" aria-label="Active live sessions"><div class="live-sessions-dashboard-heading"><strong>Active Live Sessions</strong><span>${sessions.length} of 2 sessions live</span></div><div class="live-sessions-dashboard-list">${cards}</div></div>`;
 }
 let rankedPlayersCacheSignature = '';
 let rankedPlayersCache = [];
@@ -2419,7 +2460,7 @@ function courtPlayerChip(player, waiting = false) {
   const waitStart = player.waitingSince || player.queuedAt || '';
   return `<span class="court-player-chip" title="${escapeHTML(livePlayerLabel(player))}"><span class="court-player-name">${escapeHTML(livePlayerLabel(player))}</span>${waiting ? `<small data-wait-clock="${escapeHTML(String(waitStart))}">${escapeHTML(waitingClockLabel(waitStart))} wait</small>` : ''}</span>`;
 }
-function courtTile(court, playersById) {
+function courtTile(court, playersById, sessionTitle = '') {
   const waitingOnly = Boolean(court.waitingOnly);
   const playing = Boolean(court.playing);
   const status = waitingOnly ? 'UP NEXT' : playing ? 'PLAYING' : 'READY';
@@ -2427,9 +2468,10 @@ function courtTile(court, playersById) {
   const rawPlayers = asArray(court.players);
   const players = rawPlayers.map(entry => entry && typeof entry === 'object' ? entry : playersById.get(String(entry))).filter(Boolean);
   const courtNumber = Number(court.number);
-  const courtName = waitingOnly
+  const baseCourtName = waitingOnly
     ? (String(court.name || '').trim() || `Up Next ${court.waitingOrder || ''}`).trim()
     : (String(court.name || '').trim() || (courtNumber > 0 ? `Court ${courtNumber}` : 'Court'));
+  const courtName = sessionTitle ? `${sessionTitle} · ${baseCourtName}` : baseCourtName;
   const start = playing ? (court.start || '') : '';
   const timer = `<span class="court-tile-timer${playing ? ' is-running' : ''}" ${playing && start ? `data-court-clock="${escapeHTML(String(start))}"` : ''}><small>Timer</small><strong>${playing ? escapeHTML(elapsedClockLabel(start)) : '--:--'}</strong></span>`;
   const roster = players.length
@@ -2437,34 +2479,41 @@ function courtTile(court, playersById) {
     : `<span class="court-player-empty">${waitingOnly ? 'Waiting for next lineup' : 'No players assigned yet'}</span>`;
   return `<article class="court-tile court-tile-${statusClass}" title="${escapeHTML(courtName)} · ${status}"><div class="court-tile-heading"><strong>${escapeHTML(courtName)}</strong><span class="court-tile-status">${status}</span></div><div class="court-tile-meta">${timer}<span class="court-tile-player-count">${players.length} player${players.length === 1 ? '' : 's'}</span></div><div class="court-tile-roster">${roster}</div></article>`;
 }
-function waitingQueueTile(liveState, playersById) {
+function waitingQueueTile(liveState, playersById, sessionTitle = '') {
   const queue = asArray(liveState?.queue).map(entry => entry && typeof entry === 'object' ? entry : playersById.get(String(entry))).filter(Boolean);
   if (!queue.length) return '';
   const roster = queue.slice(0, 6).map(player => courtPlayerChip(player, true)).join('') + (queue.length > 6 ? `<span class="court-player-more">+${queue.length - 6} more waiting</span>` : '');
-  return `<article class="court-tile court-tile-waiting" title="Players waiting in the queue"><div class="court-tile-heading"><strong>Waiting Queue</strong><span class="court-tile-status">WAITING</span></div><div class="court-tile-meta"><span class="court-tile-player-count">${queue.length} player${queue.length === 1 ? '' : 's'} waiting</span></div><div class="court-tile-roster">${roster}</div></article>`;
+  return `<article class="court-tile court-tile-waiting" title="${escapeHTML(sessionTitle ? `${sessionTitle} · Waiting Queue` : 'Players waiting in the queue')}"><div class="court-tile-heading"><strong>${escapeHTML(sessionTitle ? `${sessionTitle} · Waiting Queue` : 'Waiting Queue')}</strong><span class="court-tile-status">WAITING</span></div><div class="court-tile-meta"><span class="court-tile-player-count">${queue.length} player${queue.length === 1 ? '' : 's'} waiting</span></div><div class="court-tile-roster">${roster}</div></article>`;
 }
-function courtStatusMarkup(live) {
-  if (!live) return '<div class="court-empty-note"><strong>No live session</strong><span>There is no active open-play session, so no live court tiles are shown.</span></div>';
-  const liveState = state.data?.liveState || {};
-  const roster = [...asArray(liveState.players), ...asArray(liveState.left)];
-  const playersById = new Map(roster.map(player => [String(player?.id), player]));
-  // Keep the visible strip in court-number order so Court 1 is always the first card.
-  const courts = asArray(liveState.courts).map((court, index) => ({ court, index })).sort((a, b) => {
-    const sortNumber = court => {
-      const explicit = Number(court?.number);
-      if (Number.isFinite(explicit) && explicit > 0) return explicit;
-      const fromName = String(court?.name || '').match(/\bcourt\s*#?\s*(\d+)/i);
-      return fromName ? Number(fromName[1]) : Number.MAX_SAFE_INTEGER;
-    };
-    return sortNumber(a.court) - sortNumber(b.court) || a.index - b.index;
-  }).map(entry => entry.court);
-  const courtTiles = courts.map(court => courtTile(court, playersById));
-  const queueTile = waitingQueueTile(liveState, playersById);
-  const tiles = [...courtTiles, queueTile].filter(Boolean);
-  return tiles.length
-    ? tiles.join('')
-    : '<div class="court-empty-note"><strong>No live court available</strong><span>No courts or waiting players are configured for this session yet. Add courts or check in players in Queueing.</span></div>';
+function courtStatusMarkup(liveSessions) {
+  const sessions = Array.isArray(liveSessions) ? liveSessions : (liveSessions ? [liveSessions] : []);
+  if (!sessions.length) return '<div class="court-empty-note"><strong>No live session</strong><span>There is no active open-play session, so no live court tiles are shown.</span></div>';
+  const allTiles = [];
+  for (const session of sessions) {
+    const liveState = getLiveState(session.id);
+    const roster = [...asArray(liveState.players), ...asArray(liveState.left)];
+    const playersById = new Map(roster.map(player => [String(player?.id), player]));
+    // Sort each session's courts independently so Court 1 remains first
+    // within that session's group on desktop, tablet and phone.
+    const courts = asArray(liveState.courts).map((court, index) => ({ court, index })).sort((a, b) => {
+      const sortNumber = court => {
+        const explicit = Number(court?.number);
+        if (Number.isFinite(explicit) && explicit > 0) return explicit;
+        const fromName = String(court?.name || '').match(/\bcourt\s*#?\s*(\d+)/i);
+        return fromName ? Number(fromName[1]) : Number.MAX_SAFE_INTEGER;
+      };
+      return sortNumber(a.court) - sortNumber(b.court) || a.index - b.index;
+    }).map(entry => entry.court);
+    for (const court of courts) allTiles.push(courtTile(court, playersById, session.title));
+    const queueTile = waitingQueueTile(liveState, playersById, session.title);
+    if (queueTile) allTiles.push(queueTile);
+    if (!courts.length && !queueTile) {
+      allTiles.push(`<div class="court-empty-note"><strong>${escapeHTML(session.title)}</strong><span>No courts or waiting players are configured for this session yet.</span></div>`);
+    }
+  }
+  return allTiles.join('');
 }
+
 const REGISTERED_COURT_NEW_MARKER_WINDOW_MS = 10 * 60 * 1000;
 function registeredCourtMapMarkerStatus(registeredAt, isLive, now = Date.now()) {
   if (isLive) return 'live';
@@ -4300,8 +4349,9 @@ function renderDashboard() {
   const sessions = state.data.sessions;
   const matches = state.data.matches;
   const attendanceCount = countAttendanceEntries();
-  const live = getLiveSession();
-  const activeCourts = live ? state.data.courts.filter(court => ['Active', 'Ready', 'Waiting', 'Available'].includes(court.status)) : [];
+  const liveSessions = getLiveSessions();
+  const live = liveSessions[0] || null;
+  const activeCourts = liveSessions.length ? state.data.courts.filter(court => ['Active', 'Ready', 'Waiting', 'Available'].includes(court.status)) : [];
   const lastSession = sessions[0] || null;
   const recentMatches = [];
   if (lastSession) {
@@ -4322,7 +4372,8 @@ function renderDashboard() {
   const recentAction = lastSession
     ? `<span class="latest-session-label">${escapeHTML(lastSession.title)}${lastSession.date ? ` · ${escapeHTML(fmtDate(lastSession.date, { month: 'short', day: 'numeric' }))}` : ''}</span>`
     : '<span class="latest-session-label">Latest session</span>';
-  const courtsMarkup = courtStatusMarkup(live);
+  const courtsMarkup = courtStatusMarkup(liveSessions);
+  const courtQueueUrl = live ? `/queueing?session=${encodeURIComponent(live.id)}` : '/queueing';
   const recentMarkup = recentMatches.length
     ? `<div class="table-wrap"><table class="compact-table"><thead><tr><th>Court</th><th>Players</th><th>Result</th></tr></thead><tbody>${recentMatches.map(match => `<tr><td>${escapeHTML(match.courtName)}</td><td class="primary-cell">${escapeHTML(match.teamANames.join(' / '))} <span>vs</span> ${escapeHTML(match.teamBNames.join(' / '))}</td><td><span class="score-pill">${escapeHTML(match.scoreLabel)}</span></td></tr>`).join('')}</tbody></table></div>`
     : emptyState('No matches in the latest session', lastSession ? 'Matches from this session will appear here after they are recorded in Queueing.' : 'Completed matches recorded in Queueing will appear here.');
@@ -4333,14 +4384,14 @@ function renderDashboard() {
     <div class="dashboard-grid">
       <section class="panel panel-pad trend-panel">${panelTitle('Attendance Trend', 'chart')}<div class="chart-meta"><strong data-count-target="${attendanceCount}" data-count-key="attendance-total">0</strong><span>attendance entries loaded from queueing history</span></div><div class="chart-box">${chartMarkup(sessions, matches)}</div></section>
       <section class="panel panel-pad ranking-panel">${panelTitle('Overall Player Rankings', 'trophy', '<button class="text-link" data-page="rankings">View all →</button>')}<div class="ranking-list" id="dashboardTopRankings">${rankingLoadingMarkup()}</div></section>
-      <div class="side-stack">${mapCard(live || lastSession, 'dashboardCourtMap')}<section class="panel panel-pad court-panel">${panelTitle('Court Status', 'court', '<a class="text-link" href="/queueing" target="_blank" rel="noopener">Open Queueing →</a>')}<div class="court-status-grid" role="region" aria-label="Court status. Swipe horizontally to view each court"><div class="court-status-track ${live && activeCourts.length ? '' : 'is-empty'}">${courtsMarkup}</div></div></section></div>
+      <div class="side-stack">${mapCard(live || lastSession, 'dashboardCourtMap')}<section class="panel panel-pad court-panel">${panelTitle('Court Status', 'court', `<a class="text-link" href="${escapeHTML(courtQueueUrl)}" target="_blank" rel="noopener">Open Queueing →</a>`)}<div class="court-status-grid" role="region" aria-label="Court status. Swipe horizontally to view each court"><div class="court-status-track ${liveSessions.length && activeCourts.length ? '' : 'is-empty'}">${courtsMarkup}</div></div></section></div>
       <section class="panel panel-pad recent-panel">${panelTitle('Recent Matches', 'trophy', recentAction)}${recentMarkup}</section>
     </div>
   </div>`;
 }
 function sessionCard(session) {
   const count = (session.attendees || []).length;
-  const card = `<article class="session-card ${session.isLive ? 'is-live' : ''}"><div class="session-main"><h3 class="session-name">${sessionStatusBadge(sessionStatus(session))}<span>${escapeHTML(session.title)}</span></h3><div class="session-meta"><div class="session-meta-row session-meta-date">${icon('calendar')}<span>${escapeHTML(sessionDateLabel(session))}</span></div><div class="session-meta-row session-meta-time">${icon('clock')}<span>${escapeHTML(sessionTimeLabel(session))}</span></div><div class="session-meta-row session-meta-courts">${icon('court')}<span>Court: ${escapeHTML(sessionCourtsLabel(session))}</span></div><div class="session-meta-row session-meta-attendees"><span>Attendees: ${count} Players</span></div><div class="session-meta-row session-meta-location">${icon('pin')}<span>Location: ${escapeHTML(sessionLocationLabel(session))}</span></div></div></div><div class="session-actions"><button class="btn btn-sm" data-session-view="${escapeHTML(session.id)}">Details</button>${session.isLive ? `<a class="btn btn-sm btn-primary" href="/queueing" target="_blank" rel="noopener">Open Queue</a>` : `<button class="btn btn-sm" data-session-edit="${escapeHTML(session.id)}">Rename</button><button class="icon-action danger" title="Delete session" data-session-delete="${escapeHTML(session.id)}">${icon('trash')}</button>`}${session.isLive && getRegistrationUrl(session) ? `<a class="btn btn-sm btn-soft" href="${escapeHTML(getRegistrationUrl(session))}" target="_blank" rel="noopener">Register</a>` : ''}</div></article>`;
+  const card = `<article class="session-card ${session.isLive ? 'is-live' : ''}"><div class="session-main"><h3 class="session-name">${sessionStatusBadge(sessionStatus(session))}<span>${escapeHTML(session.title)}</span></h3><div class="session-meta"><div class="session-meta-row session-meta-date">${icon('calendar')}<span>${escapeHTML(sessionDateLabel(session))}</span></div><div class="session-meta-row session-meta-time">${icon('clock')}<span>${escapeHTML(sessionTimeLabel(session))}</span></div><div class="session-meta-row session-meta-courts">${icon('court')}<span>Court: ${escapeHTML(sessionCourtsLabel(session))}</span></div><div class="session-meta-row session-meta-attendees"><span>Attendees: ${count} Players</span></div><div class="session-meta-row session-meta-location">${icon('pin')}<span>Location: ${escapeHTML(sessionLocationLabel(session))}</span></div></div></div><div class="session-actions"><button class="btn btn-sm" data-session-view="${escapeHTML(session.id)}">Details</button>${session.isLive ? `<a class="btn btn-sm btn-primary" href="/queueing?session=${encodeURIComponent(session.id)}" target="_blank" rel="noopener">Open Queue</a>` : `<button class="btn btn-sm" data-session-edit="${escapeHTML(session.id)}">Rename</button><button class="icon-action danger" title="Delete session" data-session-delete="${escapeHTML(session.id)}">${icon('trash')}</button>`}${session.isLive && getRegistrationUrl(session) ? `<a class="btn btn-sm btn-soft" href="${escapeHTML(getRegistrationUrl(session))}" target="_blank" rel="noopener">Register</a>` : ''}</div></article>`;
   const registeredCourt = registeredCourtForSession(session);
   const logo = registeredCourt ? registeredCourtLogo(registeredCourt) : '';
   return logo
@@ -9049,8 +9100,10 @@ $('#mobileMenu').addEventListener('click', () => { $('#sidebar').classList.add('
 $('#mobileScrim').addEventListener('click', closeMobileNav);
 $('#notificationsBtn').addEventListener('click', () => {
   const pop = $('#topPopover');
-  const live = getLiveSession();
-  pop.innerHTML = `<strong class="popover-heading">Queueing activity</strong>${live ? `<button type="button" data-session-view="${escapeHTML(live.id)}">${escapeHTML(live.title)} · Live now</button>` : '<span class="popover-empty">No active open-play session.</span>'}<div class="popover-actions"><button type="button" class="popover-action" data-navigate="/queueing">Open live queue</button><button type="button" class="popover-action" data-navigate="/session">Session setup</button></div>`;
+  const liveSessions = getLiveSessions();
+  const liveItems = liveSessions.map(live => `<button type="button" data-session-view="${escapeHTML(live.id)}">${escapeHTML(live.title)} · Live now</button>`).join('');
+  const firstLive = liveSessions[0];
+  pop.innerHTML = `<strong class="popover-heading">Queueing activity</strong>${liveItems || '<span class="popover-empty">No active open-play session.</span>'}<div class="popover-actions">${firstLive ? `<button type="button" class="popover-action" data-navigate="/queueing?session=${encodeURIComponent(firstLive.id)}">Open live queue</button>` : ''}<button type="button" class="popover-action" data-navigate="/session">Session setup</button></div>`;
   pop.hidden = !pop.hidden;
 });
 $('#profileBtn').addEventListener('click', () => {

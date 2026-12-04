@@ -5,7 +5,7 @@ services:
     # Free tier is retained to avoid enabling paid billing without owner approval.
     # Upgrade before production use; see DEPLOYMENT-SECURITY-CHECKLIST.md.
     plan: free
-    buildCommand: npm install --omit=dev
+    buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /api/health
     autoDeploy: true
