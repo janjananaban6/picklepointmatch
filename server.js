@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 
 const ROOT = __dirname;
-const APP_BUILD_VERSION = 'ppm-server-authoritative-session-archive-20261205-v2';
+const APP_BUILD_VERSION = 'ppm-server-authoritative-session-archive-20261205-v3';
 const SESSION_IMPORT_API_PATH = '/api/organizer-dashboard/sessions/import';
 const DATA_DIR = process.env.PICKLE_DATA_DIR ? path.resolve(process.env.PICKLE_DATA_DIR) : path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'live-state.json');
@@ -5466,10 +5466,33 @@ async function handle(req, res) {
     }
 
     const savedCloud = await loadStored('cloud-records', CLOUD_RECORDS_FILE);
-    const savedCsvPlayers = await loadRegisteredPlayersCsv();
+    let savedCsvPlayers = await loadRegisteredPlayersCsv();
     const hasSavedCloudRecords = !!(savedCloud && savedCloud.records && typeof savedCloud.records === 'object');
-    if (hasSavedCloudRecords || savedCsvPlayers !== null) {
+    if (hasSavedCloudRecords || savedCsvPlayers !== null || dbPool) {
       const legacyRecords = hasSavedCloudRecords ? savedCloud.records : {};
+
+      // A PostgreSQL-backed deployment can have the cloud-records row while
+      // missing the separate CSV profile row. In that state the cloud envelope
+      // intentionally contains records.players=[] (profiles are stored in the
+      // CSV key), so silently preferring it would hide every registered player.
+      // Only seed from the packaged CSV when the database key itself is absent
+      // and the legacy cloud envelope has no player profiles to migrate.
+      if (dbPool && savedCsvPlayers === null && (!Array.isArray(legacyRecords.players) || legacyRecords.players.length === 0)) {
+        try {
+          const csvKey = await dbPool.query('SELECT 1 FROM pickle_point_storage WHERE storage_key = $1', ['registered-player-csv']);
+          if (!csvKey.rows.length) {
+            const packagedCsvPath = path.join(ROOT,'data','registered-players.csv');
+            const packagedCsv = parseRegisteredPlayersCsv(await fs.promises.readFile(packagedCsvPath,'utf8'));
+            if (Array.isArray(packagedCsv) && packagedCsv.length) {
+              savedCsvPlayers = packagedCsv;
+              console.warn(`Storage migration: restored ${packagedCsv.length} registered player profiles from the packaged CSV snapshot.`);
+            }
+          }
+        } catch (csvRecoveryError) {
+          console.warn('Storage migration: bundled registered-player CSV was not available:',csvRecoveryError?.message || csvRecoveryError);
+        }
+      }
+
       sharedCloudRecords = {
         players:(savedCsvPlayers !== null ? savedCsvPlayers : (Array.isArray(legacyRecords.players) ? legacyRecords.players : [])).map(withoutOpgFields),
         logs:Array.isArray(legacyRecords.logs) ? legacyRecords.logs : [],
@@ -5479,6 +5502,74 @@ async function handle(req, res) {
       sharedCloudRevision = Math.max(0, Number(savedCloud?.revision) || 1);
       sharedCloudUpdatedAt = savedCloud?.updatedAt || null;
       sharedCloudClientId = savedCloud?.clientId || null;
+
+      // Some database-backed deployments already have a cloud-records row
+      // containing session summaries but fewer match rows than the saved
+      // matchCount. Restore only the missing rows for those same session IDs
+      // from the bundled legacy snapshot, de-duplicating by stable match ID.
+      // This deliberately does not invent logs for a session whose backup has
+      // no matching records, and it does not import sessions absent from the DB.
+      if (dbPool) {
+        try {
+          const packagedCloudPath = path.join(ROOT,'data','registered-player-cloud.json');
+          const packagedCloud = JSON.parse(await fs.promises.readFile(packagedCloudPath,'utf8'));
+          const backupLogs = Array.isArray(packagedCloud?.records?.logs) ? packagedCloud.records.logs : [];
+          const backupLogsBySession = new Map();
+          for (const log of backupLogs) {
+            const sessionId = String(log?.sessionId || '').trim();
+            if (!sessionId) continue;
+            if (!backupLogsBySession.has(sessionId)) backupLogsBySession.set(sessionId,[]);
+            backupLogsBySession.get(sessionId).push(log);
+          }
+          const currentLogsBySession = new Map();
+          for (const log of sharedCloudRecords.logs) {
+            const sessionId = String(log?.sessionId || '').trim();
+            if (!sessionId) continue;
+            if (!currentLogsBySession.has(sessionId)) currentLogsBySession.set(sessionId,[]);
+            currentLogsBySession.get(sessionId).push(log);
+          }
+          const restoredLogKeys = new Set();
+          for (const log of sharedCloudRecords.logs) {
+            const sessionId = String(log?.sessionId || '').trim();
+            if (!sessionId) continue;
+            restoredLogKeys.add(`${sessionId}|${String(log?.id ?? '')}`);
+          }
+          for (const session of sharedCloudRecords.sessions) {
+            const sessionId = String(session?.id || '').trim();
+            const expectedCount = Math.max(0,Number(session?.matchCount) || 0);
+            if (!sessionId || expectedCount <= (currentLogsBySession.get(sessionId) || []).length) continue;
+            const backupForSession = backupLogsBySession.get(sessionId) || [];
+            if (!backupForSession.length) continue;
+            let addedForSession = 0;
+            for (let index = 0; index < backupForSession.length; index += 1) {
+              const rawLog = backupForSession[index];
+              const stableId = String(rawLog?.id ?? `log-${index + 1}`);
+              const key = `${sessionId}|${stableId}`;
+              if (restoredLogKeys.has(key)) continue;
+              const logOrganizerId = String(rawLog?.organizerId || session?.organizerId || '');
+              const sessionOrganizerId = String(session?.organizerId || '');
+              if (logOrganizerId && sessionOrganizerId && logOrganizerId !== sessionOrganizerId) continue;
+              sharedCloudRecords.logs.push({
+                ...withoutOpgFields(rawLog),
+                id:rawLog?.id ?? `log-${index + 1}`,
+                sessionId,
+                organizerId:logOrganizerId || sessionOrganizerId,
+                sessionName:String(rawLog?.sessionName || session?.sessionName || 'Open Play Session')
+              });
+              restoredLogKeys.add(key);
+              addedForSession += 1;
+            }
+            if (addedForSession) {
+              const restoredTotal = (currentLogsBySession.get(sessionId) || []).length + addedForSession;
+              session.matchCount = Math.max(expectedCount,restoredTotal);
+              console.warn(`Storage migration: restored ${addedForSession} missing match logs for session ${sessionId} from the packaged cloud snapshot.`);
+            }
+          }
+        } catch (matchRecoveryError) {
+          console.warn('Storage migration: bundled match-log recovery was not available:',matchRecoveryError?.message || matchRecoveryError);
+        }
+      }
+
       // Make the user-confirmed/strongly linked legacy names resolve to the
       // current permanent player profile on every device.
       ensureRegisteredPlayerIds(sharedCloudRecords.players, sharedCloudRecords.nextPpmSequence);

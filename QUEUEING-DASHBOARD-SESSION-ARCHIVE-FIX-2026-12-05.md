@@ -25,3 +25,11 @@ Ending a live queue previously depended on the browser finishing a separate Regi
 - Uploaded-project-data recovery test: the December 4, 2026 ended session already had a partial Completed archive row but no `endedAt`. On the first Dashboard API request, recovery filled the saved end time from the ended app-state, retained its session name and attendee snapshot, and returned one completed session row. A second request confirmed the operation is idempotent (no duplicate rows). This supplied backup contains one attendee and zero match logs for that session, so no individual match scores can be reconstructed from the supplied files.
 
 The changes are included in the project source ZIP. Deploy the updated project and restart the server for the fix to take effect on the hosted application.
+
+
+## Follow-up — Database Match / Player Snapshot Recovery
+
+- Startup now checks for a missing PostgreSQL `registered-player-csv` storage row. If the row does not exist and the legacy cloud envelope has no player profiles, it seeds the CSV profile store from the bundled `data/registered-players.csv` snapshot.
+- For existing Dashboard session rows, startup compares the saved `matchCount` with the actual stored match-log count. If logs are missing and the bundled `data/registered-player-cloud.json` has matching logs for that exact session ID, it restores only the missing log rows, de-duplicated by session ID and match ID.
+- This migration does not invent match records and does not restore logs for a session ID that has no matching source logs. In the supplied December 4 ended-session snapshot, that session has zero logs in both app-state and the cloud archive, so its individual scores cannot be recovered from this ZIP alone.
+- The supplied project snapshot contains 400 registered player profiles, 968 match logs across 14 other sessions, and 15 archived sessions before the minimal recovered December 4 row. A local API smoke-test of the previous build returned these 400 profiles and 968 logs; the follow-up migration addresses PostgreSQL deployments where one or both storage entries were missing or incomplete.
