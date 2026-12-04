@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 
 const ROOT = __dirname;
-const APP_BUILD_VERSION = 'ppm-server-authoritative-session-archive-20261205-v3';
+const APP_BUILD_VERSION = 'ppm-server-authoritative-session-archive-20261205-v4';
 const SESSION_IMPORT_API_PATH = '/api/organizer-dashboard/sessions/import';
 const DATA_DIR = process.env.PICKLE_DATA_DIR ? path.resolve(process.env.PICKLE_DATA_DIR) : path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'live-state.json');
@@ -2996,8 +2996,9 @@ async function handle(req, res) {
     ok:true,
     service:'Pickle Point Match Live View',
     build:APP_BUILD_VERSION,
-    capabilities:{sessionImport:true},
+    capabilities:{sessionImport:true,legacyBackupMergeImport:true},
     sessionImportEndpoint:SESSION_IMPORT_API_PATH,
+    legacyBackupMergeCommand:'npm run import:legacy-data',
     storage:dbPool ? 'postgresql' : 'json-file'
   });
   if (url.pathname === '/api/live-theme' && req.method === 'GET') return sendJson(res, 200, {ok:true,theme:liveTheme});

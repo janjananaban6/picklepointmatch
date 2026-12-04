@@ -41,3 +41,8 @@ For a Render Blueprint deployment, `render.yaml` uses `generateValue: true` for 
 The Panel can show organizer passwords only after a password has been saved in the new encrypted-password field. Older accounts that contain only a one-way password hash need a one-time password reset (or a successful organizer sign-in, which migrates the entered password). Keep `SESSION_SECRET` stable: it signs sessions and protects the encrypted password copy. If you replace it, existing sessions expire and previously encrypted display copies may no longer decrypt; set a new organizer password to restore display access.
 
 Successful sign-in uses an HTTP-only, same-site cookie that expires after 12 hours. Organizer state-write APIs require this cookie, while public registration and Live View read APIs remain available.
+
+
+## Restoring a private backup into an existing database
+
+A code deploy does not upload files excluded by `.gitignore`. If an existing PostgreSQL database is missing old player profiles, match logs, session summaries or attendance, use the idempotent merge importer described in [DATABASE-RESTORE-MERGE-GUIDE.md](DATABASE-RESTORE-MERGE-GUIDE.md). Run it locally with the private backup `data/` folder and the External Database URL for the same database used by the web service. Run the dry-run first, back up PostgreSQL, and do not commit populated `data/` files to GitHub.

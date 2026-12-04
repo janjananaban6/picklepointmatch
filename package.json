@@ -5,7 +5,8 @@
   "description": "Pickle Point Match queueing system with public real-time Live View",
   "scripts": {
     "start": "node server.js",
-    "import:legacy-data": "node scripts/import-legacy-data.js"
+    "import:legacy-data": "node scripts/import-legacy-data.js",
+    "test:legacy-data-merge": "node --test scripts/import-legacy-data.test.js"
   },
   "engines": {
     "node": ">=24 <27"

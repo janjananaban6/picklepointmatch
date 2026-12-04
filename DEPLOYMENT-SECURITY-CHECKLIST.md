@@ -20,7 +20,7 @@ This build adds:
    - Install project dependencies locally with `npm install`.
    - Set `DATA_DIR` to that extracted private `data/` folder and `DATABASE_URL` to the **External Database URL** from Render's PostgreSQL Connect panel.
    - Run `npm run import:legacy-data`.
-   - The script inserts only missing storage keys and **never overwrites an existing database key**. Back up PostgreSQL before running it. Keep the database URL private and remove it from your shell after the import.
+   - Run `npm run import:legacy-data -- --dry-run` first, then `npm run import:legacy-data` to perform an idempotent merge. The importer adds missing players, sessions, match logs and attendance into partially populated keys, preserves populated database fields, and does not delete database rows. Back up PostgreSQL before running it. Keep the database URL private and remove it from your shell after the import.
 5. Confirm the imported organizer accounts, player directory, live state, and match/session history in the app. Only then deploy the source-only ZIP.
 6. In Render, confirm `DATABASE_URL`, `SESSION_SECRET`, `PANEL_USERNAME`, and `PANEL_PASSWORD` exist. Keep the current `SESSION_SECRET` stable; changing it logs users out and can invalidate encrypted legacy account fields. Use unique strong admin and organizer passwords.
 7. The project targets Node.js 24 LTS (`.node-version` and `package.json` engines). Keep Render on a supported Node.js LTS release. The build uses `npm ci --omit=dev` to install the locked production dependencies.
