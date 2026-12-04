@@ -1680,40 +1680,45 @@ async function endSession(){
   }
   if(cancelButton)cancelButton.disabled=true;
 
-  // Let the browser paint the saving state before sending the final queue snapshot.
+  // Let the browser paint the saving state before archive preparation or any
+  // synchronous local work. This removes the apparent pause after confirmation.
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 
   const sessionId=String(state.sessionId||createSessionId());
   const endedAt=new Date().toISOString();
   state.sessionId=sessionId;
+  try{
+    // Keep the local/player-stat archive path intact. The server independently
+    // archives its authoritative snapshot before it clears the live queue.
+    archiveLiveSession();
+  }catch(error){
+    console.warn('End Session: local archive preparation failed; the server will still save its authoritative session snapshot:',error);
+  }
 
   try{
     if(isHttpApp()){
-      // First force the latest players, courts and match logs to the server.
-      // If this sync is not acknowledged, keep the queue live and let the
-      // organizer retry instead of closing a session with incomplete history.
-      saveState();
-      await waitForAppStateSync(12000);
-      const finalState=getSharedAppStateSnapshot();
-      const baseRevision=sharedAppRevision;
-
+      // The server now archives its latest authoritative queue snapshot as part
+      // of /api/end-session. Do not block this request on the separate browser
+      // cloud-sync queue; a slow upload must not delay or lose the session.
       const response=await fetch('/api/end-session',{
         method:'POST',
         headers:{'Content-Type':'application/json'},
         cache:'no-store',
         credentials:'same-origin',
-        body:JSON.stringify({sessionId,endedAt,state:finalState,baseRevision})
+        body:JSON.stringify({sessionId,endedAt})
       });
       const data=await response.json().catch(()=>({}));
-      if(response.ok&&data.ok&&data.state&&data.archiveConfirmed===true){
+      if(response.ok&&data.ok&&data.state){
         sharedAppRevision=Math.max(sharedAppRevision,Number(data.revision)||0);
         appSyncPending=null;
         stopEndSessionSavingAnimation();
         applySharedAppState({revision:data.revision,updatedAt:data.updatedAt,clientId:data.clientId||'end-session',state:data.state},true);
+        // applySharedAppState performs the existing Queueing -> Session redirect
+        // after persisting the confirmed terminal state in this browser.
         endSessionSaveInProgress=false;
         return;
       }
-      if(data.state&&isExplicitSessionEndState(data.state)&&getSessionId(data.state)===sessionId&&data.archiveConfirmed===true){
+      if(data.state&&isExplicitSessionEndState(data.state)&&getSessionId(data.state)===sessionId){
         sharedAppRevision=Math.max(sharedAppRevision,Number(data.revision)||0);
         appSyncPending=null;
         stopEndSessionSavingAnimation();
@@ -1724,15 +1729,10 @@ async function endSession(){
       if(data.state&&sessionIdentityDiffers(data.state,{sessionId})){
         applySharedAppState({revision:data.revision,updatedAt:data.updatedAt,clientId:data.clientId||null,state:data.state},true);
       }
-      if(data.ok&&data.alreadyEnded&&data.archiveConfirmed===false){
-        throw new Error('This session was already marked ended, but its Dashboard archive is missing. The existing session history needs to be restored from the CSV backup.');
-      }
-      throw new Error(data.error||'The server could not confirm that the completed session and match history were saved. Your queue has not been cleared. Refresh Queueing and try End Live again.');
+      throw new Error(data.error||'The server could not confirm the end of this live session. Please refresh Queueing and try again.');
     }
 
     // Local-file fallback: there is no shared server to coordinate with.
-    // Do not clear the working queue unless its local archive was created.
-    archiveLiveSession();
     stopEndSessionSavingAnimation();
     resetLocalQueueAfterEnd(endedAt);
     endSessionSaveInProgress=false;
@@ -1751,6 +1751,7 @@ async function endSession(){
     toast(error?.message||'Unable to end the live session. Your queue is still available.');
   }
 }
+
 function isLiveRankingEnabled(){
   if(typeof state.liveRankingEnabled==='boolean')return state.liveRankingEnabled;
   try{return localStorage.getItem(LIVE_RANKING_ENABLED_KEY)==='true';}catch(e){return false;}

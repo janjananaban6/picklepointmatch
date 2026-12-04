@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 
 const ROOT = __dirname;
-const APP_BUILD_VERSION = 'ppm-server-authoritative-session-archive-20261205-v1';
+const APP_BUILD_VERSION = 'ppm-server-authoritative-session-archive-20261205-v2';
 const SESSION_IMPORT_API_PATH = '/api/organizer-dashboard/sessions/import';
 const DATA_DIR = process.env.PICKLE_DATA_DIR ? path.resolve(process.env.PICKLE_DATA_DIR) : path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'live-state.json');
@@ -745,6 +745,283 @@ function sessionLogAttendanceRoster(logs, sessionId) {
     }
   }
   return roster;
+}
+
+// The End Session request is the authoritative completion boundary. Persist the
+// session and its match rows from the server's latest queue snapshot so the
+// Dashboard does not depend on a browser-side Registered Player Cloud upload
+// finishing before the terminal queue state is written.
+async function archiveCompletedOrganizerSession(organizerId, appState, endedAtValue) {
+  const sessionId = getSessionId(appState);
+  if (!organizerId || !sessionId) throw new Error('The completed session could not be identified for archival.');
+  const endedDate = new Date(endedAtValue || Date.now());
+  if (!Number.isFinite(endedDate.getTime())) throw new Error('The completed session has an invalid end time.');
+  const endedAt = endedDate.toISOString();
+
+  return withRegisteredPlayerCommitLock(async () => {
+    const currentRecords = sharedCloudRecords || {players:[],logs:[],sessions:[],nextPpmSequence:1};
+    const currentLogs = Array.isArray(currentRecords.logs) ? currentRecords.logs : [];
+    const currentSessions = Array.isArray(currentRecords.sessions) ? currentRecords.sessions : [];
+    const existingSession = currentSessions.find(session => String(session?.id || '') === sessionId) || null;
+    const rawSessionLogs = Array.isArray(appState?.logs) ? appState.logs : [];
+
+    const incomingLogs = rawSessionLogs.map((rawLog, index) => {
+      const log = withoutOpgFields(rawLog && typeof rawLog === 'object' && !Array.isArray(rawLog) ? rawLog : {});
+      const logId = log.id ?? `log-${index + 1}`;
+      return {
+        ...log,
+        id:logId,
+        sessionId,
+        organizerId,
+        sessionName:String(log.sessionName || appState?.sessionName || 'Open Play Session'),
+        endedAt:log.endedAt || endedAt
+      };
+    });
+
+    // Keep any previously uploaded detail for this session while overlaying the
+    // latest server snapshot. Match IDs are stable within a queue session.
+    const mergedLogsById = new Map();
+    for (const rawLog of currentLogs) {
+      if (String(rawLog?.sessionId || '') !== sessionId) continue;
+      const key = String(rawLog?.id ?? `log-${mergedLogsById.size + 1}`);
+      mergedLogsById.set(key, {...rawLog});
+    }
+    for (const log of incomingLogs) {
+      const key = String(log.id);
+      mergedLogsById.set(key, {...(mergedLogsById.get(key) || {}),...log});
+    }
+    const archivedLogs = [...mergedLogsById.values()];
+    const nextLogs = currentLogs.filter(log => String(log?.sessionId || '') !== sessionId).concat(archivedLogs);
+
+    // Attendance is cumulative. Include the current Queue + Left lists and all
+    // players from recorded match snapshots before the live arrays are reset.
+    const attendance = getOrganizerAttendance(organizerId);
+    const bucket = getAttendanceBucket(attendance,sessionId,[]);
+    if (Array.isArray(existingSession?.participants)) mergeAttendanceRoster(bucket,existingSession.participants);
+    mergeAttendanceRoster(bucket,appStateAttendanceRoster(appState));
+    mergeAttendanceRoster(bucket,sessionLogAttendanceRoster(archivedLogs,sessionId));
+    try {
+      await saveOrganizerAttendance(organizerId,attendance);
+    } catch (attendanceError) {
+      // The session record below also contains the attendee snapshot, so a
+      // transient attendance-mirror failure must not discard the archive.
+      console.warn('End Session: separate attendance mirror could not be refreshed:',attendanceError?.message || attendanceError);
+    }
+
+    const sessionIdTimestamp = String(sessionId).match(/^session-(\d{13})-/);
+    const idStartedAt = sessionIdTimestamp ? new Date(Number(sessionIdTimestamp[1])).toISOString() : null;
+    const logStartTimes = archivedLogs.map(log => log.startedAt).filter(value => {
+      const time = new Date(value).getTime();
+      return Number.isFinite(time);
+    }).sort((a,b) => new Date(a).getTime() - new Date(b).getTime());
+    const startedAt = existingSession?.startedAt || idStartedAt || logStartTimes[0] || null;
+    const sessionName = String(appState?.sessionName || existingSession?.sessionName || 'Open Play Session').trim() || 'Open Play Session';
+    const participants = bucket.participants.map(person => ({...person}));
+    const nextSession = {
+      ...(existingSession || {}),
+      id:sessionId,
+      organizerId,
+      sessionName,
+      startedAt,
+      endedAt,
+      duprMatch:typeof appState?.duprMatch === 'boolean' ? appState.duprMatch : (typeof existingSession?.duprMatch === 'boolean' ? existingSession.duprMatch : false),
+      duprLocation:String(appState?.duprLocation || existingSession?.duprLocation || '').trim(),
+      duprLocationCoordinates:appState?.duprLocationCoordinates || existingSession?.duprLocationCoordinates || null,
+      playerCount:participants.length,
+      matchCount:archivedLogs.length,
+      participants
+    };
+    const nextSessions = currentSessions.filter(session => String(session?.id || '') !== sessionId);
+    nextSessions.push(nextSession);
+
+    const nextRecords = {
+      ...currentRecords,
+      players:Array.isArray(currentRecords.players) ? currentRecords.players : [],
+      logs:nextLogs,
+      sessions:nextSessions
+    };
+    if (JSON.stringify(currentRecords) !== JSON.stringify(nextRecords)) {
+      const previousRevision = sharedCloudRevision;
+      const previousUpdatedAt = sharedCloudUpdatedAt;
+      const previousClientId = sharedCloudClientId;
+      sharedCloudRecords = nextRecords;
+      sharedCloudRevision += 1;
+      sharedCloudUpdatedAt = new Date().toISOString();
+      sharedCloudClientId = 'server-end-session-archive';
+      try {
+        await persistSharedCloudRecords();
+      } catch (error) {
+        sharedCloudRecords = currentRecords;
+        sharedCloudRevision = previousRevision;
+        sharedCloudUpdatedAt = previousUpdatedAt;
+        sharedCloudClientId = previousClientId;
+        throw error;
+      }
+      broadcastNamedEvent('cloud-records',{
+        revision:sharedCloudRevision,
+        updatedAt:sharedCloudUpdatedAt,
+        clientId:sharedCloudClientId,
+        records:sharedCloudRecords
+      });
+    }
+    return nextSession;
+  });
+}
+
+// Repair ended sessions left by older Queueing builds. Those builds could save
+// the terminal app-state and attendance roster even when the separate cloud
+// archive upload was missed. Recreate a minimal completed-session row so it
+// appears in Open Play Sessions and can be opened from the Dashboard.
+async function recoverEndedOrganizerSessions(organizerId) {
+  return withRegisteredPlayerCommitLock(async () => {
+    const appStorage = organizerAppStates.get(organizerId);
+    if (!appStorage) return false;
+    const candidates = [appStorage,...Object.values(appStorage.sessionEntries || {})];
+    const currentRecords = sharedCloudRecords || {players:[],logs:[],sessions:[],nextPpmSequence:1};
+    const currentSessions = Array.isArray(currentRecords.sessions) ? currentRecords.sessions : [];
+    const currentLogs = Array.isArray(currentRecords.logs) ? currentRecords.logs : [];
+    const sessionIndexById = new Map();
+    currentSessions.forEach((session,index) => {
+      const id = String(session?.id || '').trim();
+      if (id && !sessionIndexById.has(id)) sessionIndexById.set(id,index);
+    });
+    const attendance = getOrganizerAttendance(organizerId);
+    let attendanceChanged = false;
+    let recordsChanged = false;
+    const nextSessions = currentSessions.map(session => ({...session}));
+    const nextLogs = currentLogs.map(log => ({...log}));
+    const handledSessionIds = new Set();
+
+    for (const entry of candidates) {
+      const endedState = entry?.state;
+      const sessionId = getSessionId(endedState);
+      if (!sessionId || !isEndedSessionState(endedState) || handledSessionIds.has(sessionId)) continue;
+      handledSessionIds.add(sessionId);
+
+      const archiveMeta = endedState.completedSessionArchive && typeof endedState.completedSessionArchive === 'object'
+        ? endedState.completedSessionArchive
+        : {};
+      const existingIndex = sessionIndexById.get(sessionId);
+      const existingSession = Number.isInteger(existingIndex) ? nextSessions[existingIndex] : null;
+      const timestampMatch = sessionId.match(/^session-(\d{13})-/);
+      const idStartedAt = timestampMatch ? new Date(Number(timestampMatch[1])).toISOString() : null;
+      const priorSessionLogs = nextLogs.filter(log => String(log?.sessionId || '') === sessionId);
+
+      // Some older builds uploaded a partial session row before writing the
+      // terminal app-state. Merge any match snapshots still present in that
+      // final state, preserving stable match IDs and avoiding duplicate logs.
+      const incomingLogs = (Array.isArray(endedState.logs) ? endedState.logs : []).map((rawLog,index) => {
+        const log = withoutOpgFields(rawLog && typeof rawLog === 'object' && !Array.isArray(rawLog) ? rawLog : {});
+        return {
+          ...log,
+          id:log.id ?? `log-${index + 1}`,
+          sessionId,
+          organizerId,
+          sessionName:String(log.sessionName || archiveMeta.sessionName || existingSession?.sessionName || endedState.sessionName || 'Open Play Session'),
+          endedAt:log.endedAt || endedState.sessionEndedAt
+        };
+      });
+      const logsById = new Map(priorSessionLogs.map((log,index) => [String(log?.id ?? `log-${index + 1}`),log]));
+      for (const log of incomingLogs) {
+        const key = String(log.id);
+        logsById.set(key,{...(logsById.get(key) || {}),...log});
+      }
+      const mergedSessionLogs = [...logsById.values()];
+      if (mergedSessionLogs.length !== priorSessionLogs.length || incomingLogs.some(log => {
+        const prior = priorSessionLogs.find(item => String(item?.id ?? '') === String(log.id));
+        return !prior || JSON.stringify(prior) !== JSON.stringify(log);
+      })) {
+        const otherLogs = nextLogs.filter(log => String(log?.sessionId || '') !== sessionId);
+        nextLogs.splice(0,nextLogs.length,...otherLogs,...mergedSessionLogs);
+        recordsChanged = true;
+      }
+
+      const attendanceBucket = getAttendanceBucket(attendance,sessionId,[]);
+      const priorAttendanceCount = attendanceBucket.participants.length;
+      if (Array.isArray(existingSession?.participants)) {
+        if (mergeAttendanceRoster(attendanceBucket,existingSession.participants)) attendanceChanged = true;
+      }
+      const savedParticipants = Array.isArray(attendance.sessions?.[sessionId]?.participants)
+        ? attendance.sessions[sessionId].participants
+        : [];
+      if (mergeAttendanceRoster(attendanceBucket,savedParticipants)) attendanceChanged = true;
+      if (mergeAttendanceRoster(attendanceBucket,appStateAttendanceRoster(endedState))) attendanceChanged = true;
+      if (mergeAttendanceRoster(attendanceBucket,sessionLogAttendanceRoster(mergedSessionLogs,sessionId))) attendanceChanged = true;
+      const participants = attendanceBucket.participants.map(person => ({...person}));
+      if (participants.length !== priorAttendanceCount) attendanceChanged = true;
+
+      const logStartTimes = mergedSessionLogs.map(log => log.startedAt).filter(value => Number.isFinite(new Date(value).getTime())).sort((a,b) => new Date(a).getTime() - new Date(b).getTime());
+      const savedName = String(archiveMeta.sessionName || '').trim();
+      const existingName = String(existingSession?.sessionName || '').trim();
+      const legacyName = String(endedState.sessionName || '').trim();
+      const isOldDefaultName = legacyName === 'Open Play — Oct 6, 2026';
+      const sessionName = savedName || existingName || (legacyName && !isOldDefaultName ? legacyName : (() => {
+        const startedAt = existingSession?.startedAt || archiveMeta.startedAt || idStartedAt || logStartTimes[0] || null;
+        const formattedDate = startedAt
+          ? new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',month:'short',day:'numeric',year:'numeric'}).format(new Date(startedAt))
+          : '';
+        return `Recovered Open Play${formattedDate ? ` — ${formattedDate}` : ''}`;
+      })());
+      const repairedSession = {
+        ...(existingSession || {}),
+        id:sessionId,
+        organizerId:existingSession?.organizerId || organizerId,
+        sessionName,
+        startedAt:existingSession?.startedAt || archiveMeta.startedAt || idStartedAt || logStartTimes[0] || null,
+        endedAt:existingSession?.endedAt || archiveMeta.endedAt || endedState.sessionEndedAt || null,
+        duprMatch:typeof existingSession?.duprMatch === 'boolean' ? existingSession.duprMatch : (typeof archiveMeta.duprMatch === 'boolean' ? archiveMeta.duprMatch : (typeof endedState.duprMatch === 'boolean' ? endedState.duprMatch : null)),
+        duprLocation:String(existingSession?.duprLocation || archiveMeta.duprLocation || endedState.duprLocation || '').trim(),
+        duprLocationCoordinates:existingSession?.duprLocationCoordinates || archiveMeta.duprLocationCoordinates || endedState.duprLocationCoordinates || null,
+        playerCount:Math.max(Number(existingSession?.playerCount) || 0,Number(archiveMeta.playerCount) || 0,participants.length),
+        matchCount:Math.max(Number(existingSession?.matchCount) || 0,Number(archiveMeta.matchCount) || 0,mergedSessionLogs.length),
+        participants,
+        status:'Completed',
+        isLive:false
+      };
+      const currentSessionJson = existingSession ? JSON.stringify(existingSession) : '';
+      if (!existingSession || currentSessionJson !== JSON.stringify(repairedSession)) {
+        if (Number.isInteger(existingIndex)) nextSessions[existingIndex] = repairedSession;
+        else {
+          sessionIndexById.set(sessionId,nextSessions.length);
+          nextSessions.push(repairedSession);
+        }
+        recordsChanged = true;
+      }
+    }
+
+    if (attendanceChanged) await saveOrganizerAttendance(organizerId,attendance);
+    if (!recordsChanged) return attendanceChanged;
+
+    const nextRecords = {
+      ...currentRecords,
+      players:Array.isArray(currentRecords.players) ? currentRecords.players : [],
+      logs:nextLogs,
+      sessions:nextSessions
+    };
+    const previousRevision = sharedCloudRevision;
+    const previousUpdatedAt = sharedCloudUpdatedAt;
+    const previousClientId = sharedCloudClientId;
+    sharedCloudRecords = nextRecords;
+    sharedCloudRevision += 1;
+    sharedCloudUpdatedAt = new Date().toISOString();
+    sharedCloudClientId = 'dashboard-ended-session-recovery';
+    try {
+      await persistSharedCloudRecords();
+    } catch (error) {
+      sharedCloudRecords = currentRecords;
+      sharedCloudRevision = previousRevision;
+      sharedCloudUpdatedAt = previousUpdatedAt;
+      sharedCloudClientId = previousClientId;
+      throw error;
+    }
+    broadcastNamedEvent('cloud-records',{
+      revision:sharedCloudRevision,
+      updatedAt:sharedCloudUpdatedAt,
+      clientId:sharedCloudClientId,
+      records:sharedCloudRecords
+    });
+    return true;
+  });
 }
 async function saveOrganizerAppState(id, entry, requestedSessionId = '') {
   const storedEntry = buildOrganizerAppStorageEntry(id, entry, requestedSessionId);
@@ -2875,203 +3152,6 @@ async function handle(req, res) {
     } catch (err) { return sendJson(res, err.statusCode || 500, {ok:false,error:err.statusCode===413?'Payload too large':err.message||'Unable to save organizer queue state'}); }
   }
 
-function buildOrganizerSessionArchive(organizerId, sessionState, endedAt) {
-  const sessionId = getSessionId(sessionState);
-  if (!sessionId) throw new Error('A session ID is required to archive this session.');
-
-  const current = sharedCloudRecords && typeof sharedCloudRecords === 'object'
-    ? sharedCloudRecords
-    : {players:[],logs:[],sessions:[],nextPpmSequence:1};
-  const records = {
-    ...current,
-    players:Array.isArray(current.players) ? current.players.map(player => withoutOpgFields(player)) : [],
-    logs:Array.isArray(current.logs) ? current.logs.map(log => withoutOpgFields(log)) : [],
-    sessions:Array.isArray(current.sessions) ? current.sessions.map(session => withoutOpgFields(session)) : [],
-    nextPpmSequence:Math.max(1,Math.floor(Number(current.nextPpmSequence) || 1))
-  };
-
-  const existingIndex = records.sessions.findIndex(session => String(session?.id || '') === sessionId);
-  const existingSession = existingIndex >= 0 ? records.sessions[existingIndex] : null;
-  if (existingSession?.organizerId && String(existingSession.organizerId) !== String(organizerId)) {
-    const conflict = new Error('This session ID is already archived under another organizer.');
-    conflict.statusCode = 409;
-    throw conflict;
-  }
-  const alreadyArchived = !!existingSession;
-  const queuePlayers = [
-    ...(Array.isArray(sessionState.players) ? sessionState.players : []),
-    ...(Array.isArray(sessionState.left) ? sessionState.left : [])
-  ];
-  const namesByQueueId = new Map(queuePlayers
-    .filter(person => person && person.id !== undefined && person.id !== null)
-    .map(person => [String(person.id),String(person.name || '')]));
-  const rawSessionLogs = Array.isArray(sessionState.logs) ? sessionState.logs : [];
-  const oldSessionLogs = records.logs.filter(log => String(log?.sessionId || '') === sessionId);
-  const sourceLogs = rawSessionLogs.length ? rawSessionLogs : oldSessionLogs;
-
-  const archivedLogs = sourceLogs.map(rawLog => {
-    const log = withoutOpgFields(JSON.parse(JSON.stringify(rawLog || {})));
-    const team1Players = Array.isArray(log.team1Players) ? log.team1Players : [];
-    const team2Players = Array.isArray(log.team2Players) ? log.team2Players : [];
-    const team1Ids = Array.isArray(log.team1Ids) ? log.team1Ids : [];
-    const team2Ids = Array.isArray(log.team2Ids) ? log.team2Ids : [];
-    const team1Names = Array.isArray(log.team1Names) && log.team1Names.length
-      ? log.team1Names.map(name => String(name || '').trim()).filter(Boolean)
-      : (team1Ids.length
-          ? team1Ids.map((id,index) => namesByQueueId.get(String(id)) || team1Players[index]?.name || '').map(name => String(name || '').trim()).filter(Boolean)
-          : team1Players.map(person => String(person?.name || '').trim()).filter(Boolean));
-    const team2Names = Array.isArray(log.team2Names) && log.team2Names.length
-      ? log.team2Names.map(name => String(name || '').trim()).filter(Boolean)
-      : (team2Ids.length
-          ? team2Ids.map((id,index) => namesByQueueId.get(String(id)) || team2Players[index]?.name || '').map(name => String(name || '').trim()).filter(Boolean)
-          : team2Players.map(person => String(person?.name || '').trim()).filter(Boolean));
-    return {
-      ...log,
-      sessionId,
-      organizerId:String(organizerId),
-      team1Names,
-      team2Names,
-      endedAt:log.endedAt || endedAt,
-      sessionName:log.sessionName || sessionState.sessionName || ''
-    };
-  });
-
-  const participantMap = new Map();
-  let participantSequence = 0;
-  const addParticipant = person => {
-    if (!person || !String(person.name || person.displayName || '').trim()) return;
-    const name = String(person.name || person.displayName || '').normalize('NFC').trim().replace(/\s+/g,' ').slice(0,100);
-    const cloudId = String(person.registeredCloudId || person.registrationCloudId || person.cloudId || '').trim();
-    const ppmId = String(person.ppmId || person.registeredPlayerId || '').trim();
-    const playerId = person.id ?? (cloudId || ppmId || ('participant-' + (++participantSequence)));
-    const identity = cloudId ? ('cloud:' + cloudId)
-      : ppmId ? ('ppm:' + ppmId.toUpperCase())
-      : person.id !== undefined && person.id !== null ? ('id:' + String(person.id).trim().toLowerCase())
-      : ('name:' + normalizePlayerName(name));
-    const checkInTimestamp = attendanceExplicitCheckInTimestamp(person);
-    const snapshot = {
-      id:playerId,
-      registeredCloudId:cloudId,
-      ppmId,
-      name,
-      nickname:String(person.nickname || '').trim(),
-      gender:String(person.gender || ''),
-      category:String(person.category || ''),
-      avatarId:String(person.avatarId || ''),
-      duprId:String(person.duprId || person.duprID || person.dupr_id || person.dupr || ''),
-      queuedAt:person.queuedAt || checkInTimestamp,
-      checkInTimestamp:checkInTimestamp ?? null
-    };
-    const existing = participantMap.get(identity);
-    if (!existing) {
-      participantMap.set(identity,snapshot);
-      return;
-    }
-    ['nickname','gender','category','avatarId','duprId','registeredCloudId','ppmId','queuedAt','checkInTimestamp'].forEach(key => {
-      if ((existing[key] === undefined || existing[key] === null || existing[key] === '') &&
-          snapshot[key] !== undefined && snapshot[key] !== null && snapshot[key] !== '') existing[key] = snapshot[key];
-    });
-  };
-  queuePlayers.forEach(addParticipant);
-  archivedLogs.forEach(log => {
-    const team1Players = Array.isArray(log.team1Players) ? log.team1Players : [];
-    const team2Players = Array.isArray(log.team2Players) ? log.team2Players : [];
-    team1Players.concat(team2Players).forEach(addParticipant);
-    if (!team1Players.length) (Array.isArray(log.team1Names) ? log.team1Names : []).forEach((name,index) => {
-      addParticipant({id:log.team1Ids?.[index],name});
-    });
-    if (!team2Players.length) (Array.isArray(log.team2Names) ? log.team2Names : []).forEach((name,index) => {
-      addParticipant({id:log.team2Ids?.[index],name});
-    });
-  });
-  const participants = Array.from(participantMap.values());
-  const logStartTimes = archivedLogs.map(log => log.startedAt).filter(Boolean).sort();
-  let startedAt = logStartTimes[0] || existingSession?.startedAt || null;
-  if (!startedAt) {
-    const sessionIdTime = /^session-(\d{10,13})-/.exec(sessionId);
-    if (sessionIdTime) {
-      const numeric = Number(sessionIdTime[1]);
-      const milliseconds = sessionIdTime[1].length === 10 ? numeric * 1000 : numeric;
-      if (Number.isFinite(milliseconds)) startedAt = new Date(milliseconds).toISOString();
-    }
-  }
-  const sessionRecord = {
-    ...(existingSession || {}),
-    id:sessionId,
-    organizerId:String(organizerId),
-    startedAt,
-    endedAt,
-    playerCount:participants.length,
-    matchCount:archivedLogs.length,
-    sessionName:String(sessionState.sessionName || existingSession?.sessionName || 'Open Play Session'),
-    duprLocation:String(sessionState.duprLocation || existingSession?.duprLocation || '').trim(),
-    duprLocationCoordinates:sessionState.duprLocationCoordinates || existingSession?.duprLocationCoordinates || null,
-    duprMatch:sessionState.duprMatch === true,
-    isLive:false,
-    status:'Completed',
-    participants
-  };
-
-  if (!alreadyArchived) {
-    for (const log of archivedLogs) {
-      const teams = [
-        {
-          team:1,
-          snapshots:Array.isArray(log.team1Players) ? log.team1Players : [],
-          ids:Array.isArray(log.team1Ids) ? log.team1Ids : [],
-          names:Array.isArray(log.team1Names) ? log.team1Names : []
-        },
-        {
-          team:2,
-          snapshots:Array.isArray(log.team2Players) ? log.team2Players : [],
-          ids:Array.isArray(log.team2Ids) ? log.team2Ids : [],
-          names:Array.isArray(log.team2Names) ? log.team2Names : []
-        }
-      ];
-      const winners = String(log.winner || '').split(' & ').map(normalizePlayerName).filter(Boolean);
-      const losers = String(log.loser || '').split(' & ').map(normalizePlayerName).filter(Boolean);
-      const scores = String(log.score || '').split('-').map(Number);
-      const scoreWinner = scores.length === 2 && Number.isFinite(scores[0]) && Number.isFinite(scores[1]) && scores[0] !== scores[1]
-        ? (scores[0] > scores[1] ? 1 : 2)
-        : null;
-      for (const group of teams) {
-        const people = group.snapshots.length
-          ? group.snapshots
-          : group.names.map((name,index) => ({id:group.ids[index],name}));
-        for (const person of people) {
-          const name = String(person?.name || '').trim();
-          if (!name) continue;
-          const cloudId = String(person?.registeredCloudId || person?.registrationCloudId || person?.cloudId || '').trim();
-          const ppmId = String(person?.ppmId || person?.registeredPlayerId || '').trim().toUpperCase();
-          const profile = records.players.find(player => {
-            const profileCloudId = String(player?.cloudId ?? player?.id ?? '').trim();
-            const profilePpmId = registeredPlayerIdOf(player);
-            return (cloudId && profileCloudId === cloudId) || (ppmId && profilePpmId === ppmId);
-          }) || records.players.find(player => registeredPlayerNameMatches(player,person));
-          if (!profile) continue;
-          profile.matches = (Number(profile.matches) || 0) + 1;
-          const normalizedName = normalizePlayerName(name);
-          const isWinner = winners.includes(normalizedName);
-          const isLoser = losers.includes(normalizedName);
-          const won = isWinner && !isLoser ? true
-            : isLoser && !isWinner ? false
-            : scoreWinner !== null ? scoreWinner === group.team : null;
-          if (won === true) profile.wins = (Number(profile.wins) || 0) + 1;
-          else if (won === false) profile.losses = (Number(profile.losses) || 0) + 1;
-        }
-      }
-    }
-  }
-
-  records.logs = [
-    ...records.logs.filter(log => String(log?.sessionId || '') !== sessionId),
-    ...archivedLogs
-  ];
-  if (existingIndex >= 0) records.sessions[existingIndex] = sessionRecord;
-  else records.sessions.push(sessionRecord);
-  return {records,session:sessionRecord,alreadyArchived};
-}
-
   // End a live session from the server's latest authoritative queue snapshot.
   // This is deliberately separate from Registered Player Cloud archival so a
   // slow/conflicted cloud-record upload cannot prevent the live queue ending.
@@ -3080,7 +3160,7 @@ function buildOrganizerSessionArchive(organizerId, sessionState, endedAt) {
       const auth = getAuthSession(req);
       const organizerId = auth?.role === 'organizer' ? String(auth.organizerId || '') : '';
       if (!organizerId) return sendJson(res,401,{ok:false,error:'Organizer login required.'});
-      const body = await readBody(req,8 * 1024 * 1024);
+      const body = await readBody(req,16 * 1024);
       const requestedSessionId = String(body?.sessionId || '').trim().slice(0,160);
       if (!requestedSessionId) return sendJson(res,400,{ok:false,error:'A live session ID is required to end this session.'});
       const requestedEnd = body?.endedAt ? new Date(String(body.endedAt)) : new Date();
@@ -3092,14 +3172,10 @@ function buildOrganizerSessionArchive(organizerId, sessionState, endedAt) {
         const currentState = currentEntry?.state;
         const currentSessionId = getSessionId(currentState);
 
-        // A terminal queue from an older release may not have an archive. The
-        // cleared terminal snapshot cannot recreate old matches, so report the
-        // archive state explicitly and leave restoration to the safe CSV merge.
+        // Make retries idempotent. A second device may already have ended the
+        // same session and received the server event before this request lands.
         if (isEndedSessionState(currentState) && currentSessionId === requestedSessionId) {
-          const archiveConfirmed = (Array.isArray(sharedCloudRecords?.sessions) ? sharedCloudRecords.sessions : [])
-            .some(session => String(session?.id || '') === requestedSessionId &&
-              String(session?.organizerId || '') === organizerId);
-          return sendJson(res,200,{ok:true,accepted:true,alreadyEnded:true,archiveConfirmed,revision:currentEntry.revision,updatedAt:currentEntry.updatedAt,state:currentState,clientId:currentEntry.clientId || 'end-session'});
+          return sendJson(res,200,{ok:true,accepted:true,alreadyEnded:true,revision:currentEntry.revision,updatedAt:currentEntry.updatedAt,state:currentState,clientId:currentEntry.clientId || 'end-session'});
         }
 
         // Never let a delayed End Session click close a different/newer live
@@ -3108,63 +3184,23 @@ function buildOrganizerSessionArchive(organizerId, sessionState, endedAt) {
           return sendJson(res,409,{ok:false,conflict:true,error:'The live session changed on another device. Refresh Queueing and check the current session.',revision:currentEntry.revision || 0,updatedAt:currentEntry.updatedAt || null,state:currentState || null,clientId:currentEntry.clientId || null});
         }
 
-        // The current browser sends its final state only after its queue-state
-        // save has been confirmed. Reject a stale revision rather than dropping
-        // the last match or overwriting a registration committed on another device.
-        let sessionState = currentState;
-        if (body?.state && typeof body.state === 'object' && !Array.isArray(body.state)) {
-          const submitted = body.state;
-          const submittedSessionId = getSessionId(submitted);
-          const submittedBaseRevision = Number(body.baseRevision);
-          if (submittedSessionId !== requestedSessionId ||
-              submitted.sessionActive !== true ||
-              isEndedSessionState(submitted) ||
-              !Array.isArray(submitted.players) ||
-              !Array.isArray(submitted.left) ||
-              !Array.isArray(submitted.queue) ||
-              !Array.isArray(submitted.courts) ||
-              !Array.isArray(submitted.logs)) {
-            return sendJson(res,400,{ok:false,error:'The final queue snapshot is incomplete or belongs to a different session.'});
-          }
-          if (!Number.isFinite(submittedBaseRevision) || submittedBaseRevision !== (Number(currentEntry.revision) || 0)) {
-            return sendJson(res,409,{ok:false,conflict:true,error:'The queue changed before End Live could save. Refresh Queueing and press End Live again.',revision:currentEntry.revision || 0,updatedAt:currentEntry.updatedAt || null,state:currentState || null,clientId:currentEntry.clientId || null});
-          }
-          sessionState = withoutOpgFields(JSON.parse(JSON.stringify(submitted)));
-          const mergedRegisteredPlayers = mergeRegisteredQueuePlayersIntoSnapshot(sessionState,currentState);
-          if (mergedRegisteredPlayers) sessionState = mergedRegisteredPlayers;
-        }
+        // Commit the completed session to the same server-side records that
+        // /api/organizer-dashboard reads. This closes the race where the live
+        // queue ended successfully but the browser's separate cloud upload was
+        // still pending or had conflicted with another device.
+        const archivedSession = await archiveCompletedOrganizerSession(organizerId,currentState,endedAt);
 
-        // Archive first, while the complete queue and match logs still exist.
-        // This is the durable source consumed by /api/organizer-dashboard.
-        const preparedArchive = buildOrganizerSessionArchive(organizerId,sessionState,endedAt);
-        const previousCloudRecords = sharedCloudRecords;
-        const previousCloudRevision = sharedCloudRevision;
-        const previousCloudUpdatedAt = sharedCloudUpdatedAt;
-        const previousCloudClientId = sharedCloudClientId;
-        const nextCloudRecords = preparedArchive.records;
-        if (JSON.stringify(previousCloudRecords || null) !== JSON.stringify(nextCloudRecords)) {
-          sharedCloudRecords = nextCloudRecords;
-          sharedCloudRevision = (Number(sharedCloudRevision) || 0) + 1;
-          sharedCloudUpdatedAt = new Date().toISOString();
-          sharedCloudClientId = 'end-session-server';
-          try {
-            await persistSharedCloudRecords();
-          } catch (archiveSaveError) {
-            sharedCloudRecords = previousCloudRecords;
-            sharedCloudRevision = previousCloudRevision;
-            sharedCloudUpdatedAt = previousCloudUpdatedAt;
-            sharedCloudClientId = previousCloudClientId;
-            throw archiveSaveError;
-          }
-          broadcastNamedEvent('cloud-records',{
-            revision:sharedCloudRevision,
-            updatedAt:sharedCloudUpdatedAt,
-            clientId:sharedCloudClientId,
-            records:sharedCloudRecords
-          });
-        }
-
-        const terminalState = withoutOpgFields(JSON.parse(JSON.stringify(sessionState)));
+        const terminalState = withoutOpgFields(JSON.parse(JSON.stringify(currentState)));
+        terminalState.completedSessionArchive = {
+          sessionName:archivedSession.sessionName,
+          startedAt:archivedSession.startedAt,
+          endedAt:archivedSession.endedAt,
+          duprMatch:archivedSession.duprMatch,
+          duprLocation:archivedSession.duprLocation,
+          duprLocationCoordinates:archivedSession.duprLocationCoordinates,
+          playerCount:archivedSession.playerCount,
+          matchCount:archivedSession.matchCount
+        };
         terminalState.sessionId = requestedSessionId;
         terminalState.players = [];
         terminalState.left = [];
@@ -3195,7 +3231,7 @@ function buildOrganizerSessionArchive(organizerId, sessionState, endedAt) {
         try {
           const attendance = getOrganizerAttendance(organizerId);
           const bucket = getAttendanceBucket(attendance,requestedSessionId,[]);
-          if (mergeAttendanceRoster(bucket,preparedArchive.session.participants)) {
+          if (mergeAttendanceRoster(bucket,appStateAttendanceRoster(currentState))) {
             await saveOrganizerAttendance(organizerId,attendance);
           }
         } catch (attendanceError) {
@@ -3226,7 +3262,7 @@ function buildOrganizerSessionArchive(organizerId, sessionState, endedAt) {
         if (getOrganizerAppEntry(organizerId,requestedSessionId).revision === entry.revision) {
           broadcastNamedEvent('app-state',{revision:entry.revision,updatedAt:entry.updatedAt,clientId:entry.clientId,state:entry.state,organizerId},organizerId,requestedSessionId);
         }
-        return sendJson(res,200,{ok:true,accepted:true,archiveConfirmed:true,archivedSessionId:requestedSessionId,archivedMatchCount:preparedArchive.session.matchCount,archivedParticipantCount:preparedArchive.session.playerCount,revision:entry.revision,updatedAt:entry.updatedAt,state:terminalState,clientId:entry.clientId});
+        return sendJson(res,200,{ok:true,accepted:true,revision:entry.revision,updatedAt:entry.updatedAt,state:terminalState,clientId:entry.clientId});
       });
     } catch (err) {
       return sendJson(res,err.statusCode || 500,{ok:false,error:err.statusCode===413?'Payload too large':err.message || 'Unable to end the live session.'});
@@ -3271,6 +3307,11 @@ function buildOrganizerSessionArchive(organizerId, sessionState, endedAt) {
     const auth = getAuthSession(req);
     if (auth?.role !== 'organizer' || !auth.organizerId) return sendJson(res,401,{ok:false,error:'Organizer login required.'});
     const organizerId = auth.organizerId;
+    try {
+      await recoverEndedOrganizerSessions(organizerId);
+    } catch (recoveryError) {
+      console.warn('Dashboard: an older ended session could not be recovered automatically:',recoveryError?.message || recoveryError);
+    }
     const account = accountById(organizerId);
     const activeOrganizers = organizerAccounts
       .filter(item => item && item.active === true && effectiveApprovalStatus(item) === 'approved')
