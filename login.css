@@ -1,0 +1,609 @@
+:root{color-scheme:dark;--navy:#0f172a;--navy-deep:#0f172a;--teal:#00cbb2;--teal-soft:#238d9a;--ink:#f7fbff;--muted:#3295a4;--danger:#ff9898;--focus:rgba(0,203,178,.2)}
+*,*::before,*::after{box-sizing:border-box}
+html{width:100%;min-height:100%;margin:0;overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{width:100%;min-height:100%;margin:0}
+button,input{font:inherit}
+button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+body.organizer-login-page{display:flex;min-height:100vh;min-height:100dvh;flex-direction:column;align-items:stretch;margin:0;padding:0;overflow-x:hidden;background:radial-gradient(ellipse at 50% 0%,rgba(13,59,38,.42) 0%,rgba(13,59,38,0) 48%),#0f172a;color:var(--ink);font-family:'DM Sans',Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.login-shell{position:relative;display:flex;width:100%;min-width:0;min-height:calc(100vh - 66px);min-height:calc(100dvh - 66px);flex:1 0 auto;flex-direction:column;padding:8px clamp(18px,3.2vw,30px) 20px;overflow:visible;border:0;border-radius:0;background:radial-gradient(ellipse at 50% 0%,rgba(13,59,38,.42) 0%,rgba(13,59,38,0) 48%),#0f172a}
+.login-topbar{position:relative;display:flex;min-width:0;min-height:50px;flex:0 0 auto;align-items:center;justify-content:center}
+.login-brand{position:absolute;left:50%;top:50%;display:flex;width:max-content;min-width:0;align-items:center;justify-content:center;gap:10px;overflow:hidden;color:#eefafa;white-space:nowrap;transform:translate(-50%,-50%)}
+.brand-mark{display:block;width:39px;height:39px;flex:0 0 39px;object-fit:contain}
+.brand-words{display:flex;min-width:0;flex-direction:column;justify-content:center;gap:1px;color:#eefafa;font-family:'DM Sans',Arial,sans-serif;white-space:nowrap}
+.brand-words b{font-size:14px;font-weight:950;letter-spacing:.7px;line-height:1.2}
+.brand-words strong{color:#27d3c5;font-weight:900}
+.brand-words small{color:#95c4c7;font-size:8px;font-weight:900;letter-spacing:4px;line-height:1.2}
+.login-form-panel{display:flex;width:min(100%,340px);min-width:0;flex:0 0 auto;flex-direction:column;align-self:center;margin:clamp(66px,13vh,110px) auto 0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.login-heading{margin:0 0 29px;text-align:center}
+.login-heading h1{margin:0 0 8px;color:#fff;font-family:'Manrope',sans-serif;font-size:clamp(22px,6vw,24px);font-weight:800;letter-spacing:-.035em;line-height:1.22}
+.login-heading p{max-width:340px;margin:0 auto;color:#3197a7;font-size:13px;font-weight:400;line-height:1.5}
+.login-form{position:relative;display:flex;min-width:0;flex-direction:column}
+.login-form[hidden]{display:none}
+.login-form>label{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 8px;color:#248c96;font-size:11px;font-weight:800;letter-spacing:.025em;line-height:13px;text-transform:uppercase}
+.label-note{color:#74acb3;font-size:10px;font-weight:500;letter-spacing:0;text-transform:none}
+.input-wrap{display:flex;min-width:0;min-height:43px;align-items:center;gap:8px;margin:0 0 16px;padding:0 14px;border:1px solid rgba(137,190,202,.24);border-radius:11px;background:linear-gradient(135deg,rgba(36,65,86,.70),rgba(15,43,57,.62));box-shadow:inset 0 1px 0 rgba(236,252,255,.055),0 8px 22px rgba(0,0,0,.10);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease}
+.input-wrap:focus-within{border-color:rgba(57,221,204,.78);background:linear-gradient(135deg,rgba(40,83,101,.82),rgba(17,58,69,.76));box-shadow:0 0 0 3px rgba(0,203,178,.14),inset 0 1px 0 rgba(236,252,255,.07)}
+.input-wrap>svg:not(.eye-icon){display:none}
+.input-wrap input{display:block;width:100%;min-width:0;height:41px;margin:0;padding:0;border:0;outline:0;background:transparent;color:#effbff;caret-color:#58e4d4;font:500 12px 'DM Sans',Arial,sans-serif}
+.input-wrap input::placeholder{color:rgba(195,219,229,.58);opacity:1}
+.password-wrap{margin-bottom:0;padding-right:10px}
+.toggle-password{display:inline-flex;width:31px;height:31px;flex:0 0 31px;align-items:center;justify-content:center;margin:0;padding:0;border:0;border-radius:7px;background:transparent;color:rgba(195,224,231,.82);cursor:pointer;transition:none; -webkit-tap-highlight-color:transparent}
+.toggle-password{position:relative;isolation:isolate;overflow:hidden;appearance:none;outline-offset:3px}
+.toggle-password .eye-icon{position:absolute;inset:0;display:block;width:18px;height:18px;margin:auto;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:1;transform:scale(1) rotate(0deg);transform-origin:center;backface-visibility:hidden;will-change:opacity,transform;transition:opacity .22s ease,transform .32s cubic-bezier(.22,1,.36,1)}
+.toggle-password .eye-open{opacity:1;transform:scale(1) rotate(0deg)}
+.toggle-password .eye-closed{opacity:0;transform:scale(.72) rotate(10deg)}
+.toggle-password.is-visible .eye-open{opacity:0;transform:scale(.72) rotate(-10deg)}
+.toggle-password.is-visible .eye-closed{opacity:1;transform:scale(1) rotate(0deg)}
+.toggle-password:hover,.toggle-password:active{background:transparent;color:#c5f7f0}
+.toggle-password:focus-visible,.mode-switch button:focus-visible,.login-submit:focus-visible{outline:2px solid rgba(0,221,201,.75);outline-offset:3px}
+/* Messages take up no space until text is added, then flow naturally before the button. */
+.login-message{display:block;align-self:stretch;width:100%;min-width:0;height:0;min-height:0;margin:0;padding:0;border:0 solid transparent;border-radius:8px;color:#ffb1b7;background:transparent;font-size:11px;font-weight:600;line-height:1.35;text-align:left;overflow-wrap:anywhere;white-space:normal;visibility:hidden;opacity:0;overflow:hidden;transition:opacity .18s ease,background-color .18s ease,border-color .18s ease}
+.login-message:empty{height:0;margin:0;padding:0;border-width:0;visibility:hidden;opacity:0}
+.login-message.has-message{height:auto;min-height:0;margin:6px 0;padding:8px 9px;border-width:1px;visibility:visible;opacity:1;overflow:visible;background:rgba(255,104,119,.09);border-color:rgba(255,137,148,.24)}
+.login-message.is-info{color:#9fe4eb}
+.login-message.is-info.has-message{background:rgba(73,193,206,.09);border-color:rgba(73,193,206,.24)}
+/* Registration feedback stays compact and visually quiet until it is needed. */
+.registration-form #registerMessage{color:#ffb9bd;font-size:10px;line-height:1.45}
+.registration-form #registerMessage.has-message{margin:6px 0;padding:0;border:0;border-radius:0;background:transparent}
+.registration-form #registerMessage.is-info{color:#ffb9bd}
+.registration-form #registerMessage.is-info.has-message{border:0;background:transparent}
+.login-submit{position:relative;display:flex;width:100%;height:44px;min-height:44px;flex:0 0 44px;align-items:center;justify-content:center;gap:8px;overflow:hidden;margin:0;padding:0 18px;border:0;border-radius:11px;background:#00c9a9;box-shadow:0 7px 15px rgba(0,201,169,.13);color:#082b36;font:800 12px/1.2 'DM Sans',Arial,sans-serif;cursor:pointer;transform:none;transition:background-color .16s ease,box-shadow .16s ease,color .16s ease}
+.login-submit>span{display:block;width:100%;min-width:0;overflow:hidden;text-align:center;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}
+.login-submit>svg{display:none}
+.login-submit:active{background:#00b99c;box-shadow:0 3px 8px rgba(0,201,169,.16);filter:none;transform:none}
+.login-submit:disabled{opacity:.62;cursor:wait;box-shadow:none}
+.mode-switch{display:flex;min-width:0;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;margin-top:13px;padding:0;border:0;color:#6a9ca3;font-size:10.5px;line-height:18px;text-align:center}
+.mode-switch button{max-width:100%;margin:0;padding:0 1px;border:0;border-radius:4px;background:transparent;color:#00d0bd;font:800 10.5px 'DM Sans',Arial,sans-serif;line-height:18px;cursor:pointer;transition:color .16s ease,opacity .16s ease}
+.registration-form .input-wrap{margin-bottom:14px}
+.registration-form .password-wrap{margin-bottom:14px}
+.registration-form .registration-password-confirm-wrap{margin-bottom:0}
+.registration-form .login-submit{margin-top:0}
+.registration-note{max-width:38ch;margin:10px auto 0;color:rgba(171,205,211,.68);font-size:9px;font-weight:500;line-height:1.5;letter-spacing:.01em;text-align:center;text-wrap:pretty}
+.page-footer{display:flex;width:100%;flex:0 0 auto;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin:24px auto 10px;padding:0;border:0;outline:0;box-shadow:none;background:transparent;color:#82969a;font-size:9px;font-weight:750;letter-spacing:.2px;line-height:1.5;text-align:center}
+.page-footer>span{display:block;width:100%;min-width:0;max-width:100%;text-align:center;overflow-wrap:anywhere}
+.page-footer>span:first-child{color:#456c72;font-weight:950;letter-spacing:.75px}
+.page-footer>span:last-child{color:#82969a;font-weight:750;letter-spacing:.2px}
+@media(hover:hover) and (pointer:fine){.login-submit:hover{background:#10d6b6;box-shadow:0 7px 16px rgba(0,201,169,.2)}.toggle-password:hover{background:transparent;color:#c5f7f0}.mode-switch button:hover{color:#69f3e4}}
+@media(max-width:520px){body.organizer-login-page{padding:0}.login-shell{width:100%;min-height:calc(100vh - 64px);min-height:calc(100dvh - 64px);padding:8px 14px 18px}.login-topbar{min-height:46px}.login-brand{max-width:100%;gap:8px}.brand-mark{width:32px;height:32px;flex-basis:32px}.brand-words b{font-size:11px}.brand-words small{font-size:7px;letter-spacing:3px}.login-form-panel{width:min(100%,340px);margin-top:clamp(58px,13vh,110px)}.login-heading{margin-bottom:29px}.login-heading h1{font-size:23px}.login-heading p{font-size:13px;line-height:1.5}.input-wrap{min-height:43px;padding-left:14px}.input-wrap input{height:41px;font-size:12px}.login-submit{min-height:42px}.mode-switch{margin-top:13px}.page-footer{display:flex;font-size:8px;margin-top:20px}}
+@media(max-width:360px){.login-shell{width:100%;padding-right:11px;padding-left:11px}.login-brand{max-width:100%;gap:6px}.brand-mark{width:30px;height:30px;flex-basis:30px}.brand-words b{font-size:10px}.brand-words small{font-size:7px;letter-spacing:2.5px}.login-form-panel{margin-top:clamp(48px,10.5vh,82px)}.login-heading h1{font-size:22px}.login-heading p{font-size:12px}.login-form>label{font-size:10px}.input-wrap{padding-right:10px;padding-left:12px}.input-wrap input{font-size:12px}.mode-switch,.mode-switch button{font-size:10px}}
+@media(max-height:680px){.login-form-panel{margin-top:clamp(36px,8vh,62px)}.login-heading{margin-bottom:18px}.input-wrap{margin-bottom:13px}.password-wrap{margin-bottom:0}.mode-switch{margin-top:11px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important;animation:none!important}}
+
+
+/* Cross-device responsive safeguards: keep the brand lockup centered. */
+.login-topbar{width:100%;}
+.login-brand{max-width:100%;}
+.login-form-panel,.login-form,.input-wrap,.login-submit{max-width:100%;}
+.login-form-panel{flex-shrink:0;}
+.login-form{width:100%;}
+.login-message{flex:0 0 auto;}
+.login-submit,.toggle-password,.mode-switch button{touch-action:manipulation;}
+.page-footer{flex-wrap:wrap;}
+
+@media(max-width:380px){
+  .login-brand{max-width:100%;}
+  .brand-mark{width:25px;height:25px;flex-basis:25px;}
+  .login-form-panel{width:100%;}
+  .login-heading p{max-width:31ch;}
+}
+
+@media(max-width:300px){
+  .login-topbar{min-height:44px;align-items:center;}
+  .login-brand{top:50%;left:50%;max-width:100%;transform:translate(-50%,-50%);}
+  .login-shell{width:100%;padding-right:8px;padding-left:8px;}
+  .login-form-panel{margin-top:clamp(42px,10vh,72px);}
+  .login-heading h1{font-size:21px;}
+  .login-heading p{font-size:12px;}
+}
+
+/* Short landscape screens: use a compact stack and allow scrolling instead of clipping. */
+@media(orientation:landscape) and (max-height:520px){
+  body.organizer-login-page{padding:0;}
+  .login-shell{width:100%;min-height:calc(100dvh - 64px);padding:8px 14px 14px;}
+  .login-topbar{min-height:30px;}
+  .login-form-panel{margin-top:clamp(16px,5vh,28px);}
+  .login-heading{margin-bottom:12px;}
+  .login-heading h1{font-size:20px;margin-bottom:5px;}
+  .login-heading p{font-size:12px;line-height:1.4;}
+  .login-form>label{margin-bottom:5px;}
+  .input-wrap{min-height:38px;margin-bottom:9px;border-radius:9px;}
+  .input-wrap input{height:36px;}
+  .password-wrap{margin-bottom:0;}
+  .login-message{font-size:10px;}
+  .login-message.has-message{height:auto;min-height:0;margin:6px 0;padding:7px 8px;}
+  .login-submit{min-height:39px;border-radius:9px;}
+  .mode-switch{margin-top:10px;}
+  .page-footer{display:flex;font-size:8px;margin-top:18px;}
+}
+
+
+/* Invisible scrollbars on the organizer login page; scrolling remains enabled. */
+html, body.organizer-login-page, body.organizer-login-page * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+html::-webkit-scrollbar,
+body.organizer-login-page::-webkit-scrollbar,
+body.organizer-login-page *::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+
+
+/* Message elements expand only when text exists; no blank slot is reserved. */
+.login-message{box-sizing:border-box;}
+.login-submit,.login-submit:focus,.login-submit:hover,.login-submit:active{transform:none;}
+.login-submit:disabled{transform:none;}
+.registration-form .registration-note{max-width:38ch;margin:10px auto 0;text-wrap:pretty;}
+@media(orientation:landscape) and (max-height:520px){
+  .registration-form .input-wrap,.registration-form .password-wrap{margin-bottom:8px;}
+  .registration-form .registration-password-confirm-wrap{margin-bottom:0;}
+  .registration-form .registration-note{margin-top:8px;font-size:9px;}
+}
+
+/* Keep the normal message-to-button spacing without reserving an empty message slot. */
+.login-message:empty + .login-submit{margin-top:12px;}
+.login-message.has-message + .login-submit{margin-top:6px;}
+
+
+/* Optional organizer logo picker for self-registration. */
+.organizer-logo-editor{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:12px;border:1px solid rgba(84,142,151,.18);border-radius:12px;background:rgba(12,45,54,.42)}
+.organizer-logo-preview{position:relative;display:grid;width:64px;height:64px;flex:0 0 64px;place-items:center;overflow:hidden;border:1px solid rgba(74,155,160,.28);border-radius:14px;background:linear-gradient(145deg,rgba(0,201,169,.15),rgba(45,102,132,.2));color:#8ee4d9;font-size:22px;font-weight:900;cursor:pointer;transition:border-color .16s ease,background .16s ease,box-shadow .16s ease}
+.organizer-logo-preview:hover{border-color:rgba(111,219,206,.62);background:linear-gradient(145deg,rgba(0,201,169,.22),rgba(45,102,132,.28));box-shadow:0 0 0 2px rgba(64,200,186,.10)}
+.organizer-logo-preview:focus-visible{outline:2px solid rgba(0,221,201,.75);outline-offset:3px}
+.organizer-logo-preview:active{box-shadow:0 0 0 2px rgba(64,200,186,.10)}
+.organizer-logo-preview img,.organizer-logo-preview svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.organizer-logo-preview img[hidden],.organizer-logo-preview svg[hidden]{display:none}
+.organizer-logo-preview svg{width:30px;height:30px;inset:50% auto auto 50%;color:#a9eee4;transform:translate(-50%,-50%);stroke:currentColor}
+.organizer-logo-copy{min-width:0;flex:1}
+.organizer-logo-copy>strong{display:flex;align-items:baseline;flex-wrap:wrap;gap:7px;margin:0 0 4px;color:#dff6f4;font-size:11px;font-weight:800}
+.organizer-logo-copy p{margin:0 0 8px;color:rgba(171,205,211,.72);font-size:9px;font-weight:500;line-height:1.45;letter-spacing:.01em}
+.organizer-logo-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.organizer-logo-upload{display:inline-flex;min-height:27px;align-items:center;justify-content:center;padding:0 9px;border:1px solid rgba(87,167,167,.28);border-radius:7px;background:rgba(7,39,47,.75);color:#a8f0e6;font-size:9px;font-weight:800;cursor:pointer}
+.organizer-logo-remove{min-height:27px;padding:0 2px;border:0;background:transparent;color:#ffb1b7;font-size:9px;font-weight:800;cursor:pointer}
+.organizer-logo-remove:disabled{opacity:.45;cursor:not-allowed}
+.visually-hidden-login-input{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.login-submit:disabled{cursor:not-allowed}
+.login-submit[aria-busy="true"]{cursor:wait}
+@media(max-width:360px){.organizer-logo-editor{gap:9px;padding:9px}.organizer-logo-preview{width:54px;height:54px;flex-basis:54px}}
+
+
+/* Registration sits near the top so the longer form is easier to complete.
+   The sign-in view keeps its original spacing. */
+body.organizer-login-page .login-form-panel.is-registering{margin-top:clamp(10px,2vh,24px)}
+
+/* Use the app emblem as the default organizer-logo preview until a custom logo is selected. */
+#organizerLogoPlaceholder{object-fit:contain!important;padding:0!important;filter:none}
+
+/* Mobile/iPad input zoom prevention: keep text controls at Safari's 16px threshold. */
+@media (max-width: 1024px), (pointer: coarse), (any-pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+
+/* Searchable organizer account dropdown for sign-in. */
+.organizer-picker{position:relative;z-index:5;width:100%;min-width:0;margin:0 0 16px}
+.organizer-picker .organizer-picker-wrap{gap:10px;margin:0;padding:0 8px 0 10px}
+.organizer-picker-wrap:focus-within{position:relative;z-index:2}
+.organizer-selected-logo{display:block;width:28px;height:28px;flex:0 0 28px;overflow:hidden;border-radius:7px;background:#fff;object-fit:cover}
+.organizer-selected-logo.is-default-logo{padding:3px;background:transparent;object-fit:contain}
+.organizer-picker .organizer-picker-wrap input{height:41px;flex:1 1 auto;min-width:0;font-size:12px}
+.organizer-picker .organizer-picker-wrap input::placeholder{color:rgba(195,219,229,.58)}
+.organizer-picker-clear{display:inline-flex;width:26px;height:30px;flex:0 0 26px;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:transparent;color:rgba(195,224,231,.68);cursor:pointer;touch-action:manipulation}
+.organizer-picker-clear[hidden]{display:none!important}
+.organizer-picker-clear:hover,.organizer-picker-clear:focus-visible{background:rgba(255,255,255,.08);outline:0;color:#f2ffff}
+.organizer-picker-clear svg{display:block;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.organizer-picker-toggle{display:inline-flex;width:28px;height:30px;flex:0 0 28px;align-items:center;justify-content:center;padding:0;border:0;border-radius:7px;background:transparent;color:rgba(195,224,231,.82);cursor:pointer}
+.organizer-picker-toggle:hover,.organizer-picker-toggle:focus-visible{background:rgba(116,190,194,.10);outline:0;color:#c5f7f0}
+.organizer-picker-toggle svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .16s ease}
+.organizer-picker.is-open .organizer-picker-toggle svg{transform:rotate(180deg)}
+.organizer-account-options{position:absolute;top:calc(100% + 5px);right:0;left:0;z-index:40;max-height:min(260px,36vh);overflow-x:hidden;overflow-y:auto;padding:5px;border:1px solid rgba(105,150,164,.35);border-radius:12px;background:#f2f7ff;box-shadow:0 14px 34px rgba(0,0,0,.32);overscroll-behavior:contain}
+.organizer-account-options[hidden]{display:none}
+.organizer-option{display:flex;width:100%;min-width:0;min-height:57px;align-items:center;gap:10px;margin:0;padding:8px 9px;border:1px solid transparent;border-radius:8px;background:transparent;color:#112a39;text-align:left;cursor:pointer;appearance:none}
+.organizer-option:hover,.organizer-option:focus-visible{border-color:rgba(0,151,141,.2);outline:0;background:#e3f2f5}
+.organizer-option.is-selected{border-color:rgba(0,157,143,.34);background:#dff4f0}
+.organizer-option.is-panel-option{margin-top:4px;border-top:1px solid rgba(93,132,150,.18);border-top-left-radius:0;border-top-right-radius:0}
+.organizer-option-logo{display:block;width:36px;height:36px;flex:0 0 36px;overflow:hidden;border-radius:9px;background:#fff;object-fit:cover}
+.organizer-option-copy{display:flex;min-width:0;flex:1;flex-direction:column;gap:3px}
+.organizer-option-name{display:block;max-width:100%;overflow:hidden;color:#122d3a;font-size:12px;font-weight:800;line-height:1.25;text-overflow:ellipsis;white-space:nowrap}
+.organizer-option-username{display:block;max-width:100%;overflow:hidden;color:#68808d;font-size:10px;font-weight:600;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
+.organizer-option-check{width:16px;flex:0 0 16px;color:#008f80;font-size:15px;font-weight:900;text-align:center}
+.organizer-options-empty{padding:14px 10px;color:#6b818e;font-size:11px;font-weight:600;line-height:1.5;text-align:center}
+@media(max-width:360px){
+  .organizer-picker .organizer-picker-wrap{gap:6px;padding-right:6px;padding-left:8px}
+  .organizer-picker-clear{width:24px;flex-basis:24px}
+  .organizer-selected-logo{width:25px;height:25px;flex-basis:25px}
+  .organizer-picker .organizer-picker-wrap input{font-size:12px}
+  .organizer-option{gap:8px;padding:8px 7px}
+}
+
+
+/* iOS Safari zooms focused inputs below 16px. Use 16px on phones and tablets
+   (including iPads using desktop-sized viewports) for both sign-in and
+   organizer registration, while keeping the desktop design unchanged. */
+@media screen and (max-width: 1024px), screen and (hover: none) and (pointer: coarse) {
+  body.organizer-login-page input:not([type="hidden"]):not(.visually-hidden-login-input) {
+    font-size: 16px !important;
+  }
+}
+
+
+/* Organizer DUPR ID: matching-height brand mark and six individual character cards. */
+.registration-form .organizer-dupr-label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;}
+.registration-form .registration-dupr-row{display:flex;min-width:0;align-items:center;gap:8px;margin:0 0 8px;}
+.registration-form .registration-dupr-row>.dupr-logo-mark{display:block;width:62px;height:31px;flex:0 0 62px;overflow:hidden;border-radius:4px;}
+.registration-form .dupr-id-slots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;flex:1 1 auto;min-width:0;}
+.registration-form .dupr-id-slot{box-sizing:border-box;display:block;width:100%;min-width:0;height:31px;margin:0;padding:0;border:1px solid rgba(91,174,211,.68);border-radius:6px;background:linear-gradient(155deg,rgba(58,73,111,.96),rgba(43,49,75,.98));box-shadow:inset 0 1px 0 rgba(220,243,255,.06),0 1px 2px rgba(0,0,0,.12);color:#f1f8ff;font-family:inherit;font-size:13px;font-weight:800;line-height:1;text-align:center;text-transform:uppercase;caret-color:#6ce4db;transition:border-color .16s ease,box-shadow .16s ease,background .16s ease;}
+.registration-form .dupr-id-slot::placeholder{color:rgba(201,220,246,.48);opacity:1;font-weight:700;}
+.registration-form .dupr-id-slot:valid{border-color:rgba(72,194,185,.76);}
+.registration-form .dupr-id-slot:focus{outline:none;border-color:#55d1d2;background:linear-gradient(155deg,rgba(60,86,128,.98),rgba(40,57,83,.98));box-shadow:0 0 0 2px rgba(46,190,195,.13),inset 0 1px 0 rgba(220,243,255,.08);}
+.registration-form .dupr-id-hint{margin:-2px 0 12px;color:#80aeb5;font-size:9px;line-height:1.4;}
+@media(max-width:360px){
+  .registration-form .registration-dupr-row{gap:6px;}
+  .registration-form .registration-dupr-row>.dupr-logo-mark{width:58px;height:29px;flex-basis:58px;}
+  .registration-form .dupr-id-slots{gap:4px;}
+  .registration-form .dupr-id-slot{height:29px;border-radius:5px;font-size:12px;}
+}
+
+/* Premium ambient background — intentionally scoped to the organizer index/login page. */
+body.organizer-login-page {
+  background-color: #0b1425;
+  background-image:
+    radial-gradient(ellipse 58% 66% at 98% 3%, rgba(0, 191, 174, .19) 0%, rgba(12, 111, 133, .10) 42%, transparent 76%),
+    radial-gradient(ellipse 44% 48% at 0% 76%, rgba(22, 66, 94, .23) 0%, transparent 74%),
+    radial-gradient(ellipse 82% 92% at 52% 48%, transparent 24%, rgba(4, 11, 25, .34) 100%),
+    linear-gradient(118deg, #0c1729 0%, #101a2e 48%, #0b2230 100%);
+  background-repeat: no-repeat;
+}
+
+body.organizer-login-page .login-shell {
+  isolation: isolate;
+  background: transparent;
+}
+
+body.organizer-login-page .login-shell::before {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(117, 171, 191, .075) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(117, 171, 191, .075) 1px, transparent 1px);
+  background-size: clamp(40px, 4.1vw, 60px) clamp(40px, 4.1vw, 60px);
+  background-position: center top;
+  opacity: .72;
+  -webkit-mask-image: radial-gradient(ellipse at 77% 12%, #000 0%, rgba(0, 0, 0, .72) 43%, transparent 88%);
+  mask-image: radial-gradient(ellipse at 77% 12%, #000 0%, rgba(0, 0, 0, .72) 43%, transparent 88%);
+}
+
+body.organizer-login-page .login-shell > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Soft breathing fade on the existing background grid lines. */
+body.organizer-login-page .login-shell::before {
+  animation: organizer-login-grid-fade 8s ease-in-out infinite alternate;
+}
+@keyframes organizer-login-grid-fade {
+  from { opacity: .24; }
+  to { opacity: .72; }
+}
+
+/* PNG-friendly organizer marks: transparent canvas, no frame or cropping. */
+body.organizer-login-page #organizerSelectedLogo,
+body.organizer-login-page .organizer-option-logo {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  object-fit: contain !important;
+}
+body.organizer-login-page #organizerSelectedLogo {
+  padding: 0 !important;
+}
+body.organizer-login-page #organizerSelectedLogo.is-default-logo {
+  padding: 0 !important;
+}
+
+@media (max-width: 700px) {
+  body.organizer-login-page {
+    background-image:
+      radial-gradient(ellipse 94% 48% at 100% 0%, rgba(0, 185, 169, .17) 0%, rgba(12, 111, 133, .08) 46%, transparent 78%),
+      radial-gradient(ellipse 80% 46% at 0% 82%, rgba(22, 66, 94, .18) 0%, transparent 76%),
+      linear-gradient(155deg, #0c1729 0%, #101a2e 58%, #0b202d 100%);
+  }
+
+  body.organizer-login-page .login-shell::before {
+    background-size: 42px 42px;
+    opacity: .58;
+    -webkit-mask-image: radial-gradient(ellipse at 84% 8%, #000 0%, rgba(0, 0, 0, .48) 48%, transparent 88%);
+    mask-image: radial-gradient(ellipse at 84% 8%, #000 0%, rgba(0, 0, 0, .48) 48%, transparent 88%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  body.organizer-login-page .login-shell::before { animation: none; opacity: .3; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.organizer-login-page .login-shell::before { animation: none; opacity: .42; }
+}
+
+
+
+/* Premium glass fields and restrained registration notes across desktop, tablet and mobile. */
+body.organizer-login-page .input-wrap {
+  background: linear-gradient(135deg, rgba(36, 65, 86, .70), rgba(15, 43, 57, .62));
+  border-color: rgba(137, 190, 202, .24);
+}
+body.organizer-login-page .input-wrap:focus-within {
+  border-color: rgba(57, 221, 204, .78);
+  background: linear-gradient(135deg, rgba(40, 83, 101, .82), rgba(17, 58, 69, .76));
+}
+body.organizer-login-page .input-wrap input {
+  color: #effbff;
+  caret-color: #58e4d4;
+}
+body.organizer-login-page .input-wrap input::placeholder {
+  color: rgba(195, 219, 229, .58);
+}
+body.organizer-login-page .organizer-picker .organizer-picker-wrap input::placeholder {
+  color: rgba(195, 219, 229, .58);
+}
+@media (max-width: 520px) {
+  body.organizer-login-page .input-wrap { min-height: 44px; }
+  body.organizer-login-page .input-wrap input { min-height: 42px; }
+  .registration-form .registration-note { max-width: 36ch; margin-top: 8px; font-size: 9px; }
+}
+
+
+/* Organizer login dropdown refresh: premium dark-glass styling for every device. */
+body.organizer-login-page .organizer-account-options {
+  top: calc(100% + 7px);
+  max-height: min(290px, 42vh);
+  padding: 6px;
+  border: 1px solid rgba(116, 190, 198, .25);
+  border-radius: 13px;
+  background: linear-gradient(155deg, rgba(19, 42, 58, .98), rgba(9, 25, 39, .985));
+  box-shadow: 0 18px 42px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(222, 250, 255, .045);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(112, 189, 188, .38) transparent;
+}
+body.organizer-login-page .organizer-option {
+  min-height: 58px;
+  gap: 11px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #eaf7fa;
+  transition: background-color .16s ease, border-color .16s ease, transform .16s ease;
+}
+body.organizer-login-page .organizer-option:hover,
+body.organizer-login-page .organizer-option:focus-visible {
+  border-color: rgba(85, 204, 190, .24);
+  outline: none;
+  background: rgba(54, 122, 132, .22);
+}
+body.organizer-login-page .organizer-option.is-selected {
+  border-color: rgba(68, 218, 193, .38);
+  background: linear-gradient(100deg, rgba(0, 190, 163, .17), rgba(57, 129, 145, .16));
+}
+body.organizer-login-page .organizer-option.is-panel-option {
+  border-top-color: rgba(139, 183, 193, .14);
+}
+body.organizer-login-page .organizer-option-logo {
+  width: 37px;
+  height: 37px;
+  flex-basis: 37px;
+  border: 1px solid rgba(159, 210, 213, .2);
+  border-radius: 10px;
+  background: rgba(220, 246, 246, .09);
+  object-fit: cover;
+}
+body.organizer-login-page .organizer-option-name {
+  color: #effbff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .005em;
+}
+body.organizer-login-page .organizer-option-username {
+  color: rgba(170, 207, 215, .68);
+  font-size: 10px;
+  font-weight: 600;
+}
+body.organizer-login-page .organizer-option-check {
+  color: #67e4cf;
+}
+body.organizer-login-page .organizer-options-empty {
+  padding: 12px 10px;
+  color: rgba(177, 211, 216, .65);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* No dropdown empty-state row is rendered for unmatched typed queries. */
+body.organizer-login-page .organizer-identifier-message {
+  margin: 6px 3px 0;
+  color: #ff8794;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.45;
+  letter-spacing: .005em;
+  overflow-wrap: anywhere;
+}
+body.organizer-login-page .organizer-identifier-message[hidden] { display: none; }
+body.organizer-login-page #organizerPicker.has-error .organizer-picker-wrap,
+body.organizer-login-page #organizerPicker.has-error .organizer-picker-wrap:focus-within {
+  border-color: rgba(255, 101, 121, .88) !important;
+  background: linear-gradient(135deg, rgba(82, 39, 57, .74), rgba(48, 29, 48, .72)) !important;
+  box-shadow: 0 0 0 3px rgba(255, 91, 114, .12), inset 0 1px 0 rgba(255, 227, 231, .05) !important;
+}
+body.organizer-login-page #organizerPicker.has-error .organizer-picker-wrap input {
+  color: #fff2f3;
+  caret-color: #ff8794;
+}
+body.organizer-login-page #organizerPicker.has-error .organizer-picker-wrap input::placeholder {
+  color: rgba(255, 190, 197, .65);
+}
+
+/* Login feedback is text-only: no badge, border, or filled message panel. */
+body.organizer-login-page #loginMessage.has-message {
+  height: auto;
+  min-height: 0;
+  margin: 7px 0 8px;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  color: #ff929e;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.45;
+  box-shadow: none;
+}
+body.organizer-login-page #loginMessage.is-info.has-message {
+  color: #9fe4eb;
+}
+@media (max-width: 520px) {
+  body.organizer-login-page .organizer-account-options {
+    max-height: min(250px, 38vh);
+    padding: 5px;
+    border-radius: 11px;
+  }
+  body.organizer-login-page .organizer-option {
+    min-height: 54px;
+    gap: 9px;
+    padding: 8px;
+  }
+  body.organizer-login-page .organizer-option-logo {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+  body.organizer-login-page .organizer-identifier-message {
+    margin-top: 5px;
+    font-size: 10px;
+  }
+}
+@media (max-width: 360px) {
+  body.organizer-login-page .organizer-option { gap: 7px; padding: 7px; }
+  body.organizer-login-page .organizer-option-name { font-size: 11px; }
+  body.organizer-login-page .organizer-option-username { font-size: 9px; }
+}
+
+/* Keep the sign-in button visually anchored while pressed or waiting for auth.
+   The previous disabled/active shadow changes made the button look like it jumped. */
+#loginSubmit {
+  box-sizing: border-box;
+  height: 44px;
+  min-height: 44px;
+  max-height: 44px;
+  flex: 0 0 44px;
+  transform: none !important;
+  translate: none !important;
+  rotate: none !important;
+  scale: none !important;
+  box-shadow: 0 7px 15px rgba(0, 201, 169, .13) !important;
+  filter: none !important;
+  animation: none !important;
+  transition: background-color .14s ease, color .14s ease !important;
+  will-change: background-color;
+}
+#loginSubmit:hover,
+#loginSubmit:focus,
+#loginSubmit:active,
+#loginSubmit:disabled,
+#loginSubmit[aria-busy="true"] {
+  transform: none !important;
+  translate: none !important;
+  rotate: none !important;
+  scale: none !important;
+  box-shadow: 0 7px 15px rgba(0, 201, 169, .13) !important;
+  filter: none !important;
+}
+#loginSubmit:active:not(:disabled) {
+  background: #00b99c;
+}
+#loginSubmit:disabled,
+#loginSubmit[aria-busy="true"] {
+  opacity: .72;
+}
+@media (prefers-reduced-motion: reduce) {
+  #loginSubmit { transition: none !important; }
+}
+
+/* Pill-shaped fields and buttons on the login and organizer registration cards.
+   Kept outside device-specific media queries so it applies on every screen size. */
+body.organizer-login-page .login-form-panel .input-wrap,
+body.organizer-login-page .login-form-panel .dupr-id-slot {
+  border-radius: 99px;
+}
+body.organizer-login-page .login-form-panel button,
+body.organizer-login-page .login-form-panel .organizer-logo-upload {
+  border-radius: 99px;
+}
+
+/* Compact organizer account dropdown with a pill-shaped outer edge on all devices. */
+body.organizer-login-page #organizerAccountOptions {
+  max-height: min(190px, 30vh);
+  padding: 5px;
+  border-radius: 99px;
+}
+body.organizer-login-page #organizerAccountOptions .organizer-option {
+  min-height: 48px;
+  padding: 6px 9px;
+}
+
+/* Smooth organizer account list motion on every device. The list remains in
+   the DOM during its closing transition, then login.js applies [hidden]. */
+body.organizer-login-page #organizerAccountOptions {
+  max-height: 0;
+  overflow-y: auto;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-8px);
+  transform-origin: top center;
+  transition:
+    max-height .30s cubic-bezier(.22, 1, .36, 1),
+    opacity .22s ease,
+    transform .30s cubic-bezier(.22, 1, .36, 1),
+    visibility 0s linear .30s;
+  will-change: max-height, opacity, transform;
+}
+body.organizer-login-page #organizerPicker.is-open #organizerAccountOptions {
+  max-height: min(190px, 30vh);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+  transition-delay: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.organizer-login-page #organizerAccountOptions {
+    transition: none;
+    transform: none;
+    will-change: auto;
+  }
+}
+
+/* Keep the clear-text X close to the organizer dropdown chevron.
+   Apply the tighter spacing only while the clear control is visible. */
+body.organizer-login-page #organizerPicker:has(#organizerAccountSearchClear:not([hidden])) .organizer-picker-toggle {
+  margin-left: -7px;
+}
+@media (max-width: 360px) {
+  body.organizer-login-page #organizerPicker:has(#organizerAccountSearchClear:not([hidden])) .organizer-picker-toggle {
+    margin-left: -3px;
+  }
+}

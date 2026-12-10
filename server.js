@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 
 const ROOT = __dirname;
-const APP_BUILD_VERSION = 'ppm-dashboard-live-match-history-20261210-v1';
+const APP_BUILD_VERSION = 'ppm-assets-root-flat-20261210-v1';
 const SESSION_IMPORT_API_PATH = '/api/organizer-dashboard/sessions/import';
 const DATA_DIR = process.env.PICKLE_DATA_DIR ? path.resolve(process.env.PICKLE_DATA_DIR) : path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'live-state.json');
@@ -39,14 +39,15 @@ function organizerMenuActionVisibilityFor(account) {
   return Object.fromEntries(ORGANIZER_MENU_ACTION_KEYS.map(key => [key, organizerMenuActionFlagEnabled(saved[key])]));
 }
 const allowedFiles = new Set(['index.html','panel.html','session.html','queueing.html','pickleball-p-emblem.png','live-session-indicator.png','team-player-empty-icon.png','live.html','Registration.html','registration-page-panel-icon.png','dashboard.html']);
+// Browser assets are deliberately kept at the repository root for deployment.
 for (const jsFile of ['auth-session.js','dashboard.js','live-view.js','login.js','network-skeleton.js','network-validation.js','panel.js','queueing-app-loader.js','registration-app.js','script.js','start-page.js','tab-auth.js']) {
-  allowedFiles.add(`js/${jsFile}`);
+  allowedFiles.add(jsFile);
 }
 for (let avatarNumber = 1; avatarNumber <= 21; avatarNumber += 1) {
-  allowedFiles.add(`avatarProfile/registration-avatar-${String(avatarNumber).padStart(2, '0')}.png`);
+  allowedFiles.add(`registration-avatar-${String(avatarNumber).padStart(2, '0')}.png`);
 }
 for (const cssFile of ['dashboard.css','live-view.css','login.css','network-skeleton.css','panel.css','queueing-premium-fonts.css','queueing-refresh.css','registration-page.css','searchbar-device-fix.css','session-brand.css','session-settings-polish.css','style.css']) {
-  allowedFiles.add(`css/${cssFile}`);
+  allowedFiles.add(cssFile);
 }
 let latestState = null;
 let sharedAppState = null;
@@ -5439,18 +5440,19 @@ async function handle(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res,405,{ok:false,error:'Method not allowed'});
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); } catch (_) { return sendJson(res,400,{ok:false,error:'Invalid path'}); }
-  // Preserve old root-level browser JavaScript URLs as redirects while serving scripts from /js/.
-  const legacyJsPath = pathname.match(/^\/(auth-session|dashboard|live-view|login|network-skeleton|network-validation|panel|queueing-app-loader|registration-app|script|start-page|tab-auth)\.js$/i);
-  if (legacyJsPath) return setRedirect(res, `/js/${legacyJsPath[1].toLowerCase()}.js${url.search || ''}`);
-  // Preserve old root-level CSS URLs as redirects while serving stylesheets from /css/.
-  const legacyCssPath = pathname.match(/^\/(dashboard|live-view|login|network-skeleton|panel|queueing-premium-fonts|queueing-refresh|registration-page|searchbar-device-fix|session-brand|session-settings-polish|style)\.css$/i);
-  if (legacyCssPath) return setRedirect(res, `/css/${legacyCssPath[1].toLowerCase()}.css${url.search || ''}`);
-  // Preserve old root-level avatar URLs as redirects while serving assets from the dedicated folder.
-  const legacyAvatarPath = pathname.match(/^\/(registration-avatar-(?:0[1-9]|1[0-9]|2[01])\.png)$/);
-  if (legacyAvatarPath) return setRedirect(res, `/avatarProfile/${legacyAvatarPath[1]}`);
-  const avatarProfileAssetPath = pathname.match(/^\/avatarProfile\/(registration-avatar-(?:0[1-9]|1[0-9]|2[01])\.png)$/);
-  const cssAssetPath = pathname.match(/^\/css\/([a-z0-9_-]+\.css)$/i);
-  const jsAssetPath = pathname.match(/^\/js\/(auth-session|dashboard|live-view|login|network-skeleton|network-validation|panel|queueing-app-loader|registration-app|script|start-page|tab-auth)\.js$/i);
+  // Compatibility redirects for previously deployed pages that may still
+  // request assets from the old folders. Current pages request root files.
+  const oldFolderJsPath = pathname.match(/^\/js\/([a-z0-9_-]+\.js)$/i);
+  if (oldFolderJsPath) return setRedirect(res, `/${oldFolderJsPath[1].toLowerCase()}${url.search || ''}`);
+  const oldFolderCssPath = pathname.match(/^\/css\/([a-z0-9_-]+\.css)$/i);
+  if (oldFolderCssPath) return setRedirect(res, `/${oldFolderCssPath[1].toLowerCase()}${url.search || ''}`);
+  const oldFolderAvatarPath = pathname.match(/^\/avatarProfile\/(registration-avatar-(?:0[1-9]|1[0-9]|2[01])\.png)$/);
+  if (oldFolderAvatarPath) return setRedirect(res, `/${oldFolderAvatarPath[1]}`);
+  // Root-level browser assets are explicitly allowlisted below. The two
+  // import/maintenance scripts at the root are intentionally not public.
+  const avatarAssetPath = pathname.match(/^\/(registration-avatar-(?:0[1-9]|1[0-9]|2[01])\.png)$/);
+  const cssAssetPath = pathname.match(/^\/([a-z0-9_-]+\.css)$/i);
+  const jsAssetPath = pathname.match(/^\/([a-z0-9_-]+\.js)$/i);
   // Canonical extensionless page URLs. Keep the legacy .html URLs working
   // through redirects so old bookmarks and QR codes continue to resolve.
   const cleanPageRoutes = new Map([
@@ -5495,9 +5497,9 @@ async function handle(req, res) {
   const isOrganizerLivePath = !!organizerLivePath;
   const isOrganizerRegistrationPath = !!organizerRegistrationPath;
   const routeFile = cleanPageRoutes.get(normalizedPath);
-  const name = avatarProfileAssetPath
-    ? `avatarProfile/${avatarProfileAssetPath[1]}`
-    : (cssAssetPath ? `css/${cssAssetPath[1]}` : (jsAssetPath ? `js/${jsAssetPath[1].toLowerCase()}.js` : (isOrganizerLivePath ? 'live.html' : (isOrganizerRegistrationPath ? 'Registration.html' : (routeFile || path.basename(pathname))))));
+  const name = avatarAssetPath
+    ? avatarAssetPath[1]
+    : (cssAssetPath ? cssAssetPath[1].toLowerCase() : (jsAssetPath ? jsAssetPath[1].toLowerCase() : (isOrganizerLivePath ? 'live.html' : (isOrganizerRegistrationPath ? 'Registration.html' : (routeFile || path.basename(pathname))))));
   if (!allowedFiles.has(name) || pathname.includes('..') || (pathname.includes('/') && pathname !== `/${name}` && !routeFile && !isOrganizerLivePath && !isOrganizerRegistrationPath)) return sendJson(res,404,{ok:false,error:'Not found'});
   // Enforce login on the server before protected HTML is sent. The signed
   // HttpOnly role cookie is shared by same-origin pages in this browser profile;

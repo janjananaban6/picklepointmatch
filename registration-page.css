@@ -1,0 +1,2817 @@
+/* Registration page layout. Shared live-view components keep the same geometry as live.html. */
+/* Keep the Registration eyebrow identical to Live View: shared .eyebrow layout, 5px pulse dot, and theme-matched colors. */
+.registration-page-body .registration-page-intro .eyebrow {
+  display: flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  padding: 0 !important;
+  color: #27d3c5 !important;
+  font-size: 10px !important;
+  line-height: normal !important;
+  letter-spacing: 2.2px !important;
+  font-weight: 950 !important;
+}
+.registration-page-body .registration-page-intro .eyebrow .live-pulse {
+  display: inline-block !important;
+  width: 5px !important;
+  height: 5px !important;
+  min-width: 5px !important;
+  min-height: 5px !important;
+  max-width: 5px !important;
+  max-height: 5px !important;
+  flex: 0 0 5px !important;
+  border-radius: 50% !important;
+  background-color: #37d6a1 !important;
+  box-shadow: none !important;
+}
+.registration-page-body .registration-page-intro .eyebrow[data-live-theme="light"] {
+  color: #087f80;
+}
+.registration-page-body .registration-page-intro .eyebrow[data-live-theme="light"] .live-pulse {
+  background-color: #0c966a !important;
+}
+.registration-page-body{background:#f1f5f7;color:#172c35;}
+.registration-page-shell{width:min(1380px,100%);margin:0 auto;padding:34px clamp(14px,4vw,54px) 22px;}
+.registration-page-intro{margin:0 0 25px;padding:0;}
+.registration-page-intro .eyebrow{margin-bottom:0;}
+.registration-page-intro h1{margin:11px 0 8px;color:#092f38;font-size:clamp(24px,3.2vw,39px);line-height:1.13;letter-spacing:-1px;font-weight:950;overflow-wrap:anywhere;}
+.registration-page-intro p{max-width:570px;margin:0;color:#687d84;font-size:14px;line-height:1.65;}
+.registration-page-panel{width:min(760px,100%);box-sizing:border-box;overflow:hidden;border:1px solid #dce6e9;border-radius:20px;background:#fff;box-shadow:0 14px 45px rgba(12,44,52,.08);}
+.registration-page-panel-heading{display:flex;align-items:center;gap:13px;padding:21px 23px;border-bottom:1px solid #edf2f3;background:linear-gradient(125deg,#fff,#f8fcfc);}
+.registration-page-panel-icon{display:grid;place-items:center;width:45px;height:45px;flex:0 0 auto;border:1px solid #cbe8e7;border-radius:14px;background:#e8f8f7;font-size:0;}
+.registration-page-panel-icon img{display:block;width:29px;height:29px;max-width:100%;max-height:100%;object-fit:contain;}
+.registration-page-panel-heading h2{margin:0;color:#123b43;font-size:16px;font-weight:900;}
+.registration-page-panel-heading p{margin:5px 0 0;color:#84969b;font-size:11px;}
+.registration-page-panel-heading p span{color:#de5151;font-weight:900;}
+.registration-page-form.registration-area{display:block;width:100%;max-width:none;margin:0;padding:20px 23px 24px;overflow:visible;border:0;border-radius:0;background:#fff;box-shadow:none;box-sizing:border-box;}
+.registration-page-form .registration-head{margin-bottom:17px;padding-bottom:13px;}
+.registration-page-form .registration-head h3{font-size:12px;letter-spacing:.8px;}
+.registration-page-form .registration-head small{font-size:10px;}
+.registration-page-form .registration-fullname-row{margin-bottom:16px;}
+.registration-page-form .registration-text-wrap{display:flex;align-items:center;min-width:0;width:100%;height:43px;min-height:43px;box-sizing:border-box;}
+.registration-page-form.registration-area .registration-fullname-row .registration-text-wrap>input,
+.registration-page-form.registration-area .registration-nickname-field .registration-text-wrap>input{height:100%!important;min-height:0!important;padding:0 7px 0 12px!important;font-size:14px!important;line-height:normal!important;align-self:stretch;box-sizing:border-box;}
+.registration-page-form .registration-text-wrap>input::placeholder{line-height:normal;vertical-align:middle;opacity:1;}
+.registration-page-form .registration-text-wrap .registration-enye-btn{align-self:stretch;display:flex;align-items:center;justify-content:center;height:auto;min-height:0;box-sizing:border-box;}
+.registration-page-form .registration-nickname-gender-row{align-items:start;margin-bottom:18px;}
+.registration-page-form.registration-area .registration-nickname-field .registration-text-wrap{height:40px!important;min-height:40px!important;flex:0 0 40px!important;}
+.registration-page-form.registration-area .registration-gender-control .registration-choice-row.gender-logo-row{height:40px!important;min-height:40px!important;flex:0 0 40px!important;}
+.registration-page-form .registration-category-save-row{align-items:stretch!important;gap:10px!important;}
+.registration-page-form .registration-skill-control{width:100%;min-width:0;box-sizing:border-box;}
+.registration-page-form .registration-skill-level-label{display:block;margin:0 0 5px;line-height:1.3;}
+.registration-page-form .registration-skill-buttons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:5px!important;width:100%;min-width:0;box-sizing:border-box;}
+.registration-page-form.registration-area .registration-category-save-row .registration-skill-btn{width:100%!important;height:39px!important;min-height:39px!important;min-width:0!important;padding:0 4px!important;font-size:11px!important;line-height:1.2!important;box-sizing:border-box;}
+.registration-page-form.registration-area .registration-category-save-row .register-save-btn{display:block!important;width:100%!important;height:auto!important;min-height:46px!important;min-width:0!important;margin:0!important;padding:12px 14px!important;font-size:12px!important;font-weight:700!important;line-height:1.35!important;white-space:normal;position:relative;top:0!important;box-sizing:border-box;}
+.registration-page-form.registration-area .registration-gender-control .gender-choice{height:40px!important;min-height:40px!important;}
+.registration-page-form .registration-duplicate-message{display:block;width:100%;margin-top:8px;font-size:11px;font-weight:700!important;line-height:1.45;overflow-wrap:anywhere;}
+.registration-page-form .registration-duplicate-message[hidden]{display:none!important;}
+.registration-page-form .register-save-btn:disabled{filter:none;}
+.registration-page-footnote{display:flex;align-items:flex-start;gap:8px;margin:0 23px 22px;padding-top:15px;border-top:1px solid #edf2f3;color:#829297;font-size:10px;line-height:1.6;}
+.registration-page-footnote span{color:#109e95;font-size:15px;line-height:1;flex:0 0 auto;}
+@media(max-width:600px) {.registration-page-shell{padding-bottom:18px;}
+.registration-page-intro{margin-bottom:17px;}
+.registration-page-intro p{font-size:12px;line-height:1.6;}
+.registration-page-panel{border-radius:16px;}
+.registration-page-panel-heading{padding:17px 15px;}
+.registration-page-form.registration-area{padding:18px 14px 20px;}
+.registration-page-form .registration-nickname-gender-row{grid-template-columns:minmax(0,1fr) 112px;column-gap:10px;}
+.registration-page-form .registration-category-save-row{display:flex;flex-direction:column;align-items:stretch;gap:12px!important;}
+.registration-page-form .registration-skill-buttons{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px!important;}
+.registration-page-form.registration-area .registration-category-save-row .registration-skill-btn{width:100%!important;height:41px!important;min-height:41px!important;padding:0 3px!important;font-size:11px!important;}
+.registration-page-form.registration-area .registration-category-save-row .register-save-btn{width:100%!important;min-height:48px!important;font-size:12px!important;padding:13px 14px!important;}
+.registration-page-footnote{margin:0 14px 18px;}}
+@media(max-width:560px) {.registration-page-shell{padding:24px 12px 18px;}
+.registration-page-intro h1{font-size:26px;}}
+@media(max-width:365px) {.registration-page-form .registration-nickname-gender-row{grid-template-columns:minmax(0,1fr) 98px;column-gap:7px;}
+.registration-page-form .registration-nickname-field .registration-text-wrap>input{padding-left:8px!important;padding-right:25px!important;font-size:12px!important;}
+.registration-page-form.registration-area .registration-category-save-row .registration-skill-btn{font-size:10px!important;}}
+/* Registration responsive + fixed live header + centered public footer (all devices). */
+html {
+  scroll-padding-top: 68px;
+}
+.registration-page-body {
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+.registration-page-body > .live-header {
+  position: fixed !important;
+  inset: 0 0 auto 0;
+  width: 100%;
+  height: 58px;
+  min-height: 58px;
+  box-sizing: border-box;
+  z-index: 1000;
+}
+.registration-page-body .header-right {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.registration-page-shell {
+  /* Keep the registration content centered and intentionally narrower on desktop. */
+  width: min(820px, 100%);
+  min-width: 0;
+  margin-inline: auto;
+  padding: 66px clamp(20px, 3vw, 32px) 22px;
+  box-sizing: border-box;
+}
+.registration-page-intro,
+.registration-page-panel,
+.registration-page-form,
+.registration-page-footnote {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.registration-page-panel {
+  margin-inline: 0;
+}
+.registration-page-form .registration-head > div {
+  min-width: 0;
+}
+.registration-page-form .registration-head small {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.registration-page-form .registration-inline-row,
+.registration-page-form .registration-category-save-row,
+.registration-page-form .registration-nickname-gender-row,
+.registration-page-form .registration-skill-control {
+  min-width: 0;
+  max-width: 100%;
+}
+.registration-page-form .registration-skill-buttons {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.registration-page-body .page-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  letter-spacing: .75px;
+  overflow-wrap: anywhere;
+}
+.registration-page-body .page-footer span {
+  text-align: center;
+}
+.registration-page-body .page-footer span:first-child {
+  color: #456c72;
+  font-weight: 950;
+}
+.registration-page-body .page-footer span:last-child {
+  color: #82969a;
+  font-weight: 750;
+  letter-spacing: .2px;
+}
+@media (max-width: 760px) {.registration-page-shell {
+    padding: 66px 16px 22px;
+  }
+.registration-page-intro {
+    margin-bottom: 18px;
+  }
+.registration-page-intro .eyebrow {
+    font-size: 10px;
+    line-height: normal;
+  }
+.registration-page-intro h1 {
+    font-size: clamp(25px, 5vw, 34px);
+    letter-spacing: -.7px;
+  }
+.registration-page-intro p {
+    max-width: 100%;
+    font-size: 13px;
+  }
+.registration-page-panel {
+    width: 100%;
+  }
+.registration-page-form.registration-area {
+    width: 100%;
+  }
+.registration-page-body .page-footer {
+    margin-top: 22px;
+    font-size: 9px;
+  }}
+@media (max-width: 560px) {.registration-page-body > .live-header {
+    padding: 0 13px;
+    gap: 8px;
+  }
+.registration-page-body .header-right {
+    gap: 6px;
+  }
+.registration-page-body .connection-status {
+    max-width: 112px;
+    padding: 6px 8px;
+    font-size: 9px;
+  }
+.registration-page-shell {
+    padding: 66px 12px 18px;
+  }
+.registration-page-intro {
+    margin-bottom: 17px;
+  }
+.registration-page-intro .eyebrow {
+    margin-bottom: 0;
+    letter-spacing: 2.2px;
+  }
+.registration-page-intro h1 {
+    font-size: 26px;
+    line-height: 1.15;
+  }
+.registration-page-intro p {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+.registration-page-panel-heading {
+    gap: 10px;
+    padding: 16px 14px;
+  }
+.registration-page-panel-heading > div:last-child {
+    min-width: 0;
+  }
+.registration-page-form.registration-area {
+    padding: 17px 14px 19px;
+  }
+.registration-page-form .registration-nickname-gender-row {
+    grid-template-columns: minmax(0, 1fr) 104px;
+    column-gap: 9px;
+  }
+.registration-page-form .registration-category-save-row {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px !important;
+  }
+.registration-page-form .registration-skill-control,
+  .registration-page-form .registration-skill-buttons,
+  .registration-page-form .register-save-btn {
+    width: 100%;
+  }
+.registration-page-form .registration-skill-buttons {
+    gap: 4px !important;
+  }
+.registration-page-form.registration-area .registration-category-save-row .registration-skill-btn {
+    min-width: 0 !important;
+    padding-inline: 2px !important;
+    font-size: 10px !important;
+  }
+.registration-page-footnote {
+    margin: 0 14px 18px;
+  }
+.registration-page-body .page-footer {
+    margin-top: 20px;
+    font-size: 8px;
+    gap: 5px;
+  }}
+@media (max-width: 380px) {.registration-page-body .live-header .brand {
+    gap: 7px;
+  }
+.registration-page-body .live-header .brand img {
+    width: 29px;
+    height: 29px;
+  }
+.registration-page-body .live-header .brand-words b {
+    font-size: 10px;
+  }
+.registration-page-body .live-header .brand-words small {
+    font-size: 6px;
+    letter-spacing: 2.6px;
+  }
+.registration-page-body .connection-status {
+    padding: 5px 6px;
+    font-size: 8px;
+  }
+.registration-page-shell {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+.registration-page-panel-heading {
+    padding-inline: 12px;
+  }
+.registration-page-panel-icon {
+    width: 39px;
+    height: 39px;
+    border-radius: 11px;
+    font-size: 19px;
+  }
+.registration-page-form.registration-area {
+    padding-right: 11px;
+    padding-left: 11px;
+  }
+.registration-page-form .registration-nickname-gender-row {
+    grid-template-columns: minmax(0, 1fr) 88px;
+    column-gap: 7px;
+  }
+.registration-page-form .registration-nickname-field .registration-text-wrap > input {
+    padding-left: 8px !important;
+    padding-right: 25px !important;
+    font-size: 12px !important;
+  }
+.registration-page-form .registration-skill-buttons {
+    gap: 3px !important;
+  }
+.registration-page-form.registration-area .registration-category-save-row .registration-skill-btn {
+    font-size: 9px !important;
+  }
+.registration-page-footnote {
+    margin-right: 11px;
+    margin-left: 11px;
+  }}
+@media (max-width: 320px) {.registration-page-body .live-header {
+    padding-inline: 9px;
+    gap: 5px;
+  }
+.registration-page-body .live-header .brand-words b {
+    font-size: 9px;
+  }
+.registration-page-body .live-header .brand-words small {
+    letter-spacing: 2px;
+  }
+.registration-page-body .connection-status {
+    gap: 4px;
+    font-size: 7px;
+    padding-inline: 5px;
+  }
+.registration-page-intro h1 {
+    font-size: 24px;
+  }
+.registration-page-panel-heading h2 {
+    font-size: 15px;
+  }
+.registration-page-form .registration-fullname-row .registration-text-wrap > input {
+    padding-left: 8px !important;
+    padding-right: 25px !important;
+    font-size: 12px !important;
+  }
+.registration-page-form .registration-skill-level-label {
+    font-size: 8px;
+  }}
+/* Desktop polish: a stable, slim scrollbar without horizontal page overflow. */
+@media (min-width: 761px) {
+  html {
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: #a9bdc1 #edf3f4;
+  }
+  html::-webkit-scrollbar {
+    width: 10px;
+  }
+  html::-webkit-scrollbar-track {
+    background: #edf3f4;
+  }
+  html::-webkit-scrollbar-thumb {
+    background: #a9bdc1;
+    border: 2px solid #edf3f4;
+    border-radius: 999px;
+  }
+  html::-webkit-scrollbar-thumb:hover {
+    background: #829da3;
+  }
+}
+/* Registration-only scroll fix. The shared Live View stylesheet intentionally locks
+   the organizer body to the viewport on desktop;
+override that behavior here. */
+html#scrollbar-theme-override {
+  height: auto !important;
+  min-height: 100% !important;
+  overflow-x: hidden !important;
+  overflow-y: scroll !important;
+  scrollbar-gutter: stable !important;
+  scrollbar-width: thin;
+  scrollbar-color: #91adb4 #e7eff1;
+}
+html#scrollbar-theme-override::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+html#scrollbar-theme-override::-webkit-scrollbar-track {
+  background: #e7eff1;
+  border-radius: 999px;
+}
+html#scrollbar-theme-override::-webkit-scrollbar-thumb {
+  background: #91adb4;
+  border: 2px solid #e7eff1;
+  border-radius: 999px;
+}
+html#scrollbar-theme-override::-webkit-scrollbar-thumb:hover {
+  background: #6f919a;
+}
+body.registration-page-body {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  min-height: 100vh !important;
+  min-height: 100dvh !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+}
+.registration-page-shell {
+  min-height: calc(100dvh - 58px);
+}
+@media (max-width: 760px) {html#scrollbar-theme-override {
+    scrollbar-gutter: auto !important;
+    scrollbar-width: thin;
+  }
+body.registration-page-body {
+    min-height: 100vh !important;
+    min-height: 100dvh !important;
+  }}
+/* Registration header/footer cleanup. These rules are page-scoped so the Live View
+   standing button and its modal remain unchanged on live.html. */
+.registration-page-body .live-ranking-toggle,
+.registration-page-body .registration-header-label {
+  display: none !important;
+}
+.registration-page-body .page-footer {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px;
+  width: 100%;
+  margin: 24px auto 0;
+  padding: 0 !important;
+  border: 0 !important;
+  border-top: 0 !important;
+  border-bottom: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  text-align: center;
+  line-height: 1.5;
+}
+.registration-page-body .page-footer::before,
+.registration-page-body .page-footer::after {
+  content: none !important;
+  display: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.registration-page-body .page-footer span {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  text-align: center !important;
+  overflow-wrap: anywhere;
+}
+/* Mobile Safari focuses text fields without zooming when the input text is at least 16px. */
+@media (max-width: 760px) {
+  .registration-page-form.registration-area .registration-fullname-row .registration-text-wrap > input,
+  .registration-page-form.registration-area .registration-nickname-field .registration-text-wrap > input {
+    font-size: 16px !important;
+  }
+}
+/* FINAL RESPONSIVE EYEBROW LOCK — match Live View at desktop, tablet, and mobile.
+   Keep these dimensions independent of viewport breakpoints;
+only theme colors may change. */
+html body.registration-page-body .registration-page-intro .eyebrow {
+  display: flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 10px !important;
+  line-height: normal !important;
+  letter-spacing: 2.2px !important;
+  font-weight: 950 !important;
+}
+html body.registration-page-body .registration-page-intro .eyebrow .live-pulse {
+  box-sizing: border-box !important;
+  display: inline-block !important;
+  width: 5px !important;
+  height: 5px !important;
+  min-width: 5px !important;
+  min-height: 5px !important;
+  max-width: 5px !important;
+  max-height: 5px !important;
+  flex: 0 0 5px !important;
+  border-radius: 50% !important;
+  background-color: #37d6a1 !important;
+  box-shadow: none !important;
+}
+html body.registration-page-body .registration-page-intro .eyebrow[data-live-theme="light"] {
+  color: #087f80 !important;
+}
+html body.registration-page-body .registration-page-intro .eyebrow[data-live-theme="light"] .live-pulse {
+  background-color: #0c966a !important;
+}
+/* MATCH THE LIVE VIEW EVENT TITLE — keep registration colors/layout unchanged.
+   The title typography follows .event-heading h1 in live-view.css at every viewport. */
+html body.registration-page-body .registration-page-intro h1 {
+  margin: 11px 0 8px !important;
+  font-size: clamp(24px, 3.2vw, 39px) !important;
+  line-height: 1.13 !important;
+  letter-spacing: -1px !important;
+  font-weight: 950 !important;
+  color: #092f38 !important;
+  overflow-wrap: anywhere !important;
+}
+@media (max-width: 560px) {html body.registration-page-body .registration-page-intro h1 {
+    font-size: 26px !important;
+  }}
+/* ALIGN REGISTRATION HEADING TOP WITH LIVE VIEW .live-page-pinned.
+   Header is fixed on this page, so reserve the same 58px header + 8px label offset. */
+.registration-page-shell {
+  padding-top: 66px;
+}
+@media (max-width: 760px) {.registration-page-shell { padding-top: 66px; }}
+/* Registration name inputs — align placeholders and keep normal text selection usable. */
+html body.registration-page-body .registration-page-form.registration-area #registerFullname,
+html body.registration-page-body .registration-page-form.registration-area #registerNickname {
+  padding: 0 7px 0 12px !important;
+  vertical-align: middle !important;
+  cursor: text !important;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  -moz-user-select: text !important;
+  -webkit-touch-callout: default !important;
+  touch-action: auto !important;
+  caret-color: #087d79 !important;
+}
+html body.registration-page-body .registration-page-form.registration-area #registerFullname::placeholder,
+html body.registration-page-body .registration-page-form.registration-area #registerNickname::placeholder {
+  vertical-align: middle !important;
+}
+html body.registration-page-body .registration-page-form.registration-area #registerFullname::selection,
+html body.registration-page-body .registration-page-form.registration-area #registerNickname::selection {
+  color: #183b40 !important;
+  background: rgba(8, 125, 121, 0.25) !important;
+}
+/* REGISTRATION LIVE HEADER + CONNECTION DOT — mirror the effective Live View styling. */
+html body.registration-page-body > .live-header {
+  box-sizing: border-box !important;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex: 0 0 58px !important;
+  width: 100% !important;
+  height: 58px !important;
+  min-height: 58px !important;
+  max-height: 58px !important;
+  padding: 0 clamp(16px, 4vw, 54px) !important;
+  gap: 16px !important;
+  border-bottom: 1px solid #24535a !important;
+  background: rgba(4, 30, 37, .92) !important;
+  box-shadow: none !important;
+  color: #eefafa !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  backdrop-filter: blur(14px) !important;
+}
+html body.registration-page-body > .live-header .brand {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+  color: #eefafa !important;
+}
+html body.registration-page-body > .live-header .brand img {
+  width: 39px !important;
+  height: 39px !important;
+  object-fit: contain !important;
+}
+html body.registration-page-body > .live-header .brand-words b {
+  font-size: 14px !important;
+  font-weight: 950 !important;
+}
+html body.registration-page-body > .live-header .brand-words strong {
+  color: #27d3c5 !important;
+}
+html body.registration-page-body > .live-header .brand-words small {
+  font-size: 8px !important;
+  letter-spacing: 4px !important;
+  font-weight: 900 !important;
+  color: #95c4c7 !important;
+}
+html body.registration-page-body > .live-header .header-right {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  min-width: 0 !important;
+  flex: 0 1 auto !important;
+}
+html body.registration-page-body > .live-header #registrationConnectionStatus {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  padding: 7px 10px !important;
+  border: 1px solid #2d6569 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: #b9d4d6 !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  line-height: normal !important;
+  white-space: nowrap !important;
+}
+/* Match the Live View's actual 6px status dot and color-only animation. */
+html body.registration-page-body > .live-header #registrationConnectionStatus i {
+  box-sizing: border-box !important;
+  position: relative !important;
+  display: inline-block !important;
+  width: 6px !important;
+  height: 6px !important;
+  min-width: 6px !important;
+  min-height: 6px !important;
+  max-width: 6px !important;
+  max-height: 6px !important;
+  flex: 0 0 6px !important;
+  border-radius: 50% !important;
+  align-self: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+  box-shadow: none !important;
+  animation: liveDotColorShift20261022 1.55s ease-in-out infinite !important;
+  animation-delay: 0s !important;
+  animation-play-state: running !important;
+  outline: none !important;
+  outline-width: 0 !important;
+  will-change: opacity, filter !important;
+}
+html body.registration-page-body > .live-header #registrationConnectionStatus.connected i {
+  background: #37d6a1 !important;
+  box-shadow: none !important;
+}
+html body.registration-page-body > .live-header #registrationConnectionStatus.local i {
+  background: #ffb04e !important;
+  box-shadow: none !important;
+}
+/* Live View has no expanding ring around its connection dot;
+suppress legacy ripple rules here too. */
+html body.registration-page-body > .live-header #registrationConnectionStatus i::after {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+@media (max-width: 560px) {html body.registration-page-body > .live-header {
+    height: 58px !important;
+    min-height: 58px !important;
+    padding: 0 13px !important;
+    gap: 7px !important;
+  }
+html body.registration-page-body > .live-header .brand {
+    gap: 10px !important;
+  }
+html body.registration-page-body > .live-header .brand img {
+    width: 32px !important;
+    height: 32px !important;
+  }
+html body.registration-page-body > .live-header .brand-words b {
+    font-size: 11px !important;
+  }
+html body.registration-page-body > .live-header .brand-words small {
+    font-size: 7px !important;
+    letter-spacing: 3px !important;
+  }
+html body.registration-page-body > .live-header .header-right {
+    gap: 5px !important;
+  }
+html body.registration-page-body > .live-header #registrationConnectionStatus {
+    height: 25px !important;
+    max-width: 42vw !important;
+    gap: 5px !important;
+    padding: 6px 7px !important;
+    font-size: 9px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }}
+/* Match Live View's compact brand sizing on narrow phones (<=380px). */
+@media (max-width: 380px) {
+  html body.registration-page-body > .live-header .brand {
+    gap: 6px !important;
+  }
+  html body.registration-page-body > .live-header .brand img {
+    width: 29px !important;
+    height: 29px !important;
+  }
+  html body.registration-page-body > .live-header .brand-words b {
+    font-size: 10px !important;
+  }
+  html body.registration-page-body > .live-header .brand-words small {
+    font-size: 7px !important;
+    letter-spacing: 2.2px !important;
+  }
+}
+/* Queue-added toast: content-sized notification positioned just below the fixed 58px live header. */
+.registration-feedback-toast[hidden] {
+  display: none !important;
+}
+.registration-page-body .registration-feedback-toast {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  z-index: 2200;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  min-width: 174px;
+  max-width: min(300px, calc(100vw - 28px));
+  min-height: 58px;
+  margin: 0;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid #2c3d33;
+  border-radius: 16px;
+  background: #101f16;
+  color: #edf4ef;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .22);
+  opacity: 0;
+  transform: translate(-50%, calc(-100% - 18px));
+  pointer-events: none;
+  transition: transform .32s cubic-bezier(.2,.8,.2,1), opacity .24s ease;
+}
+.registration-page-body .registration-feedback-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.registration-page-body .registration-feedback-toast.is-error {
+  border-color: #5a2c31;
+  background: #271418;
+  color: #fff2f2;
+}
+.registration-page-body .registration-feedback-toast.is-error .registration-feedback-toast-icon {
+  background: #ff7777;
+  color: #330f13;
+}
+.registration-page-body .registration-feedback-toast-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #a1ed23;
+  color: #10251a;
+}
+.registration-page-body .registration-feedback-toast-icon svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+.registration-page-body .registration-feedback-toast-copy {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  max-width: 100%;
+  gap: 2px;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.registration-page-body .registration-feedback-toast-copy strong {
+  display: block;
+  margin: 0;
+  color: #edf4ef;
+  font-size: 15px;
+  line-height: 1.12;
+  font-weight: 800;
+  letter-spacing: -.15px;
+  white-space: nowrap;
+}
+.registration-page-body .registration-feedback-toast-copy > span {
+  display: block;
+  color: #91a79a;
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {.registration-page-body .registration-feedback-toast {
+    top: 66px;
+    gap: 9px;
+    min-width: 166px;
+    max-width: calc(100vw - 24px);
+    min-height: 56px;
+    padding: 7px 10px;
+    border-radius: 15px;
+  }
+.registration-page-body .registration-feedback-toast-icon {
+    flex-basis: 28px;
+    width: 28px;
+    height: 28px;
+  }
+.registration-page-body .registration-feedback-toast-icon svg {
+    width: 19px;
+    height: 19px;
+  }
+.registration-page-body .registration-feedback-toast-copy strong {
+    font-size: 14px;
+  }
+.registration-page-body .registration-feedback-toast-copy > span {
+    font-size: 11.5px;
+  }}
+@media (max-width: 360px) {.registration-page-body .registration-feedback-toast {
+    min-width: 158px;
+    max-width: calc(100vw - 20px);
+    min-height: 54px;
+    padding: 7px 9px;
+    gap: 8px;
+    border-radius: 14px;
+  }
+.registration-page-body .registration-feedback-toast-icon {
+    flex-basis: 27px;
+    width: 27px;
+    height: 27px;
+  }
+.registration-page-body .registration-feedback-toast-icon svg {
+    width: 18px;
+    height: 18px;
+  }
+.registration-page-body .registration-feedback-toast-copy strong {
+    font-size: 13.5px;
+  }
+.registration-page-body .registration-feedback-toast-copy > span {
+    font-size: 11px;
+  }}
+@media (prefers-reduced-motion: reduce) {.registration-page-body .registration-feedback-toast {
+    transition: opacity .15s ease;
+    transform: translate(-50%, calc(-100% - 8px));
+  }
+.registration-page-body .registration-feedback-toast.is-visible {
+    transform: translate(-50%, 0);
+  }}
+/* Mobile/iPad input zoom prevention: keep text controls at Safari's 16px threshold. */
+@media (max-width: 1024px), (pointer: coarse), (any-pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+/* Registration form polish (2026-10-25): clearer labels, inputs, and comfortable mobile controls.
+   These overrides are scoped to Registration.html so shared pages remain unchanged. */
+html body.registration-page-body .registration-page-form.registration-area .registration-field-label,
+html body.registration-page-body .registration-page-form.registration-area .registration-skill-level-label {
+  display: block !important;
+  margin: 0 0 7px !important;
+  padding: 0 !important;
+  color: #526c74 !important;
+  font-family: inherit !important;
+  font-size: 10px !important;
+  font-weight: 850 !important;
+  line-height: 1.3 !important;
+  letter-spacing: .45px !important;
+  text-transform: uppercase !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-nickname-field .registration-field-label,
+html body.registration-page-body .registration-page-form.registration-area .registration-gender-control .registration-field-label {
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin-bottom: 7px !important;
+  line-height: 1.3 !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-optional-label {
+  color: #87989e !important;
+  font-size: 8px !important;
+  font-weight: 750 !important;
+  letter-spacing: .15px !important;
+  white-space: nowrap !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-fullname-row .registration-text-wrap,
+html body.registration-page-body .registration-page-form.registration-area .registration-nickname-field .registration-text-wrap {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  width: 100% !important;
+  height: 47px !important;
+  min-height: 47px !important;
+  flex: 0 0 47px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+  border: 1px solid #d7e3e6 !important;
+  background: #fbfdfd !important;
+  box-shadow: inset 0 1px 2px rgba(12, 44, 52, .025) !important;
+  transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-nickname-field .registration-text-wrap,
+html body.registration-page-body .registration-page-form.registration-area .registration-gender-control .registration-choice-row.gender-logo-row {
+  height: 47px !important;
+  min-height: 47px !important;
+  flex: 0 0 47px !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-fullname-row .registration-text-wrap:focus-within,
+html body.registration-page-body .registration-page-form.registration-area .registration-nickname-field .registration-text-wrap:focus-within {
+  border-color: #13a99e !important;
+  background: #fff !important;
+  box-shadow: 0 0 0 3px rgba(19, 169, 158, .12) !important;
+}
+html body.registration-page-body .registration-page-form.registration-area #registerFullname,
+html body.registration-page-body .registration-page-form.registration-area #registerNickname {
+  display: block !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 8px 0 12px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #173943 !important;
+  font-family: inherit !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+  letter-spacing: .05px !important;
+  caret-color: #078b83 !important;
+  box-sizing: border-box !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+}
+html body.registration-page-body .registration-page-form.registration-area #registerFullname::placeholder,
+html body.registration-page-body .registration-page-form.registration-area #registerNickname::placeholder {
+  color: #8b9ba2 !important;
+  opacity: 1 !important;
+  font-family: inherit !important;
+  font-size: 12.5px !important;
+  font-weight: 450 !important;
+  letter-spacing: 0 !important;
+  line-height: normal !important;
+  text-align: left !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap .registration-enye-btn {
+  display: flex !important;
+  flex: 0 0 36px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  align-self: stretch !important;
+  width: 36px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-left: 1px solid #e5eeee !important;
+  border-radius: 0 !important;
+  background: #f3f9f9 !important;
+  color: #078b83 !important;
+  font-family: inherit !important;
+  font-size: 13px !important;
+  font-weight: 850 !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  transition: background-color .15s ease, color .15s ease !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap .registration-enye-btn:hover,
+html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap .registration-enye-btn:focus-visible {
+  color: #056a66 !important;
+  outline: none !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-gender-control .gender-choice {
+  border-radius: 10px !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-category-save-row {
+  margin-top: 2px !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-skill-buttons {
+  gap: 6px !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-category-save-row .registration-skill-btn {
+  border-radius: 9px !important;
+  font-weight: 850 !important;
+  transition: border-color .15s ease, background-color .15s ease, color .15s ease !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-category-save-row .register-save-btn {
+  min-height: 49px !important;
+  font-size: 13px !important;
+  font-weight: 850 !important;
+  letter-spacing: .05px !important;
+  box-shadow: 0 5px 12px rgba(8, 139, 131, .14) !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .register-save-btn:focus-visible,
+html body.registration-page-body .registration-page-form.registration-area .gender-choice:focus-visible,
+html body.registration-page-body .registration-page-form.registration-area .registration-skill-btn:focus-visible {
+  outline: 2px solid rgba(8, 139, 131, .6) !important;
+  outline-offset: 2px !important;
+}
+@media (max-width: 760px), (pointer: coarse), (any-pointer: coarse) {html body.registration-page-body .registration-page-form.registration-area #registerFullname,
+  html body.registration-page-body .registration-page-form.registration-area #registerNickname {
+    font-size: 16px !important;
+  }
+html body.registration-page-body .registration-page-form.registration-area #registerFullname::placeholder,
+  html body.registration-page-body .registration-page-form.registration-area #registerNickname::placeholder {
+    font-size: clamp(11px, 3.3vw, 12.5px) !important;
+  }
+html body.registration-page-body .registration-page-form.registration-area .registration-category-save-row .registration-skill-btn {
+    min-height: 42px !important;
+    height: 42px !important;
+  }
+html body.registration-page-body .registration-page-form.registration-area .registration-category-save-row .register-save-btn {
+    min-height: 50px !important;
+    padding: 13px 15px !important;
+    font-size: 13px !important;
+  }}
+@media (max-width: 560px) {html body.registration-page-body .registration-page-shell {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+html body.registration-page-body .registration-page-panel {
+    border-radius: 16px !important;
+  }
+html body.registration-page-body .registration-page-form.registration-area {
+    padding: 18px 13px 20px !important;
+  }
+html body.registration-page-body .registration-page-form.registration-area .registration-head {
+    margin-bottom: 17px !important;
+  }
+html body.registration-page-body .registration-page-form.registration-area .registration-fullname-row {
+    margin-bottom: 17px !important;
+  }
+html body.registration-page-body .registration-page-form.registration-area .registration-nickname-gender-row {
+    grid-template-columns: minmax(0, 1fr) minmax(88px, 104px) !important;
+    column-gap: 10px !important;
+    margin-bottom: 20px !important;
+  }
+html body.registration-page-body .registration-page-form.registration-area .registration-skill-buttons {
+    gap: 4px !important;
+  }
+html body.registration-page-body .registration-page-form.registration-area .registration-category-save-row {
+    gap: 13px !important;
+  }}
+@media (max-width: 380px) {html body.registration-page-body .registration-page-form.registration-area {
+    padding-right: 11px !important;
+    padding-left: 11px !important;
+  }
+html body.registration-page-body .registration-page-form.registration-area .registration-nickname-gender-row {
+    grid-template-columns: minmax(0, 1fr) 88px !important;
+    column-gap: 7px !important;
+  }
+html body.registration-page-body .registration-page-form.registration-area .registration-field-label,
+  html body.registration-page-body .registration-page-form.registration-area .registration-skill-level-label {
+    font-size: 9px !important;
+  }
+html body.registration-page-body .registration-page-form.registration-area .registration-optional-label {
+    font-size: 7.5px !important;
+  }
+html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap .registration-enye-btn {
+    flex-basis: 32px !important;
+    width: 32px !important;
+  }
+html body.registration-page-body .registration-page-form.registration-area .registration-fullname-row .registration-text-wrap,
+  html body.registration-page-body .registration-page-form.registration-area .registration-nickname-field .registration-text-wrap,
+  html body.registration-page-body .registration-page-form.registration-area .registration-gender-control .registration-choice-row.gender-logo-row {
+    height: 45px !important;
+    min-height: 45px !important;
+    flex-basis: 45px !important;
+  }}
+@media (prefers-reduced-motion: reduce) {html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap,
+  html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap .registration-enye-btn,
+  html body.registration-page-body .registration-page-form.registration-area .registration-category-save-row .registration-skill-btn {
+    transition: none !important;
+  }}
+/* Final registration input typography: typed text starts at the left;
+placeholder stays centered. */
+html body.registration-page-body .registration-page-form.registration-area #registerFullname,
+html body.registration-page-body .registration-page-form.registration-area #registerNickname {
+  font-size: 17px !important;
+  text-indent: 0 !important;
+  direction: ltr !important;
+}
+html body.registration-page-body .registration-page-form.registration-area #registerFullname::placeholder,
+html body.registration-page-body .registration-page-form.registration-area #registerNickname::placeholder,
+html body.registration-page-body .registration-page-form.registration-area #registerFullname::-webkit-input-placeholder,
+html body.registration-page-body .registration-page-form.registration-area #registerNickname::-webkit-input-placeholder,
+html body.registration-page-body .registration-page-form.registration-area #registerFullname::-ms-input-placeholder,
+html body.registration-page-body .registration-page-form.registration-area #registerNickname::-ms-input-placeholder {
+  font-size: 13px !important;
+  text-indent: 0 !important;
+}
+/* Final gender choice sizing: keep both the row and its buttons aligned with the Nickname field. */
+html body.registration-page-body .registration-page-form.registration-area .registration-gender-control .registration-choice-row.gender-logo-row {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+  gap: 5px !important;
+  width: 100% !important;
+  height: 47px !important;
+  min-height: 47px !important;
+  max-height: 47px !important;
+  flex: 0 0 47px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-gender-control .registration-choice-row.gender-logo-row > .gender-choice {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  height: 47px !important;
+  min-height: 47px !important;
+  max-height: 47px !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+@media (max-width: 380px) {html body.registration-page-body .registration-page-form.registration-area .registration-gender-control .registration-choice-row.gender-logo-row {
+    height: 45px !important;
+    min-height: 45px !important;
+    max-height: 45px !important;
+    flex-basis: 45px !important;
+  }
+html body.registration-page-body .registration-page-form.registration-area .registration-gender-control .registration-choice-row.gender-logo-row > .gender-choice {
+    height: 45px !important;
+    min-height: 45px !important;
+    max-height: 45px !important;
+  }}
+/* FINAL REGISTRATION PAGE UPDATE — compact mobile-style form on desktop and iPad.
+   Keep the intro aligned to the same centered column and leave the rest of the app untouched. */
+html body.registration-page-body .registration-page-shell {
+  margin-inline: auto !important;
+}
+html body.registration-page-body .registration-page-panel {
+  width: min(460px, 100%) !important;
+  margin-inline: auto !important;
+  box-sizing: border-box !important;
+}
+/* Remove the divider beside the Ñ helper;
+match the seamless queueing.html textbox. */
+html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap .registration-enye-btn {
+  border: 0 !important;
+  border-left: 0 !important;
+  background: transparent !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap .registration-enye-btn:hover,
+html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap .registration-enye-btn:focus-visible {
+  background: #e6f7f5 !important;
+}
+/* Mobile and touch layouts: shorten text fields, gender buttons, and skill-level buttons. */
+@media (max-width: 760px), (pointer: coarse), (any-pointer: coarse) {
+  html body.registration-page-body .registration-page-form.registration-area .registration-fullname-row .registration-text-wrap,
+  html body.registration-page-body .registration-page-form.registration-area .registration-nickname-field .registration-text-wrap {
+    height: 39px !important;
+    min-height: 39px !important;
+    max-height: 39px !important;
+    flex-basis: 39px !important;
+  }
+  html body.registration-page-body .registration-page-form.registration-area .registration-gender-control .registration-choice-row.gender-logo-row,
+  html body.registration-page-body .registration-page-form.registration-area .registration-gender-control .registration-choice-row.gender-logo-row > .gender-choice {
+    height: 39px !important;
+    min-height: 39px !important;
+    max-height: 39px !important;
+    flex-basis: 39px !important;
+  }
+  html body.registration-page-body .registration-page-form.registration-area .registration-category-save-row .registration-skill-btn {
+    height: 36px !important;
+    min-height: 36px !important;
+    max-height: 36px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    line-height: 1 !important;
+  }
+}
+/* FINAL REGISTRATION FINISHING PASS — invisible scrollbar, compact controls on every
+   device, neutral Ñ helper interactions, and the shared login/session background. */
+html#scrollbar-theme-override,
+html#scrollbar-theme-override body,
+html body.registration-page-body,
+html body.registration-page-body * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+html#scrollbar-theme-override::-webkit-scrollbar,
+html#scrollbar-theme-override body::-webkit-scrollbar,
+html body.registration-page-body::-webkit-scrollbar,
+html body.registration-page-body *::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+html#scrollbar-theme-override,
+html body.registration-page-body {
+  background: radial-gradient(ellipse at 50% 0%, rgba(13, 59, 38, .42) 0%, rgba(13, 59, 38, 0) 48%), #0f172a !important;
+}
+html body.registration-page-body {
+}
+html body.registration-page-body .registration-page-intro h1 {
+  color: #f3f8fa !important;
+}
+html body.registration-page-body .registration-page-intro p {
+  color: #b3c3ca !important;
+}
+html body.registration-page-body .page-footer span:first-child {
+  color: #b9cbd0 !important;
+}
+html body.registration-page-body .page-footer span:last-child {
+  color: #91a8af !important;
+}
+/* Match the compact mobile dimensions on desktop, iPad and mobile alike. */
+html body.registration-page-body .registration-page-form.registration-area .registration-fullname-row .registration-text-wrap,
+html body.registration-page-body .registration-page-form.registration-area .registration-nickname-field .registration-text-wrap {
+  height: 39px !important;
+  min-height: 39px !important;
+  max-height: 39px !important;
+  flex: 0 0 39px !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-gender-control .registration-choice-row.gender-logo-row,
+html body.registration-page-body .registration-page-form.registration-area .registration-gender-control .registration-choice-row.gender-logo-row > .gender-choice {
+  height: 39px !important;
+  min-height: 39px !important;
+  max-height: 39px !important;
+  flex-basis: 39px !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-category-save-row .registration-skill-btn {
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  line-height: 1 !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-category-save-row .register-save-btn {
+  height: 42px !important;
+  min-height: 42px !important;
+  max-height: 42px !important;
+  padding: 0 12px !important;
+  line-height: 1.15 !important;
+  box-sizing: border-box !important;
+}
+/* Keep input text and placeholder vertically centered without shifting the typed text. */
+html body.registration-page-body .registration-page-form.registration-area #registerFullname,
+html body.registration-page-body .registration-page-form.registration-area #registerNickname {
+  padding-bottom: 2px !important;
+}
+html body.registration-page-body .registration-page-form.registration-area #registerFullname::placeholder,
+html body.registration-page-body .registration-page-form.registration-area #registerNickname::placeholder,
+html body.registration-page-body .registration-page-form.registration-area #registerFullname::-webkit-input-placeholder,
+html body.registration-page-body .registration-page-form.registration-area #registerNickname::-webkit-input-placeholder,
+html body.registration-page-body .registration-page-form.registration-area #registerFullname::-ms-input-placeholder,
+html body.registration-page-body .registration-page-form.registration-area #registerNickname::-ms-input-placeholder {
+  line-height: normal !important;
+  vertical-align: middle !important;
+}
+/* The Ñ helper remains clickable for inserting Ñ, but has no hover/active/tap effect. */
+html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap .registration-enye-btn,
+html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap .registration-enye-btn:hover,
+html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap .registration-enye-btn:active,
+html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap .registration-enye-btn:focus,
+html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap .registration-enye-btn:focus-visible {
+  border-left: 0 !important;
+  outline: 0 !important;
+  transition: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+/* Registration layout finish: floating brand and form items, with a quiet footer status. */
+html body.registration-page-body {
+  display: flex !important;
+  min-height: 100vh !important;
+  min-height: 100dvh !important;
+  flex-direction: column !important;
+  background: radial-gradient(ellipse at 50% 0%, rgba(13, 59, 38, .42) 0%, rgba(13, 59, 38, 0) 48%), #0f172a !important;
+  color: #f3f8fa !important;
+  font-family: 'DM Sans', Arial, sans-serif !important;
+}
+html body.registration-page-body .registration-page-shell {
+  padding: 22px clamp(12px, 3vw, 18px) 20px !important;
+  flex: 1 0 auto !important;
+}
+/* Brand sits in the page flow immediately before the registration intro. */
+html body.registration-page-body .registration-brand {
+  position: static !important;
+  margin: 0 auto 22px !important;
+  overflow: visible !important;
+  transform: none !important;
+}
+html body.registration-page-body .registration-brand > .brand-mark {
+  display: block !important;
+  width: 39px !important;
+  height: 39px !important;
+  min-width: 39px !important;
+  min-height: 39px !important;
+  flex: 0 0 39px !important;
+  object-fit: contain !important;
+}
+html body.registration-page-body .registration-brand .brand-words {
+  display: flex !important;
+  min-width: 0 !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  gap: 1px !important;
+  color: #eefafa !important;
+  font-family: 'DM Sans', Arial, sans-serif !important;
+  white-space: nowrap !important;
+}
+html body.registration-page-body .registration-brand .brand-words > b {
+}
+html body.registration-page-body .registration-brand .brand-words > b > strong {
+  color: #27d3c5 !important;
+  font-weight: 900 !important;
+}
+html body.registration-page-body .registration-brand .brand-words > small {
+}
+/* Make the panel itself disappear so only its content and individual controls float. */
+html body.registration-page-body .registration-page-panel {
+  width: 100% !important;
+  max-width: 460px !important;
+}
+html body.registration-page-body .registration-page-panel-heading {
+}
+html body.registration-page-body .registration-page-panel-heading h2 {
+}
+html body.registration-page-body .registration-page-panel-heading p {
+}
+html body.registration-page-body .registration-page-footnote {
+  margin: 10px 0 0 !important;
+  padding-top: 8px !important;
+  border-top: 0 !important;
+}
+html body.registration-page-body .registration-page-footnote span {
+  color: #27d3c5 !important;
+}
+/* Keep labels readable against the dark, panel-free page background. */
+html body.registration-page-body .registration-page-form .registration-head h3 {
+  color: #eefafa !important;
+}
+html body.registration-page-body .registration-page-form .registration-head small {
+  color: #91a8af !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-field-label,
+html body.registration-page-body .registration-page-form.registration-area .registration-skill-level-label {
+  color: #8daeb6 !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-optional-label {
+  color: #91a8af !important;
+}
+/* Typed values use normal form typography instead of oversized display text. */
+html body.registration-page-body .registration-page-form.registration-area #registerFullname,
+html body.registration-page-body .registration-page-form.registration-area #registerNickname {
+  font-family: 'DM Sans', Arial, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  letter-spacing: normal !important;
+  line-height: normal !important;
+  text-align: left !important;
+  text-transform: none !important;
+  -webkit-text-size-adjust: 100% !important;
+}
+html body.registration-page-body .registration-page-form.registration-area #registerFullname::placeholder,
+html body.registration-page-body .registration-page-form.registration-area #registerNickname::placeholder,
+html body.registration-page-body .registration-page-form.registration-area #registerFullname::-webkit-input-placeholder,
+html body.registration-page-body .registration-page-form.registration-area #registerNickname::-webkit-input-placeholder,
+html body.registration-page-body .registration-page-form.registration-area #registerFullname::-ms-input-placeholder,
+html body.registration-page-body .registration-page-form.registration-area #registerNickname::-ms-input-placeholder {
+  font-family: 'DM Sans', Arial, sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  letter-spacing: normal !important;
+  text-align: center !important;
+}
+/* Connection status is now a simple text indicator directly above the footer. */
+html body.registration-page-body #registrationConnectionStatus.registration-connection-footer {
+  position: static !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 22px auto 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #91a8af !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
+  white-space: nowrap !important;
+}
+html body.registration-page-body #registrationConnectionStatus.registration-connection-footer i {
+  position: relative !important;
+  display: inline-block !important;
+  width: 6px !important;
+  height: 6px !important;
+  min-width: 6px !important;
+  min-height: 6px !important;
+  max-width: 6px !important;
+  max-height: 6px !important;
+  flex: 0 0 6px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: #ffb04e !important;
+  box-shadow: none !important;
+  animation: liveDotColorShift20261022 1.55s ease-in-out infinite !important;
+}
+html body.registration-page-body #registrationConnectionStatus.registration-connection-footer.connected i {
+  background: #37d6a1 !important;
+}
+html body.registration-page-body #registrationConnectionStatus.registration-connection-footer.local i {
+  background: #ffb04e !important;
+}
+html body.registration-page-body #registrationConnectionStatus.registration-connection-footer i::after {
+  content: none !important;
+  display: none !important;
+}
+html body.registration-page-body .page-footer {
+  margin-top: 12px !important;
+}
+@media (max-width: 520px) {html body.registration-page-body .registration-brand {
+    margin-bottom: 20px !important;
+  }
+html body.registration-page-body .registration-brand > .brand-mark {
+  }
+html body.registration-page-body .registration-brand .brand-words > b {
+  }
+html body.registration-page-body .registration-brand .brand-words > small {
+  }
+html body.registration-page-body .registration-page-shell {
+    padding: 18px 12px 18px !important;
+  }}
+@media (max-width: 360px) {html body.registration-page-body .registration-brand {
+  }
+html body.registration-page-body .registration-brand > .brand-mark {
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px !important;
+    min-height: 30px !important;
+    flex-basis: 30px !important;
+  }
+html body.registration-page-body .registration-brand .brand-words > b {
+  }
+html body.registration-page-body .registration-brand .brand-words > small {
+  }}
+/* FINAL FIX — the form itself is transparent;
+only its controls have surfaces,
+   matching the floating-control layout on index.html. */
+html body.registration-page-body .registration-page-intro {
+  width: 100% !important;
+  max-width: 460px !important;
+  margin: 0 auto 25px !important;
+}
+html body.registration-page-body .registration-page-intro h1 {
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+html body.registration-page-body .registration-page-intro p {
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+html body.registration-page-body .registration-page-panel-heading {
+  gap: 10px !important;
+  padding: 0 0 18px !important;
+}
+html body.registration-page-body .registration-page-panel-heading > div {
+  width: 100% !important;
+  min-width: 0 !important;
+  text-align: center !important;
+}
+html body.registration-page-body .registration-page-panel-heading .registration-page-panel-icon {
+  margin: 0 auto !important;
+}
+html body.registration-page-body .registration-page-panel-heading h2,
+html body.registration-page-body .registration-page-panel-heading p {
+  width: 100% !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  text-align: center !important;
+}
+/* Remove the leftover white card from registration-area / registration-page-form. */
+html body.registration-page-body .registration-page-form.registration-area,
+html body.registration-page-body #registrationArea.registration-area {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  overflow: visible !important;
+  outline: 0 !important;
+  backdrop-filter: none !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-head {
+  margin: 0 0 15px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+/* Individual textboxes float as their own pale surfaces, like sign-in inputs. */
+html body.registration-page-body .registration-page-form.registration-area .registration-fullname-row .registration-text-wrap,
+html body.registration-page-body .registration-page-form.registration-area .registration-nickname-field .registration-text-wrap {
+  overflow: hidden !important;
+  border: 1px solid transparent !important;
+  border-radius: 11px !important;
+  background: #e7efff !important;
+  box-shadow: none !important;
+  transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-fullname-row .registration-text-wrap:focus-within,
+html body.registration-page-body .registration-page-form.registration-area .registration-nickname-field .registration-text-wrap:focus-within {
+  border-color: #03d2ba !important;
+  background: #f0f5ff !important;
+  box-shadow: 0 0 0 3px rgba(0, 203, 178, .2) !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-fullname-row .registration-text-wrap > input,
+html body.registration-page-body .registration-page-form.registration-area .registration-nickname-field .registration-text-wrap > input {
+  border: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  color: #091e2d !important;
+  box-shadow: none !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-fullname-row .registration-text-wrap > input::placeholder,
+html body.registration-page-body .registration-page-form.registration-area .registration-nickname-field .registration-text-wrap > input::placeholder,
+html body.registration-page-body .registration-page-form.registration-area .registration-fullname-row .registration-text-wrap > input::-webkit-input-placeholder,
+html body.registration-page-body .registration-page-form.registration-area .registration-nickname-field .registration-text-wrap > input::-webkit-input-placeholder {
+  color: #718594 !important;
+  opacity: 1 !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap .registration-enye-btn,
+html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap .registration-enye-btn:hover,
+html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap .registration-enye-btn:active,
+html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap .registration-enye-btn:focus,
+html body.registration-page-body .registration-page-form.registration-area .registration-text-wrap .registration-enye-btn:focus-visible {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #078b83 !important;
+  outline: none !important;
+}
+@media (max-width: 600px) {html body.registration-page-body .registration-page-intro {
+    margin-bottom: 20px !important;
+  }
+html body.registration-page-body .registration-page-panel-heading {
+    padding-bottom: 16px !important;
+  }}
+/* Final layout sync: registration controls use the same 340px content width as index.html. */
+html body.registration-page-body .registration-page-shell {
+}
+html body.registration-page-body .registration-topbar {
+  margin: 0 0 20px !important;
+}
+html body.registration-page-body .registration-brand {
+}
+html body.registration-page-body .registration-brand .brand-words > b {
+}
+html body.registration-page-body .registration-brand .brand-words > small {
+}
+/* Keep the intro, details heading, form items, notices and footnote aligned to login-form-panel. */
+html body.registration-page-body .registration-page-intro {
+  display: block !important;
+  width: min(100%, 340px) !important;
+  margin: 0 auto 24px !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html body.registration-page-body .registration-page-intro h1 {
+  font-family: 'Manrope', 'DM Sans', Arial, sans-serif !important;
+  overflow-wrap: normal !important;
+}
+html body.registration-page-body .registration-page-intro p {
+  color: #3197a7 !important;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  line-height: 1.5 !important;
+}
+html body.registration-page-body .registration-page-icon-float {
+  margin: 0 auto 16px !important;
+  border-radius: 0 !important;
+  color: inherit !important;
+}
+html body.registration-page-body .registration-page-icon-float img {
+  display: block !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  border-radius: 0 !important;
+  filter: drop-shadow(0 3px 8px rgba(0, 203, 178, .14)) !important;
+}
+html body.registration-page-body .registration-page-panel {
+  display: block !important;
+  width: min(100%, 340px) !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html body.registration-page-body .registration-page-panel-heading {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  margin: 0 auto !important;
+  padding: 0 0 16px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-align: center !important;
+}
+html body.registration-page-body .registration-page-panel-heading h2 {
+  width: 100% !important;
+  margin: 0 auto !important;
+  color: #edf8fa !important;
+  font-size: 16px !important;
+  line-height: 1.3 !important;
+  text-align: center !important;
+}
+html body.registration-page-body .registration-page-panel-heading p {
+  width: 100% !important;
+  margin: 5px auto 0 !important;
+  color: #91a8af !important;
+  font-size: 11px !important;
+  line-height: 1.45 !important;
+  text-align: center !important;
+}
+html body.registration-page-body .registration-page-form.registration-area,
+html body.registration-page-body #registrationArea.registration-area,
+html body.registration-page-body .registration-page-footnote {
+  width: 100% !important;
+  max-width: 340px !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+html body.registration-page-body .registration-page-form.registration-area,
+html body.registration-page-body #registrationArea.registration-area {
+  display: block !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html body.registration-page-body .registration-page-form .registration-head {
+  margin: 0 0 15px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html body.registration-page-body .registration-page-form .registration-category-save-row {
+  display: flex !important;
+  width: 100% !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 12px !important;
+  margin: 0 !important;
+}
+html body.registration-page-body .registration-page-form .registration-skill-control,
+html body.registration-page-body .registration-page-form .registration-skill-buttons {
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+html body.registration-page-body .registration-page-footnote {
+  align-items: flex-start !important;
+}
+/* Match register-save-btn to the 44px loginSubmit button in index.html. */
+html body.registration-page-body .registration-page-form.registration-area .registration-category-save-row .register-save-btn {
+  display: flex !important;
+  width: 100% !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  flex: 0 0 44px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+  padding: 0 18px !important;
+  border: 0 !important;
+  border-radius: 11px !important;
+  background: #00c9a9 !important;
+  box-shadow: 0 7px 15px rgba(0, 201, 169, .13) !important;
+  color: #082b36 !important;
+  font-family: 'DM Sans', Arial, sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  line-height: 1.2 !important;
+  text-align: center !important;
+  text-decoration: none !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  transform: none !important;
+  transition: background-color .16s ease, box-shadow .16s ease, color .16s ease !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-category-save-row .register-save-btn:hover:not(:disabled) {
+  background: #10d6b6 !important;
+  box-shadow: 0 7px 16px rgba(0, 201, 169, .2) !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-category-save-row .register-save-btn:active:not(:disabled) {
+  background: #00b99c !important;
+  box-shadow: 0 3px 8px rgba(0, 201, 169, .16) !important;
+  filter: none !important;
+  transform: none !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-category-save-row .register-save-btn:focus-visible {
+  outline: 2px solid rgba(0, 221, 201, .75) !important;
+  outline-offset: 3px !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-category-save-row .register-save-btn:disabled {
+  background: #00c9a9 !important;
+  border: 0 !important;
+  color: #082b36 !important;
+  opacity: .62 !important;
+  cursor: not-allowed !important;
+  box-shadow: none !important;
+  filter: none !important;
+  transform: none !important;
+}
+@media (max-width: 520px) {html body.registration-page-body .registration-page-shell {
+  }
+html body.registration-page-body .registration-topbar {
+    margin-bottom: 20px !important;
+  }
+html body.registration-page-body .registration-brand {
+  }
+html body.registration-page-body .registration-brand > .brand-mark {
+  }
+html body.registration-page-body .registration-brand .brand-words > b {
+  }
+html body.registration-page-body .registration-brand .brand-words > small {
+  }
+html body.registration-page-body .registration-page-intro {
+    margin-bottom: 22px !important;
+  }}
+@media (max-width: 380px) {html body.registration-page-body .registration-brand > .brand-mark {
+  }
+html body.registration-page-body .registration-brand {
+    gap: 8px !important;
+  }}
+/* FINAL REGISTRATION ALIGNMENT — mirror the index.html sign-in brand and heading. */
+html body.registration-page-body .registration-topbar {
+  position: relative !important;
+  margin: 0 0 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html body.registration-page-body .registration-brand {
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  display: flex !important;
+  width: max-content !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #eefafa !important;
+  font-family: 'DM Sans', Arial, sans-serif !important;
+  white-space: nowrap !important;
+  transform: translate(-50%, -50%) !important;
+}
+html body.registration-page-body .registration-brand .brand-words > b {
+  display: block !important;
+  margin: 0 !important;
+  color: #eefafa !important;
+  font-family: 'DM Sans', Arial, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 950 !important;
+  letter-spacing: .7px !important;
+  line-height: 1.2 !important;
+}
+html body.registration-page-body .registration-brand .brand-words > small {
+  text-align: center !important;
+}
+/* Place the standalone P mark in the same position and size as index.html's login avatar. */
+html body.registration-page-body .registration-page-icon-float {
+  margin: 0 auto 18px !important;
+  outline: 0 !important;
+}
+/* The intro heading matches index.html's #loginTitle / .login-heading h1 typography. */
+/* The page uses the intro title instead of the removed panel heading. */
+html body.registration-page-body .registration-page-panel-heading,
+html body.registration-page-body .registration-page-form .registration-head {
+  display: none !important;
+}
+html body.registration-page-body .registration-page-footnote {
+  display: block !important;
+  width: min(100%, 340px) !important;
+  max-width: 340px !important;
+  margin: 12px auto 0 !important;
+  padding: 8px 0 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #91a8af !important;
+  text-align: center !important;
+}
+html body.registration-page-body .registration-page-footnote > span {
+  display: inline-block !important;
+  margin: 0 5px 0 0 !important;
+  color: #109e95 !important;
+  font-size: 15px !important;
+  line-height: 1 !important;
+  vertical-align: -1px !important;
+}
+@media (max-width: 520px) {html body.registration-page-body .registration-topbar {
+  }
+html body.registration-page-body .registration-brand {
+    max-width: 100% !important;
+  }
+html body.registration-page-body .registration-brand > .brand-mark {
+  }
+html body.registration-page-body .registration-brand .brand-words > b {
+  }
+html body.registration-page-body .registration-brand .brand-words > small {
+  }}
+@media (max-width: 380px) {html body.registration-page-body .registration-brand > .brand-mark {
+  }}
+@media (max-width: 360px) {html body.registration-page-body .registration-brand {
+    gap: 6px !important;
+  }
+html body.registration-page-body .registration-brand .brand-words > b {
+    font-size: 10px !important;
+  }
+html body.registration-page-body .registration-brand .brand-words > small {
+  }}
+/* FINAL BRAND + VERTICAL SPACING SYNC — mirror the exact lockup and form start in index.html. */
+html body.registration-page-body .registration-page-shell {
+  display: flex !important;
+  width: min(500px, 100%) !important;
+  max-width: 500px !important;
+  min-height: 100dvh !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  margin: 0 auto !important;
+  padding: 8px clamp(18px, 3.2vw, 30px) 20px !important;
+  box-sizing: border-box !important;
+}
+html body.registration-page-body .registration-topbar {
+  display: flex !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 50px !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+/* These are the same text metrics as login.css's .brand-words small. */
+html body.registration-page-body .registration-brand .brand-words > small {
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  color: #95c4c7 !important;
+  font-family: 'DM Sans', Arial, sans-serif !important;
+  font-size: 8px !important;
+  font-weight: 900 !important;
+  letter-spacing: 4px !important;
+  line-height: 1.2 !important;
+  text-align: left !important;
+  white-space: nowrap !important;
+}
+/* Start the entire registration stack where the sign-in form begins, well below the brand. */
+html body.registration-page-body .registration-page-icon-float {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin: clamp(66px, 13vh, 110px) auto 18px !important;
+  padding: 0 !important;
+  border-radius: 16px !important;
+}
+html body.registration-page-body .registration-page-intro {
+  width: min(340px, 100%) !important;
+  max-width: 340px !important;
+  margin: 0 auto 29px !important;
+  padding: 0 !important;
+  text-align: center !important;
+}
+html body.registration-page-body .registration-page-intro h1 {
+  width: 100% !important;
+  margin: 0 0 8px !important;
+  color: #fff !important;
+  font-family: 'Manrope', sans-serif !important;
+  font-size: clamp(22px, 6vw, 24px) !important;
+  font-weight: 800 !important;
+  letter-spacing: -.035em !important;
+  line-height: 1.22 !important;
+  text-align: center !important;
+}
+html body.registration-page-body .registration-page-intro p {
+  width: 100% !important;
+  max-width: 340px !important;
+  margin: 0 auto !important;
+  text-align: center !important;
+}
+html body.registration-page-body .registration-page-panel {
+  width: min(340px, 100%) !important;
+  max-width: 340px !important;
+  margin: 0 auto !important;
+  align-self: center !important;
+}
+html body.registration-page-body #registrationConnectionStatus.registration-connection-footer {
+  width: min(340px, 100%) !important;
+  max-width: 340px !important;
+  margin: 14px auto 0 !important;
+  align-self: center !important;
+  text-align: center !important;
+}
+html body.registration-page-body .page-footer {
+  width: min(340px, 100%) !important;
+  max-width: 340px !important;
+  margin: 24px auto 10px !important;
+  align-self: center !important;
+  text-align: center !important;
+}
+@media (max-width: 520px) {html body.registration-page-body .registration-page-shell {
+    padding: 8px 14px 18px !important;
+  }
+html body.registration-page-body .registration-topbar {
+    min-height: 46px !important;
+  }
+html body.registration-page-body .registration-brand {
+    gap: 8px !important;
+  }
+html body.registration-page-body .registration-brand > .brand-mark {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+    flex-basis: 32px !important;
+  }
+html body.registration-page-body .registration-brand .brand-words > b {
+    font-size: 11px !important;
+  }
+html body.registration-page-body .registration-brand .brand-words > small {
+    font-size: 7px !important;
+    letter-spacing: 3px !important;
+  }
+html body.registration-page-body .registration-page-icon-float {
+    margin-top: clamp(58px, 13vh, 110px) !important;
+  }}
+@media (max-width: 380px) {html body.registration-page-body .registration-brand > .brand-mark {
+    width: 25px !important;
+    height: 25px !important;
+    min-width: 25px !important;
+    min-height: 25px !important;
+    flex-basis: 25px !important;
+  }}
+@media (max-width: 360px) {html body.registration-page-body .registration-brand .brand-words > small {
+    letter-spacing: 2.5px !important;
+  }
+html body.registration-page-body .registration-page-icon-float {
+    margin-top: clamp(48px, 10.5vh, 82px) !important;
+  }}
+@media (max-height: 680px) {html body.registration-page-body .registration-page-icon-float {
+    margin-top: clamp(36px, 8vh, 62px) !important;
+  }
+html body.registration-page-body .registration-page-intro {
+    margin-bottom: 18px !important;
+  }}
+/* Registration floating form icon: use its own checklist artwork and match the sign-in registration-panel top spacing. */
+html body.registration-page-body .registration-page-icon-float {
+  margin: clamp(10px, 2vh, 24px) auto 18px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html body.registration-page-body .registration-page-icon-float img {
+  object-fit: contain !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+/* DUPR ID + self-rating fields beneath Skill Level on Registration.html only. */
+html body.registration-page-body .registration-page-form.registration-area .registration-extra-fields {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 13px 0 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-extra-field {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-extra-field .registration-field-label {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 0 7px !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-extra-input-wrap {
+  display: flex !important;
+  align-items: center !important;
+  width: 100% !important;
+  height: 39px !important;
+  min-height: 39px !important;
+  max-height: 39px !important;
+  flex: 0 0 39px !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  border: 1px solid #d7e3e6 !important;
+  border-radius: 11px !important;
+  background: #fbfdfd !important;
+  box-shadow: inset 0 1px 2px rgba(12, 44, 52, .025) !important;
+  transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-extra-input-wrap:focus-within {
+  border-color: #13a99e !important;
+  background: #fff !important;
+  box-shadow: 0 0 0 3px rgba(19, 169, 158, .12) !important;
+}
+html body.registration-page-body .registration-page-form.registration-area #registerDuprId,
+html body.registration-page-body .registration-page-form.registration-area #registerSelfRating {
+  display: block !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 10px 0 12px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #173943 !important;
+  font-family: 'DM Sans', Arial, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  line-height: normal !important;
+  letter-spacing: normal !important;
+  text-align: left !important;
+  text-indent: 0 !important;
+  caret-color: #078b83 !important;
+  box-sizing: border-box !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+html body.registration-page-body .registration-page-form.registration-area #registerDuprId::placeholder,
+html body.registration-page-body .registration-page-form.registration-area #registerSelfRating::placeholder {
+  color: #8b9ba2 !important;
+  opacity: 1 !important;
+  font-family: 'DM Sans', Arial, sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  letter-spacing: normal !important;
+  line-height: normal !important;
+  text-align: left !important;
+}
+@media (max-width: 340px) {html body.registration-page-body .registration-page-form.registration-area .registration-extra-fields {
+    gap: 7px !important;
+  }
+html body.registration-page-body .registration-page-form.registration-area #registerDuprId,
+  html body.registration-page-body .registration-page-form.registration-area #registerSelfRating {
+    padding-left: 8px !important;
+    padding-right: 6px !important;
+  }}
+/* Keep both registration duplicate notices aligned and centered identically. */
+html body.registration-page-body .registration-page-form.registration-area #registrationDuprDuplicateMessage,
+html body.registration-page-body .registration-page-form.registration-area #registrationDuplicateMessage {
+  width: 100% !important;
+  max-width: 100% !important;
+  align-self: stretch !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  text-align: center !important;
+  box-sizing: border-box !important;
+}
+/* Organizer-scoped registration: the DUPR-only inputs are genuinely hidden for non-DUPR sessions. */
+html body.registration-page-body .registration-page-form.registration-area .registration-extra-fields[hidden] {
+  display: none !important;
+}
+html body.registration-page-body .registration-link-notice {
+  width: min(760px, 100%);
+  box-sizing: border-box;
+  margin: 0 auto 20px;
+  padding: 15px 17px;
+  border: 1px solid #e3c8aa;
+  border-radius: 13px;
+  background: #fff8f0;
+  color: #78502b;
+  font-size: 13px;
+  line-height: 1.55;
+  font-weight: 700;
+}
+html body.registration-page-body .registration-link-notice[hidden] {
+  display: none !important;
+}
+
+/* Swipeable profile-avatar picker (registration page only). */
+html body.registration-page-body .registration-avatar-picker {
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 17px;
+  padding: 0;
+  box-sizing: border-box;
+}
+html body.registration-page-body .registration-avatar-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 7px;
+}
+html body.registration-page-body .registration-avatar-picker-head .registration-field-label {
+  display: block;
+  margin: 0;
+  color: #50676e;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .075em;
+  line-height: 1.3;
+}
+html body.registration-page-body .registration-avatar-optional {
+  display: inline-block;
+  margin-left: 4px;
+  color: #99a6aa;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .035em;
+}
+html body.registration-page-body .registration-avatar-picker-hint {
+  color: #829399;
+  font-family: 'DM Sans', Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+html body.registration-page-body .registration-avatar-picker-hint span {
+  color: #078b83;
+  font-size: 13px;
+  font-weight: 800;
+  margin-right: 3px;
+}
+html body.registration-page-body .registration-avatar-carousel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 6px 8px 10px;
+  margin: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 12px;
+  scrollbar-width: none !important;
+  scrollbar-color: transparent transparent !important;
+  -ms-overflow-style: none !important;
+  touch-action: pan-x pan-y pinch-zoom;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  box-sizing: border-box;
+}
+html body.registration-page-body .registration-avatar-carousel::-webkit-scrollbar,
+html body.registration-page-body .registration-avatar-carousel::-webkit-scrollbar-track,
+html body.registration-page-body .registration-avatar-carousel::-webkit-scrollbar-thumb,
+html body.registration-page-body .registration-avatar-carousel::-webkit-scrollbar-corner {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+}
+html body.registration-page-body .registration-avatar-carousel.is-dragging {
+  cursor: grabbing;
+  scroll-snap-type: none;
+  scroll-behavior: auto !important;
+  -webkit-user-select: none;
+  user-select: none;
+}
+html body.registration-page-body .registration-area.registration-page-form .registration-avatar-option {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  position: relative;
+  flex: 0 0 62px;
+  width: 62px;
+  min-width: 62px;
+  max-width: 62px;
+  height: 62px;
+  min-height: 62px;
+  margin: 0;
+  padding: 2px;
+  overflow: visible;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  outline: none;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 50, 58, .08);
+  cursor: pointer;
+  scroll-snap-align: center;
+  scroll-snap-stop: normal;
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease, background-color .18s ease;
+  box-sizing: border-box;
+}
+html body.registration-page-body .registration-area.registration-page-form .registration-avatar-option img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+  box-sizing: border-box;
+}
+@media (hover: hover) and (pointer: fine) {
+  html body.registration-page-body .registration-area.registration-page-form .registration-avatar-option:hover {
+    transform: translateY(-2px) scale(1.035);
+    border-color: rgba(7, 139, 131, .38);
+    box-shadow: 0 5px 13px rgba(8, 139, 131, .18);
+  }
+}
+html body.registration-page-body .registration-area.registration-page-form .registration-avatar-option:active {
+  transform: scale(.97);
+}
+html body.registration-page-body .registration-area.registration-page-form .registration-avatar-option.is-selected {
+  border-color: #078b83;
+  background: #e7f8f6;
+  box-shadow: 0 0 0 3px rgba(7, 139, 131, .12), 0 4px 10px rgba(8, 139, 131, .14);
+  transform: translateY(-1px);
+}
+html body.registration-page-body .registration-area.registration-page-form .registration-avatar-option:focus-visible {
+  outline: 3px solid rgba(7, 139, 131, .34);
+  outline-offset: 3px;
+}
+html body.registration-page-body .registration-avatar-selected-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 17px;
+  margin: 0 0 1px 2px;
+  color: #087f77;
+  font-family: 'DM Sans', Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+html body.registration-page-body .registration-avatar-selected-line.is-auto-assigned {
+  color: #87969b;
+  font-weight: 500;
+}
+html body.registration-page-body .registration-avatar-selected-check {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  border-radius: 50%;
+  background: #e1f7f3;
+  color: #078b83;
+  font-size: 10px;
+  font-weight: 900;
+}
+html body.registration-page-body .registration-avatar-selected-line.is-auto-assigned .registration-avatar-selected-check {
+  background: #eef2f3;
+  color: #87969b;
+}
+@media (max-width: 480px) {
+  html body.registration-page-body .registration-avatar-picker { margin-bottom: 15px; }
+  html body.registration-page-body .registration-avatar-carousel { gap: 9px; padding-inline: 6px; scroll-padding-inline: 10px; }
+  html body.registration-page-body .registration-area.registration-page-form .registration-avatar-option {
+    flex-basis: 56px;
+    width: 56px;
+    min-width: 56px;
+    max-width: 56px;
+    height: 56px;
+    min-height: 56px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body.registration-page-body .registration-area.registration-page-form .registration-avatar-option { transition: none; }
+}
+
+
+/* FINAL RESPONSIVE ALIGNMENT — match the exact width of the registration fields.
+   The panel and Full Name textbox are capped at 340px on desktop, iPad, and mobile;
+   using viewport-based negative offsets made the notice too wide on larger screens. */
+html body.registration-page-body .registration-link-notice {
+  display: block;
+  width: min(340px, 100%) !important;
+  max-width: 340px !important;
+  min-width: 0 !important;
+  margin: 0 auto 20px !important;
+  box-sizing: border-box !important;
+  align-self: center !important;
+}
+
+
+/* FINAL TARGETED FIX: hide only the registration avatar carousel's horizontal
+   scrollbar across desktop, iPad, and mobile. Keep horizontal scrolling enabled. */
+html#scrollbar-theme-override body.registration-page-body #registrationAvatarCarousel.registration-avatar-carousel,
+html#scrollbar-theme-override body.registration-page-body .registration-avatar-carousel#registrationAvatarCarousel {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+  scrollbar-color: transparent transparent !important;
+  scrollbar-gutter: auto !important;
+}
+html#scrollbar-theme-override body.registration-page-body #registrationAvatarCarousel.registration-avatar-carousel::-webkit-scrollbar,
+html#scrollbar-theme-override body.registration-page-body #registrationAvatarCarousel.registration-avatar-carousel::-webkit-scrollbar:horizontal,
+html#scrollbar-theme-override body.registration-page-body #registrationAvatarCarousel.registration-avatar-carousel::-webkit-scrollbar-track,
+html#scrollbar-theme-override body.registration-page-body #registrationAvatarCarousel.registration-avatar-carousel::-webkit-scrollbar-thumb,
+html#scrollbar-theme-override body.registration-page-body #registrationAvatarCarousel.registration-avatar-carousel::-webkit-scrollbar-corner {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  max-height: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+}
+
+
+/* Registered Player Cloud name suggestions for the registration page. */
+html body.registration-page-body .registration-page-panel {
+  overflow: visible !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-fullname-row .registration-text-wrap {
+  overflow: visible !important;
+  z-index: 40 !important;
+}
+html body.registration-page-body .registration-page-form.registration-area .registration-fullname-row {
+  position: relative !important;
+  z-index: 40 !important;
+}
+html body.registration-page-body .registration-player-suggestions {
+  position: absolute !important;
+  top: calc(100% + 7px) !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: 120 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 3px !important;
+  max-height: 265px !important;
+  overflow-y: auto !important;
+  padding: 6px !important;
+  border: 1px solid #dce7f0 !important;
+  border-radius: 13px !important;
+  background: #ffffff !important;
+  box-shadow: 0 14px 32px rgba(18, 39, 62, .16) !important;
+}
+html body.registration-page-body .registration-player-suggestions[hidden] {
+  display: none !important;
+}
+html body.registration-page-body .registration-player-suggestion {
+  display: flex !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  padding: 10px 11px !important;
+  border: 0 !important;
+  border-radius: 9px !important;
+  background: transparent !important;
+  color: #132d42 !important;
+  font: inherit !important;
+  text-align: left !important;
+  cursor: pointer !important;
+  transition: background-color .14s ease !important;
+}
+html body.registration-page-body .registration-player-suggestion:hover,
+html body.registration-page-body .registration-player-suggestion:focus-visible {
+  outline: none !important;
+  background: #edf5ff !important;
+}
+html body.registration-page-body .registration-player-suggestion-copy {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 5px !important;
+}
+html body.registration-page-body .registration-player-suggestion-name-line {
+  display: flex !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  align-items: center !important;
+  gap: 6px !important;
+  line-height: 1.3 !important;
+}
+html body.registration-page-body .registration-player-suggestion-name {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  color: #132d42 !important;
+  line-height: 1.35 !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+html body.registration-page-body .registration-player-suggestion-nickname {
+  flex: 0 1 auto !important;
+  overflow: hidden !important;
+  color: #718397 !important;
+  font-weight: 600 !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+html body.registration-page-body .registration-player-suggestion-gender {
+  flex: 0 0 17px !important;
+  width: 17px !important;
+  height: 17px !important;
+  border-radius: 50% !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+}
+html body.registration-page-body .registration-player-suggestion-gender.is-male {
+  color: #2674c8 !important;
+  background: #eaf3ff !important;
+}
+html body.registration-page-body .registration-player-suggestion-gender.is-female {
+  color: #bf5790 !important;
+  background: #fff0f7 !important;
+}
+html body.registration-page-body .registration-player-suggestion-details {
+  display: flex !important;
+  max-width: 100% !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 5px !important;
+  overflow: visible !important;
+}
+html body.registration-page-body .registration-player-suggestion-badge {
+  display: inline-flex !important;
+  min-height: 19px !important;
+  align-items: center !important;
+  padding: 2px 7px !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  font-size: 9px !important;
+  font-weight: 800 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+}
+html body.registration-page-body .registration-player-suggestion-skill {
+  color: #805a0a !important;
+  border-color: #f2dfad !important;
+  background: #fff7df !important;
+}
+html body.registration-page-body .registration-player-suggestion-dupr {
+  color: #176b68 !important;
+  border-color: #bfe5df !important;
+  background: #eaf9f6 !important;
+}
+html body.registration-page-body .registration-player-suggestion-arrow {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border: 1px solid #bfe5df !important;
+  color: #079c91 !important;
+  background: #effbf9 !important;
+}
+
+/* Registered Player Cloud suggestion styling — match queueing.html exactly. */
+html body.registration-page-body .registration-player-suggestions {
+  width: 100% !important;
+  max-height: min(265px, 45dvh) !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+html body.registration-page-body .registration-player-suggestion {
+  min-height: 54px !important;
+  padding: 9px 10px !important;
+  gap: 10px !important;
+  box-sizing: border-box !important;
+}
+html body.registration-page-body .registration-player-suggestion-copy {
+  min-width: 0 !important;
+  gap: 4px !important;
+}
+html body.registration-page-body .registration-player-suggestion-name-line {
+  min-height: 17px !important;
+  flex-wrap: nowrap !important;
+  gap: 5px !important;
+}
+html body.registration-page-body .registration-player-suggestion-name {
+  font-size: 12px !important;
+  font-weight: 800 !important;
+}
+html body.registration-page-body .registration-player-suggestion-nickname {
+  font-size: 11px !important;
+}
+/* Same SVG icon, sizing and gender colors used by the Queue List / Cloud list. */
+html body.registration-page-body .registration-player-suggestion-gender {
+  display: inline-flex !important;
+  flex: 0 0 16px !important;
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px !important;
+  min-height: 16px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin: 0 0 0 2px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  box-shadow: none !important;
+}
+html body.registration-page-body .registration-player-suggestion-gender.is-male { color: #2676b7 !important; }
+html body.registration-page-body .registration-player-suggestion-gender.is-female { color: #c43b7b !important; }
+html body.registration-page-body .registration-player-suggestion-gender svg {
+  display: block !important;
+  width: 14px !important;
+  height: 14px !important;
+  overflow: visible !important;
+}
+/* Registered Player Cloud category colors and dimensions. */
+html body.registration-page-body .registration-player-suggestion-skill {
+  display: inline-flex !important;
+  min-height: 16px !important;
+  height: 16px !important;
+  padding: 0 5px !important;
+  border-radius: 5px !important;
+  font-size: 9px !important;
+  font-weight: 800 !important;
+  line-height: 1.1 !important;
+  box-sizing: border-box !important;
+}
+html body.registration-page-body .registration-player-suggestion-skill.skill-beg { background: #e8f3ff !important; border: 1px solid #bce0fd !important; color: #2b6cb0 !important; }
+html body.registration-page-body .registration-player-suggestion-skill.skill-nov { background: #e0f8f3 !important; border: 1px solid #a2f0df !important; color: #227a68 !important; }
+html body.registration-page-body .registration-player-suggestion-skill.skill-int { background: #fff6d6 !important; border: 1px solid #fce38a !important; color: #9a6700 !important; }
+html body.registration-page-body .registration-player-suggestion-skill.skill-adv { background: #f1eaff !important; border: 1px solid #d9c9f5 !important; color: #7250ad !important; }
+html body.registration-page-body .registration-player-suggestion-skill.skill-exp { background: #ffecef !important; border: 1px solid #f2c8cd !important; color: #c43d4b !important; }
+/* Same blue DUPR badge used in Registered Player Cloud. */
+html body.registration-page-body .registration-player-suggestion-dupr {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 16px !important;
+  min-height: 16px !important;
+  max-height: 16px !important;
+  padding: 0 5px !important;
+  border: 1px solid #bce0fd !important;
+  border-radius: 6px !important;
+  background: #e8f3ff !important;
+  color: #2b6cb0 !important;
+  font-size: 8px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  letter-spacing: .1px !important;
+  white-space: nowrap !important;
+  font-variant-numeric: tabular-nums !important;
+  box-sizing: border-box !important;
+}
+/* Keep the + affordance optically centered at every device scale. */
+html body.registration-page-body .registration-player-suggestion-arrow {
+  display: grid !important;
+  flex: 0 0 25px !important;
+  width: 25px !important;
+  min-width: 25px !important;
+  height: 25px !important;
+  min-height: 25px !important;
+  place-items: center !important;
+  align-self: center !important;
+  margin: 0 !important;
+  padding: 0 0 1px !important;
+  border-radius: 50% !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+  font-size: 19px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  text-align: center !important;
+  box-sizing: border-box !important;
+}
+@media (max-width: 520px) {
+  html body.registration-page-body .registration-player-suggestions {
+    top: calc(100% + 5px) !important;
+    max-height: min(240px, 42dvh) !important;
+    padding: 5px !important;
+    border-radius: 11px !important;
+  }
+  html body.registration-page-body .registration-player-suggestion {
+    min-height: 52px !important;
+    padding: 8px 8px !important;
+    gap: 8px !important;
+  }
+  html body.registration-page-body .registration-player-suggestion-name { font-size: 11px !important; }
+  html body.registration-page-body .registration-player-suggestion-nickname { font-size: 10px !important; }
+  html body.registration-page-body .registration-player-suggestion-details { gap: 4px !important; }
+  html body.registration-page-body .registration-player-suggestion-arrow {
+    flex-basis: 23px !important;
+    width: 23px !important;
+    min-width: 23px !important;
+    height: 23px !important;
+    min-height: 23px !important;
+    font-size: 18px !important;
+  }
+}
+@media (max-width: 360px) {
+  html body.registration-page-body .registration-player-suggestion {
+    padding-inline: 6px !important;
+    gap: 6px !important;
+  }
+  html body.registration-page-body .registration-player-suggestion-gender {
+    margin-left: 0 !important;
+  }
+  html body.registration-page-body .registration-player-suggestion-skill {
+    padding-inline: 4px !important;
+    font-size: 8px !important;
+  }
+  html body.registration-page-body .registration-player-suggestion-dupr {
+    padding-inline: 4px !important;
+    font-size: 8px !important;
+  }
+}
+
+
+/* Final registration suggestion states: gender symbol stays background-free. */
+html body.registration-page-body .registration-player-suggestion-gender,
+html body.registration-page-body .registration-player-suggestion-gender svg.gender-symbol-male,
+html body.registration-page-body svg.gender-symbol.gender-symbol-male {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html body.registration-page-body .registration-player-suggestion-gender svg.gender-symbol-male,
+html body.registration-page-body .registration-player-suggestion-gender svg.gender-symbol-male * {
+  background: transparent !important;
+  background-color: transparent !important;
+  fill: none !important;
+}
+
+/* Keep checked-in cloud players visible in suggestions, but prevent re-check-in. */
+html body.registration-page-body .registration-player-suggestion.is-checked-in,
+html body.registration-page-body .registration-player-suggestion.is-checked-in:hover,
+html body.registration-page-body .registration-player-suggestion.is-checked-in:focus-visible {
+  opacity: .72 !important;
+  cursor: not-allowed !important;
+  background: #f4f7fa !important;
+  outline: none !important;
+}
+html body.registration-page-body .registration-player-suggestion-arrow.is-checked-in {
+  display: grid !important;
+  place-items: center !important;
+  border: 1px solid #cbd5df !important;
+  color: #64748b !important;
+  background: #e8edf2 !important;
+  cursor: not-allowed !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  padding: 0 !important;
+}
+
+/* Final mobile focus-zoom guard: keep every registration text field at Safari's
+   16px minimum on touch/tablet viewports.  The later rule intentionally wins
+   over older narrow-screen typography overrides without changing field layout. */
+@media (max-width: 1024px), (pointer: coarse), (any-pointer: coarse) {
+  html body.registration-page-body .registration-page-form.registration-area #registerFullname,
+  html body.registration-page-body .registration-page-form.registration-area #registerNickname,
+  html body.registration-page-body .registration-page-form.registration-area #registerDuprId,
+  html body.registration-page-body .registration-page-form.registration-area #registerSelfRating {
+    font-size: 16px !important;
+  }
+}
+
+
+/* Keep browser scroll anchoring from shifting the registration form when
+   connection state or cloud data changes during a refresh/reconnect. */
+html body.registration-page-body .registration-page-shell,
+html body.registration-page-body #registrationPagePanel {
+  overflow-anchor: none !important;
+}
+
+
+/* Organizer logo edge light: the mask is generated from the PNG alpha silhouette
+   so the rotating glow follows the logo itself, not the square image box. */
+html body.registration-page-body .registration-page-icon-float {
+  position: relative !important;
+  isolation: isolate !important;
+  overflow: visible !important;
+  width: 82px !important;
+  height: 82px !important;
+  min-width: 82px !important;
+  min-height: 82px !important;
+  flex: 0 0 82px !important;
+  margin-bottom: 8px !important;
+}
+html body.registration-page-body .registration-page-icon-float.has-organizer-edge-mask::before {
+  content: "" !important;
+  position: absolute !important;
+  left: 50% !important;
+  top: 50% !important;
+  width: 82px !important;
+  height: 82px !important;
+  z-index: 2 !important;
+  pointer-events: none !important;
+  transform: translate(-50%, -50%) !important;
+  background: conic-gradient(from var(--registration-organizer-edge-angle, 0deg),
+    transparent 0deg 238deg,
+    rgba(20, 224, 205, .18) 260deg,
+    #19e6d0 286deg,
+    #ffffff 310deg,
+    #d7ff72 330deg,
+    rgba(25, 230, 208, .9) 346deg,
+    transparent 360deg) !important;
+  -webkit-mask-image: var(--registration-organizer-edge-mask) !important;
+  mask-image: var(--registration-organizer-edge-mask) !important;
+  -webkit-mask-repeat: no-repeat !important;
+  mask-repeat: no-repeat !important;
+  -webkit-mask-position: center !important;
+  mask-position: center !important;
+  -webkit-mask-size: contain !important;
+  mask-size: contain !important;
+  -webkit-mask-mode: alpha !important;
+  mask-mode: alpha !important;
+  filter: drop-shadow(0 0 2px rgba(15, 225, 205, .96))
+          drop-shadow(0 0 5px rgba(15, 225, 205, .52))
+          drop-shadow(0 0 9px rgba(205, 255, 90, .24)) !important;
+  animation: registrationOrganizerLogoEdgePulse 2.2s ease-in-out infinite !important;
+}
+html body.registration-page-body .registration-page-icon-float .registration-organizer-logo-image {
+  position: relative !important;
+  z-index: 1 !important;
+  display: block !important;
+  width: 82px !important;
+  height: 82px !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 0 2px rgba(16, 220, 195, .56)) drop-shadow(0 0 5px rgba(16, 220, 195, .2)) !important;
+  animation: registrationOrganizerLogoImageGlow 2.2s ease-in-out infinite !important;
+}
+@keyframes registrationOrganizerLogoEdgePulse {
+  0%, 100% { opacity: .68; }
+  50% { opacity: 1; }
+}
+@keyframes registrationOrganizerLogoImageGlow {
+  0%, 100% { filter: drop-shadow(0 0 2px rgba(16, 220, 195, .52)) drop-shadow(0 0 5px rgba(16, 220, 195, .16)); }
+  50% { filter: drop-shadow(0 0 4px rgba(16, 220, 195, .9)) drop-shadow(0 0 9px rgba(184, 255, 63, .35)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body.registration-page-body .registration-page-icon-float.has-organizer-edge-mask::before {
+    animation: none !important;
+    opacity: .9 !important;
+  }
+  html body.registration-page-body .registration-page-icon-float .registration-organizer-logo-image {
+    animation: none !important;
+  }
+}
+
+/* Keep the built-in connecting/fallback emblem compact; uploaded organizer logos remain 82px. */
+html body.registration-page-body .registration-page-icon-float .registration-organizer-logo-image[src="/pickleball-p-emblem.png"] {
+  width: 47px !important;
+  height: 47px !important;
+}
