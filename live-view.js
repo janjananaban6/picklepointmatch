@@ -1884,8 +1884,12 @@
   updateLiveRankingScopeNote();
   pageRankingFilterToggle?.addEventListener('click', () => {
     if (!pageRankingFilterControls) return;
-    const isOpening = pageRankingFilterControls.hidden;
-    pageRankingFilterControls.hidden = !isOpening;
+    const isOpening = pageRankingFilterToggle.getAttribute('aria-expanded') !== 'true';
+    if (typeof window.PPM_setLiveFilterPanelOpen === 'function') {
+      window.PPM_setLiveFilterPanelOpen(pageRankingFilterControls, isOpening);
+    } else {
+      pageRankingFilterControls.hidden = !isOpening;
+    }
     pageRankingFilterToggle.setAttribute('aria-expanded', String(isOpening));
     pageRankingFilterToggle.setAttribute('aria-label', isOpening ? 'Close ranking filters' : 'Open ranking filters');
     pageRankingFilterToggle.title = isOpening ? 'Close ranking filters' : 'Open ranking filters';

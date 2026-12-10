@@ -175,15 +175,34 @@ html body.live-view-page .section-card.queue-section #queueSearchPanel.queue-sea
   -webkit-box-shadow: none !important;
 }
 
-/* LIVE PAGE ONLY — definitive search-text spacing fix.
-   Remove the previous small text-indent override and use real input padding so
-   the placeholder and the first typed character both start farther from the
-   magnifier. This changes spacing only; field geometry and typography stay
-   controlled by the existing Live Page styles. */
+/* LIVE PAGE ONLY — align Ranking and Matches text with the Queue search.
+   Keep the custom SVG magnifier as the only leading icon. Some WebKit search
+   controls reserve extra leading space for their native decoration even after
+   input padding is reset, so explicitly remove those native pseudo-elements.
+   The wrapper's existing flex gap remains the only icon-to-text spacing. */
 html body.live-view-page .section-card .live-ranking-searchbar #pageRankingSearch,
 html body.live-view-page .section-card .live-matches-searchbar #pageMatchesSearch {
   box-sizing: border-box !important;
-  padding-left: 14px !important;
-  padding-inline-start: 14px !important;
+  padding-left: 0 !important;
+  padding-inline-start: 0 !important;
   text-indent: 0 !important;
+  margin-left: 0 !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+}
+
+html body.live-view-page .section-card .live-ranking-searchbar #pageRankingSearch::-webkit-search-decoration,
+html body.live-view-page .section-card .live-ranking-searchbar #pageRankingSearch::-webkit-search-cancel-button,
+html body.live-view-page .section-card .live-ranking-searchbar #pageRankingSearch::-webkit-search-results-button,
+html body.live-view-page .section-card .live-ranking-searchbar #pageRankingSearch::-webkit-search-results-decoration,
+html body.live-view-page .section-card .live-matches-searchbar #pageMatchesSearch::-webkit-search-decoration,
+html body.live-view-page .section-card .live-matches-searchbar #pageMatchesSearch::-webkit-search-cancel-button,
+html body.live-view-page .section-card .live-matches-searchbar #pageMatchesSearch::-webkit-search-results-button,
+html body.live-view-page .section-card .live-matches-searchbar #pageMatchesSearch::-webkit-search-results-decoration {
+  display: none !important;
+  width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
 }

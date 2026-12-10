@@ -7337,6 +7337,11 @@ html body.live-view-page .section-card.live-tab-card > #matchesList {
   margin: 0 !important;
   padding-block-start: 0 !important;
 }
+/* Do not let browser scroll anchoring move the Matches rows independently
+   while the matchup filter expands or collapses above this scroll viewport. */
+html body.live-view-page.live-list-scroll-mode .section-card.live-tab-card > #matchesList {
+  overflow-anchor: none !important;
+}
 
 
 /* Organizer profile card — responsive on phone, tablet, and desktop. */
