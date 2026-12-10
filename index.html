@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1425">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Secure sign-in and organizer registration for Pickle Point Match.">
+  <title>Organizer Login — Pickle Point Match</title>
+  <link rel="icon" type="image/png" href="pickleball-p-emblem.png">
+  <!-- Keep the variable font weights available after hard refreshes; swap prevents the page from staying on a heavier fallback font. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..1000&family=Manrope:wght@400..800&display=swap">
+  <link rel="stylesheet" href="/css/login.css?v=login-pill-radius-20261209-3">
+  <script src="/js/login.js?v=organizer-dropdown-slide-20261209-2" defer></script>
+  <link rel="stylesheet" href="/css/network-skeleton.css?v=login-skeleton-glass-20261207-1">
+  <script src="/js/network-skeleton.js?v=login-skeleton-glass-20261207-1"></script>
+  <script src="/js/network-validation.js?v=network-validation-20261106-1"></script>
+</head>
+<body class="organizer-login-page">
+  <main class="login-shell">
+    <header class="login-topbar">
+      <div class="login-brand" role="img" aria-label="Pickle Point Match">
+        <img class="brand-mark" src="pickleball-p-emblem.png" alt="">
+        <span class="brand-words"><b>PICKLE <strong>POINT</strong></b><small>M A T C H</small></span>
+      </div>
+    </header>
+
+    <section class="login-form-panel" aria-labelledby="loginTitle">
+      <div class="login-heading">
+        <h1 id="loginTitle">Welcome Back</h1>
+        <p id="loginDescription">Sign in with your organizer credentials to open your dashboard.</p>
+      </div>
+
+      <form id="organizerLoginForm" class="login-form" autocomplete="off" data-bwignore="true">
+        <label for="organizerAccountSearch">Username / Club / Organizer</label>
+        <div class="organizer-picker" id="organizerPicker">
+          <div class="input-wrap organizer-picker-wrap">
+            <img id="organizerSelectedLogo" class="organizer-selected-logo is-default-logo" src="pickleball-p-emblem.png" alt="" aria-hidden="true">
+            <input id="organizerAccountSearch" type="text" placeholder="Enter username or club / organizer" autocomplete="off" autocapitalize="none" spellcheck="false" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="organizerAccountOptions" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" required maxlength="120">
+            <button type="button" id="organizerAccountSearchClear" class="organizer-picker-clear" aria-label="Clear organizer search" title="Clear text" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+            <button type="button" id="organizerPickerToggle" class="organizer-picker-toggle" aria-label="Show organizer accounts" title="Show organizer accounts" aria-controls="organizerAccountOptions" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+          </div>
+          <p id="organizerIdentifierMessage" class="organizer-identifier-message" role="alert" aria-live="polite" hidden></p>
+          <input id="organizerUsername" type="hidden" value="" autocomplete="off">
+          <div id="organizerAccountOptions" class="organizer-account-options" role="listbox" aria-label="Available organizer accounts" hidden>
+            <div class="organizer-options-empty">Loading organizer accounts…</div>
+          </div>
+        </div>
+
+        <label for="organizerPassword">Password</label>
+        <div class="input-wrap password-wrap">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>
+          <input id="organizerPassword" type="password" placeholder="Enter password" autocomplete="new-password" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" required maxlength="200">
+          <button type="button" id="togglePassword" class="toggle-password" aria-label="Show password" aria-pressed="false" title="Show password">
+            <svg class="eye-icon eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.2 12s3.5-6 9.8-6 9.8 6 9.8 6-3.5 6-9.8 6-9.8-6-9.8-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>
+            <svg class="eye-icon eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.3 0 9.8 6 9.8 6a17.6 17.6 0 0 1-3.1 3.6M6.1 6.1C3.6 7.7 2.2 12 2.2 12s3.5 6 9.8 6c1.2 0 2.3-.2 3.3-.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+          </button>
+        </div>
+
+        <p id="loginMessage" class="login-message" role="alert" aria-live="polite"></p>
+        <button id="loginSubmit" class="login-submit" type="submit"><span>Sign in</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </form>
+
+      <form id="organizerRegistrationForm" class="login-form registration-form" autocomplete="off" data-bwignore="true" hidden>
+        <div class="organizer-logo-editor">
+          <div class="organizer-logo-preview" id="organizerLogoPreviewWrap" role="button" tabindex="0" aria-label="Upload organizer logo" aria-controls="organizerLogoInput">
+            <img id="organizerLogoPreview" alt="Organizer logo preview" hidden>
+            <svg id="organizerLogoPlaceholder" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-image-up preview-icon" aria-hidden="true"><path d="M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21"/><path d="m14 19.5 3-3 3 3"/><path d="M17 22v-5.5"/><circle cx="9" cy="9" r="2"/></svg>
+          </div>
+          <div class="organizer-logo-copy">
+            <strong>Organizer logo <span class="label-note">Required</span></strong>
+            <p>Required for your organizer profile. Images are optimized automatically.</p>
+            <div class="organizer-logo-actions">
+              <label for="organizerLogoInput" class="organizer-logo-upload">Upload Image</label>
+              <button type="button" id="removeOrganizerLogo" class="organizer-logo-remove" disabled>Remove</button>
+            </div>
+            <input id="organizerLogoInput" class="visually-hidden-login-input" type="file" accept="image/*" aria-required="true" aria-label="Required organizer logo">
+          </div>
+        </div>
+        <label for="organizerDisplayName">Club or organizer name</label>
+        <div class="input-wrap">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V5l7-2 7 2v16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/></svg>
+          <input id="organizerDisplayName" name="displayName" type="text" placeholder="e.g. Gensan Open Play" autocomplete="off" autocapitalize="words" spellcheck="false" required maxlength="80">
+        </div>
+        <label for="registerUsername">Username</label>
+        <div class="input-wrap">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z"/></svg>
+          <input id="registerUsername" name="username" type="text" placeholder="Your Club" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{2,39}">
+        </div>
+        <label for="registerPassword">Password <span class="label-note">8 characters minimum</span></label>
+        <div class="input-wrap password-wrap">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>
+          <input id="registerPassword" name="password" type="password" placeholder="Create a strong password" autocomplete="new-password" required minlength="8" maxlength="200">
+        </div>
+        <label for="registerPasswordConfirm">Confirm password</label>
+        <div class="input-wrap password-wrap registration-password-confirm-wrap">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M9 15l2 2 4-4"/></svg>
+          <input id="registerPasswordConfirm" name="passwordConfirm" type="password" placeholder="Repeat your password" autocomplete="new-password" required minlength="8" maxlength="200">
+        </div>
+        <label id="organizerDuprLabel" for="organizerDuprSlot1" class="organizer-dupr-label">DUPR ID <span class="label-note">Required · 6 characters</span></label>
+        <div class="registration-dupr-row">
+          <svg class="dupr-logo-mark" viewBox="0 0 64 32" role="img" aria-label="DUPR logo"><rect width="64" height="32" rx="4" fill="#021861"/><text x="32" y="22" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="900" letter-spacing="-0.7" fill="#ffffff">DUPR</text></svg>
+          <div class="dupr-id-slots" role="group" aria-labelledby="organizerDuprLabel" aria-describedby="organizerDuprHint">
+            <input id="organizerDuprSlot1" class="dupr-id-slot" type="text" placeholder="0" aria-label="DUPR ID character 1 of 6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" maxlength="1" pattern="[A-Za-z0-9]" required>
+            <input id="organizerDuprSlot2" class="dupr-id-slot" type="text" placeholder="0" aria-label="DUPR ID character 2 of 6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" maxlength="1" pattern="[A-Za-z0-9]" required>
+            <input id="organizerDuprSlot3" class="dupr-id-slot" type="text" placeholder="0" aria-label="DUPR ID character 3 of 6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" maxlength="1" pattern="[A-Za-z0-9]" required>
+            <input id="organizerDuprSlot4" class="dupr-id-slot" type="text" placeholder="0" aria-label="DUPR ID character 4 of 6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" maxlength="1" pattern="[A-Za-z0-9]" required>
+            <input id="organizerDuprSlot5" class="dupr-id-slot" type="text" placeholder="0" aria-label="DUPR ID character 5 of 6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" maxlength="1" pattern="[A-Za-z0-9]" required>
+            <input id="organizerDuprSlot6" class="dupr-id-slot" type="text" placeholder="0" aria-label="DUPR ID character 6 of 6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" maxlength="1" pattern="[A-Za-z0-9]" required>
+          </div>
+          <input id="organizerDuprId" class="visually-hidden-login-input" name="duprId" type="text" tabindex="-1" aria-hidden="true" autocomplete="off" readonly>
+        </div>
+        <p id="organizerDuprHint" class="dupr-id-hint">Enter the 6 characters of your DUPR ID, for example 000000.</p>
+        <p id="registerMessage" class="login-message" role="alert" aria-live="polite"></p>
+        <button id="registerSubmit" class="login-submit" type="submit" disabled><span>Become an Organizer</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <p class="registration-note">Applications are reviewed before organizer access is activated. Player records stay shared across organizers.</p>
+      </form>
+
+      <div class="mode-switch" id="modeSwitch">
+        <span id="modePrompt">New host?</span>
+        <button type="button" id="showRegistration">Become an Organizer</button>
+      </div>
+    </section>
+  </main>
+  <footer class="page-footer"><span>● PICKLE POINT MATCH</span></footer>
+</body>
+</html>

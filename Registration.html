@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html id="scrollbar-theme-override" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <base href="/">
+  <meta name="description" content="Register a pickleball player profile in Pickle Point Match Registered Player Cloud.">
+  <meta name="theme-color" content="#0f172a">
+  <title>Player Registration | Pickle Point Match</title>
+  <link rel="icon" type="image/png" href="pickleball-p-emblem.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="/css/live-view.css?v=panel-count-light-transparent-20261022-10&mzoom=20261024-1">
+  <link rel="stylesheet" href="/css/style.css?v=stability-cleanup-20261030-1&previous=registration-area-shared-20261020-1&mzoom=20261024-1">
+  <link rel="stylesheet" href="/css/registration-page.css?v=registration-no-autozoom-20261110-1&panel-refresh-stability-20261110-1&organizer-logo-size-82-responsive-20261124-2&default-emblem-size-20261124-1">
+  <link rel="stylesheet" href="/css/network-skeleton.css?v=network-validation-20261027-1">
+  <script src="/js/network-skeleton.js?v=network-skeleton-20261024-1"></script>
+  <script src="/js/network-validation.js?v=network-validation-20261106-2-registration-post-bypass"></script>
+</head>
+<body class="registration-page-body">
+  <div class="registration-feedback-toast" id="registrationFeedbackToast" role="status" aria-live="polite" aria-atomic="true" hidden>
+    <span class="registration-feedback-toast-icon" aria-hidden="true">
+      <svg viewBox="0 0 48 48" focusable="false"><path d="M18.6 32.7 8.8 22.9l5.2-5.2 4.6 4.6L34.4 6.5l5.2 5.2z" fill="currentColor" transform="translate(0 4)"/></svg>
+    </span>
+    <span class="registration-feedback-toast-copy">
+      <strong id="registrationFeedbackTitle">Registration</strong>
+      <span id="registrationFeedbackMessage"></span>
+    </span>
+  </div>
+
+  <main class="page-shell registration-page-shell">
+    <header class="login-topbar registration-topbar">
+      <div class="login-brand registration-brand" role="img" aria-label="Pickle Point Match">
+        <img class="brand-mark" src="pickleball-p-emblem.png" alt="" aria-hidden="true">
+        <span class="brand-words"><b>PICKLE <strong>POINT</strong></b><small>M A T C H</small></span>
+      </div>
+    </header>
+
+    <div class="registration-page-panel-icon registration-page-icon-float" id="registrationOrganizerLogoFrame" aria-hidden="true"><img id="registrationOrganizerLogo" class="registration-organizer-logo-image" src="pickleball-p-emblem.png" alt="" decoding="async"></div>
+    <section class="event-heading registration-page-intro">
+      <h1 id="registrationPageTitle">Register as a Player</h1>
+      <p>Complete your player profile to join this organizer’s live queue. Your information will be saved to the Registered Player Cloud for future registration.</p>
+    </section>
+
+    <div id="registrationLinkNotice" class="registration-link-notice" role="alert" hidden></div>
+
+    <section class="registration-page-panel" id="registrationPagePanel" aria-labelledby="registrationPageTitle">
+      <div class="registration-area registration-page-form" id="registrationArea">
+        <div class="registration-field registration-fullname-row">
+          <label class="registration-field-label" for="registerFullname">FULL NAME <span class="registration-required-star" aria-hidden="true">*</span></label>
+          <div class="registration-text-wrap">
+            <input id="registerFullname" type="text" inputmode="text" maxlength="120" placeholder="e.g., Juan Dela Cruz" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="next" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="registeredPlayerSuggestions" required>
+            <button type="button" class="registration-enye-btn" data-target="registerFullname" title="Insert Ñ" aria-label="Insert Ñ">Ñ</button>
+            <div class="registration-player-suggestions" id="registeredPlayerSuggestions" role="listbox" aria-label="Registered Player Cloud suggestions" hidden></div>
+          </div>
+        </div>
+
+        <div class="registration-inline-row registration-nickname-gender-row">
+          <div class="registration-field registration-nickname-field">
+            <label class="registration-field-label" for="registerNickname">NICKNAME <span class="registration-optional-label">(OPTIONAL)</span></label>
+            <div class="registration-text-wrap">
+              <input id="registerNickname" type="text" inputmode="text" maxlength="80" placeholder="e.g., Juan or Juju" autocomplete="nickname" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done">
+              <button type="button" class="registration-enye-btn" data-target="registerNickname" title="Insert Ñ" aria-label="Insert Ñ">Ñ</button>
+            </div>
+          </div>
+
+          <div class="registration-inline-control registration-gender-control">
+            <label class="registration-field-label">GENDER <span class="registration-required-star" aria-hidden="true">*</span></label>
+            <div class="registration-choice-row gender-logo-row">
+              <button type="button" class="gender-choice gender-logo-male" data-gender="Male" aria-label="Male" title="Male"><svg class="gender-symbol gender-symbol-male" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="5.35" cy="10.65" r="3.45" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7.8 8.2 14.1 1.9M9.35 1.9h4.75v4.75" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <button type="button" class="gender-choice gender-logo-female" data-gender="Female" aria-label="Female" title="Female"><svg class="gender-symbol gender-symbol-female" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="4.8" r="3.55" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 8.4v5.9M5.25 11.35h5.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="registration-inline-row registration-category-save-row">
+          <div class="registration-skill-control" role="group" aria-label="Skill Level">
+            <span class="registration-skill-level-label">SKILL LEVEL <span class="registration-required-star" aria-hidden="true">*</span></span>
+            <div class="registration-skill-buttons">
+              <button type="button" class="registration-skill-btn skill-beg" data-skill="BEG" aria-pressed="false">BEG</button>
+              <button type="button" class="registration-skill-btn skill-nov" data-skill="NOV" aria-pressed="false">NOV</button>
+              <button type="button" class="registration-skill-btn skill-int" data-skill="INT" aria-pressed="false">INT</button>
+              <button type="button" class="registration-skill-btn skill-adv" data-skill="ADV" aria-pressed="false">ADV</button>
+              <button type="button" class="registration-skill-btn skill-exp" data-skill="EXP" aria-pressed="false">EXP</button>
+            </div>
+            <div class="registration-extra-fields" id="registrationExtraFields" aria-label="Player rating details" hidden>
+              <div class="registration-extra-field">
+                <label class="registration-field-label" for="registerDuprId">DUPR ID <span class="registration-required-star" aria-hidden="true">*</span></label>
+                <div class="registration-extra-input-wrap">
+                  <input id="registerDuprId" type="text" inputmode="text" maxlength="6" minlength="6" pattern="[A-Za-z0-9]{6}" placeholder="e.g. 1A2B3C" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="registrationDuprDuplicateMessage" title="Enter exactly 6 letters or numbers">
+                </div>
+              </div>
+              <div class="registration-extra-field">
+                <label class="registration-field-label" for="registerSelfRating">SELF RATING <span class="registration-optional-label">(OPTIONAL)</span></label>
+                <div class="registration-extra-input-wrap">
+                  <input id="registerSelfRating" type="text" inputmode="decimal" maxlength="20" placeholder="e.g. 2.5/4.0" autocomplete="off" spellcheck="false">
+                </div>
+              </div>
+            </div>
+            <div id="registrationDuprDuplicateMessage" class="registration-duplicate-message" role="status" aria-live="polite" hidden></div>
+            <div id="registrationDuplicateMessage" class="registration-duplicate-message" role="status" aria-live="polite" hidden></div>
+          </div>
+          <button type="button" class="register-save-btn" id="registerSaveBtn" disabled>Register as a Player</button>
+        </div>
+      </div>
+
+      <div class="registration-page-footnote"><span aria-hidden="true">☁</span> Upon registration, your player profile will be added to the Registered Player Cloud and this organizer’s live waiting queue.</div>
+    </section>
+    <span id="registrationConnectionStatus" class="connection-status registration-connection-footer" role="status" aria-live="polite"><i aria-hidden="true"></i><span>Connecting</span></span>
+    <footer class="page-footer"><span>● PICKLE POINT MATCH</span></footer>
+  </main>
+  <script src="/js/registration-app.js?v=registration-player-button-20261108-1&queue-confirmation-20261104-2&cloud-player-suggestions-polish-20261108-3-checkin-style-responsive&checkin-verify-20261108-1&cloud-legacy-values-20261108-2&editable-cloud-profile-checkin-20261108-1&dupr-required-profile-sync-20261110-1&registration-panel-refresh-stability-20261110-1&name-alias-dedup-20261119-v2&organizer-logo-transparent-png-20261124-1&dupr-session-mode-sync-20261125-1&two-live-sessions=20261204-v1" defer></script>
+</body>
+</html>

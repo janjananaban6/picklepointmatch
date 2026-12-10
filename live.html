@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="en" class="live-view-root" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Watch Pickle Point Match live pickleball courts, current matches, player queue, and event updates in real time.">
+  <meta name="theme-color" content="#072f38">
+  <title>Live View | Pickle Point Match</title>
+  <link rel="icon" type="image/png" href="/pickleball-p-emblem.png">
+  <link rel="stylesheet" href="/css/live-view.css?v=live-audit-cleanup-20261109-1&queue-search-compact-height-20261023-1&filter-list-toggle-state-20261109-1&mzoom=20261024-1&court-grid-expanded-waiting-collapse-20261105-1&waiting-court-compact-collapse-20261105-2&livetabs=radius15-min35-responsive-20261024-5&organizer-logo=20261024-2&organizer-stat-match=20261024-1&avatar-sync=20261029-2&live-width-440-responsive-stack-20261104-2&court-scroll-all-devices-20261104-2&live-header-brand-scrollbar-flat-sections-20261105-5&card-surface-scrollbar-hotfix-20261105-6&court-header-timer-inline-20261105-2&court-mini-timer-mobile-stable-20261105-1&court-collapse-fixed-shell-20261106-1&court-heading-actions-20261105-2&court-timer-summary-stability-20261105-1&court-heading-toggle-threshold-20261105-1&live-ranking-filter-pill-20261106-1&matches-matchup-search-20261107-1&queue-court-pill-controls-20261106-1&court-expanded-flow-layout-20261106-1&matchup-search=20261107-2&search-filter-blue-static=20261107-1&search-hover-neutral-gray-surface=20261107-2&ranking-lock-inline=20261107-3&queue-lock-partner-snapshot=20261107-1&ranking-podium-background=20261109-1&desktop-filter-circle-theme-toggle=20261109-1&header-no-bounce-glass-badges=20261109-1&dark-glass-ranking-status=20261109-1&light-badge-parity-matches-toggle-circle=20261109-1&court-player-white-glass-ranking-circle-seam-fix=20261109-1&court-layout-collapse-svg-icons=20261109-1&live-heading-empty-svg-icons=20261109-1&court-category-light-contrast=20261109-1&live-ranking-eligibility-note-20261113-2&live-list-gap-stability-20261121-1&organizer-profile-card-20261123-1&organizer-ui-polish-20261123-1&mobile-organizer-logo-edge-rotation=20261124-2&live-queue-polish-20261127-1&live-tab-card-no-animation-20261127-1&podium-glow-border-20261127-1&live-ranking-playing-dots-20261127-1&snowfall=20261203-2&live-grid-bg=20261207-1">
+  <link rel="stylesheet" href="/css/searchbar-device-fix.css?v=searchbar-device-fix-20261023-1&mzoom=20261024-1&live-search-border-parity=20261106-2-blue&live-search-spacing-final=20261210-3">
+  <link rel="stylesheet" href="/css/network-skeleton.css?v=network-validation-20261027-1&queue-clock-reverse-spin-20261127-3">
+  <style id="live-page-premium-loading-skeleton">
+    /* Premium first-load skeleton, intentionally scoped to live.html only. */
+    body.live-view-page .ppm-network-skeleton.ppm-network-skeleton-live {
+      --ppm-live-skel-surface: rgba(255,255,255,.88);
+      --ppm-live-skel-surface-soft: rgba(255,255,255,.64);
+      --ppm-live-skel-line: rgba(15, 67, 73, .09);
+      --ppm-live-skel-base: #dce9e9;
+      --ppm-live-skel-highlight: rgba(255,255,255,.92);
+      --ppm-live-skel-ink: #16444a;
+      --ppm-live-skel-muted: #6b8589;
+      padding: max(14px, env(safe-area-inset-top)) clamp(12px, 3vw, 42px) max(18px, env(safe-area-inset-bottom));
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(50, 167, 160, .11), transparent 34%),
+        radial-gradient(ellipse at 92% 9%, rgba(23, 102, 115, .08), transparent 30%),
+        linear-gradient(180deg, #f5f9f9 0%, #edf4f4 100%);
+      color: var(--ppm-live-skel-ink);
+    }
+    body.live-view-page .ppm-live-skeleton { width: min(1380px, 100%); margin: 0 auto; }
+    body.live-view-page .ppm-live-skel-header {
+      min-height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 2px 0 17px; border-bottom: 1px solid rgba(20, 72, 78, .10);
+    }
+    body.live-view-page .ppm-live-skel-brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    body.live-view-page .ppm-live-skel-logo {
+      width: 40px; height: 40px; flex: 0 0 40px; border-radius: 13px;
+      background: linear-gradient(145deg, #d9e9e8, #c6dcda); box-shadow: 0 5px 16px rgba(9, 72, 76, .08);
+    }
+    body.live-view-page .ppm-live-skel-brand-copy { display: grid; gap: 7px; width: 150px; }
+    body.live-view-page .ppm-live-skel-top-actions { display: flex; align-items: center; gap: 9px; }
+    body.live-view-page .ppm-live-skel-status { width: 86px; height: 29px; border-radius: 999px; }
+    body.live-view-page .ppm-live-skel-icon { width: 34px; height: 34px; border-radius: 50%; }
+    body.live-view-page .ppm-live-skel-session { padding: clamp(22px, 4vh, 38px) 0 15px; }
+    body.live-view-page .ppm-live-skel-eyebrow { display: flex; align-items: center; gap: 9px; margin-bottom: 13px; }
+    body.live-view-page .ppm-live-skel-live-pill { width: 52px; height: 22px; border-radius: 999px; }
+    body.live-view-page .ppm-live-skel-meta { width: 190px; height: 10px; border-radius: 99px; }
+    body.live-view-page .ppm-live-skel-title { width: min(390px, 72%); height: clamp(25px, 3.2vw, 36px); border-radius: 10px; margin-bottom: 10px; }
+    body.live-view-page .ppm-live-skel-subtitle { width: min(250px, 58%); height: 10px; border-radius: 99px; }
+    body.live-view-page .ppm-live-skel-tabs {
+      display: flex; align-items: center; gap: 8px; width: max-content; max-width: 100%;
+      padding: 6px; margin: 0 0 20px; border: 1px solid rgba(25, 83, 88, .09);
+      border-radius: 15px; background: rgba(255,255,255,.56); box-shadow: 0 5px 18px rgba(23, 68, 72, .035);
+    }
+    body.live-view-page .ppm-live-skel-tab { width: 104px; height: 35px; border-radius: 10px; }
+    body.live-view-page .ppm-live-skel-tab.active { background: linear-gradient(135deg, #c7e1df, #d8eae8); }
+    body.live-view-page .ppm-live-skel-section { min-width: 0; padding: clamp(15px, 2.2vw, 23px); border: 1px solid var(--ppm-live-skel-line); border-radius: 19px; background: var(--ppm-live-skel-surface); box-shadow: 0 10px 30px rgba(17, 62, 68, .045); }
+    body.live-view-page .ppm-live-skel-section-head { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 18px; }
+    body.live-view-page .ppm-live-skel-heading { width: 112px; height: 17px; border-radius: 7px; }
+    body.live-view-page .ppm-live-skel-heading-meta { width: 70px; height: 22px; border-radius: 999px; }
+    body.live-view-page .ppm-live-skel-courts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    body.live-view-page .ppm-live-skel-court {
+      min-width: 0; padding: clamp(13px, 1.8vw, 19px); border: 1px solid rgba(19, 83, 88, .09);
+      border-radius: 15px; background: linear-gradient(145deg, rgba(248,252,252,.98), rgba(239,247,246,.88));
+    }
+    body.live-view-page .ppm-live-skel-court-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    body.live-view-page .ppm-live-skel-court-name { width: 80px; height: 13px; border-radius: 6px; }
+    body.live-view-page .ppm-live-skel-court-state { width: 57px; height: 20px; border-radius: 999px; }
+    body.live-view-page .ppm-live-skel-teams { display: grid; grid-template-columns: minmax(0,1fr) 24px minmax(0,1fr); align-items: center; gap: 7px; }
+    body.live-view-page .ppm-live-skel-team { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    body.live-view-page .ppm-live-skel-avatar { width: 35px; height: 35px; border-radius: 50%; flex: 0 0 35px; }
+    body.live-view-page .ppm-live-skel-player-copy { display: grid; gap: 6px; flex: 1; min-width: 0; }
+    body.live-view-page .ppm-live-skel-vs { width: 20px; height: 9px; border-radius: 99px; justify-self: center; }
+    body.live-view-page .ppm-live-skel-scoreline { display: flex; justify-content: space-between; gap: 12px; margin-top: 17px; padding-top: 12px; border-top: 1px solid rgba(19, 83, 88, .08); }
+    body.live-view-page .ppm-live-skel-score { width: 54px; height: 11px; border-radius: 6px; }
+    body.live-view-page .ppm-live-skel-progress { width: 100%; height: 5px; margin-top: 15px; border-radius: 99px; }
+    body.live-view-page .ppm-live-skel-support { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 17px; }
+    body.live-view-page .ppm-live-skel-queue-row { display: flex; align-items: center; gap: 11px; min-height: 57px; border-bottom: 1px solid rgba(19, 83, 88, .07); }
+    body.live-view-page .ppm-live-skel-queue-row:last-child { border-bottom: 0; }
+    body.live-view-page .ppm-live-skel-queue-copy { display: grid; gap: 7px; flex: 1; min-width: 0; }
+    body.live-view-page .ppm-live-skel-queue-tag { width: 46px; height: 21px; border-radius: 999px; }
+    body.live-view-page .ppm-live-skel-next-card { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid rgba(19, 83, 88, .07); }
+    body.live-view-page .ppm-live-skel-next-card:last-child { border-bottom: 0; }
+    body.live-view-page .ppm-live-skel-court-mini { width: 43px; height: 43px; border-radius: 12px; flex: 0 0 43px; }
+    body.live-view-page .ppm-live-skel-next-copy { display: grid; gap: 7px; flex: 1; min-width: 0; }
+    body.live-view-page .ppm-live-skel-next-pill { width: 58px; height: 20px; border-radius: 999px; }
+    body.live-view-page .ppm-live-skel-footer { display: flex; justify-content: center; align-items: center; gap: 9px; padding: 22px 0 4px; color: var(--ppm-live-skel-muted); font: 700 10px/1.2 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+    body.live-view-page .ppm-live-skel-footer-dot { width: 6px; height: 6px; border-radius: 50%; background: #1b9a87; box-shadow: 0 0 0 4px rgba(27,154,135,.11); }
+    body.live-view-page .ppm-live-skel-shape { position: relative; overflow: hidden; background: var(--ppm-live-skel-base); }
+    body.live-view-page .ppm-live-skel-shape::after {
+      content: ""; position: absolute; inset: 0; transform: translateX(-110%);
+      background: linear-gradient(100deg, transparent 15%, var(--ppm-live-skel-highlight) 48%, transparent 82%);
+      animation: ppm-live-skel-shimmer 1.35s ease-in-out infinite;
+    }
+    @keyframes ppm-live-skel-shimmer { to { transform: translateX(110%); } }
+    html[data-theme="night"] body.live-view-page .ppm-network-skeleton.ppm-network-skeleton-live {
+      --ppm-live-skel-surface: rgba(19, 39, 44, .94);
+      --ppm-live-skel-surface-soft: rgba(19, 39, 44, .7);
+      --ppm-live-skel-line: rgba(205, 231, 232, .11);
+      --ppm-live-skel-base: rgba(154, 190, 192, .15);
+      --ppm-live-skel-highlight: rgba(230, 250, 247, .2);
+      --ppm-live-skel-ink: #dcebec;
+      --ppm-live-skel-muted: #8da8aa;
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(33, 154, 143, .12), transparent 34%),
+        radial-gradient(ellipse at 92% 9%, rgba(35, 103, 124, .12), transparent 30%),
+        linear-gradient(180deg, #08191e 0%, #0b2025 100%);
+    }
+    html[data-theme="night"] body.live-view-page .ppm-live-skel-court {
+      background: linear-gradient(145deg, rgba(23,48,53,.98), rgba(17,39,44,.92));
+      border-color: rgba(205,231,232,.09);
+    }
+    html[data-theme="night"] body.live-view-page .ppm-live-skel-tabs { background: rgba(18,40,45,.72); border-color: rgba(205,231,232,.1); }
+    html[data-theme="night"] body.live-view-page .ppm-live-skel-tab.active { background: linear-gradient(135deg, rgba(47,118,117,.55), rgba(39,91,99,.52)); }
+    @media (max-width: 900px) {
+      body.live-view-page .ppm-live-skel-courts,
+      body.live-view-page .ppm-live-skel-support { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 560px) {
+      body.live-view-page .ppm-live-skel-header { min-height: 46px; padding-bottom: 13px; }
+      body.live-view-page .ppm-live-skel-logo { width: 35px; height: 35px; flex-basis: 35px; border-radius: 11px; }
+      body.live-view-page .ppm-live-skel-brand-copy { width: 116px; }
+      body.live-view-page .ppm-live-skel-status { width: 66px; height: 26px; }
+      body.live-view-page .ppm-live-skel-icon { width: 30px; height: 30px; }
+      body.live-view-page .ppm-live-skel-session { padding-top: 20px; }
+      body.live-view-page .ppm-live-skel-title { width: 82%; height: 27px; }
+      body.live-view-page .ppm-live-skel-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 5px; padding: 5px; }
+      body.live-view-page .ppm-live-skel-tab { width: auto; height: 33px; }
+      body.live-view-page .ppm-live-skel-section { padding: 14px; border-radius: 16px; }
+      body.live-view-page .ppm-live-skel-court { padding: 13px; }
+      body.live-view-page .ppm-live-skel-avatar { width: 31px; height: 31px; flex-basis: 31px; }
+      body.live-view-page .ppm-live-skel-teams { grid-template-columns: minmax(0,1fr) 19px minmax(0,1fr); gap: 4px; }
+      body.live-view-page .ppm-live-skel-team { gap: 6px; }
+      body.live-view-page .ppm-live-skel-vs { width: 17px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      body.live-view-page .ppm-live-skel-shape::after { animation: none; transform: none; opacity: .24; }
+    }
+  </style>
+  <script src="/js/network-skeleton.js?v=network-skeleton-20261024-1"></script>
+  <script src="/js/network-validation.js?v=network-validation-20261106-1"></script>
+
+
+  <style id="session-organizer-shimmer">
+    /* Continuous organizer-name shimmer on every device where this label is visible. */
+    html body.live-view-page #mobileSessionOrganizer.mobile-session-organizer:not([hidden]) {
+      --ppm-organizer-shimmer-base: #c6a7f8;
+      --ppm-organizer-shimmer-highlight: #ffffff;
+      display: inline-block !important;
+      background-image: linear-gradient(
+        105deg,
+        var(--ppm-organizer-shimmer-base) 0%,
+        var(--ppm-organizer-shimmer-base) 38%,
+        var(--ppm-organizer-shimmer-highlight) 50%,
+        var(--ppm-organizer-shimmer-base) 62%,
+        var(--ppm-organizer-shimmer-base) 100%
+      ) !important;
+      background-repeat: no-repeat !important;
+      background-size: 250% 100% !important;
+      background-position: 100% 0 !important;
+      -webkit-background-clip: text !important;
+      background-clip: text !important;
+      -webkit-text-fill-color: transparent !important;
+      animation: ppm-session-organizer-shimmer 1.8s ease-in-out infinite !important;
+      will-change: background-position;
+    }
+
+    html[data-theme="light"] body.live-view-page #mobileSessionOrganizer.mobile-session-organizer:not([hidden]) {
+      --ppm-organizer-shimmer-base: #8852c6;
+      --ppm-organizer-shimmer-highlight: #eadcff;
+    }
+
+    @keyframes ppm-session-organizer-shimmer {
+      0% { background-position: 100% 0; }
+      100% { background-position: -100% 0; }
+    }
+  </style>
+
+</head>
+<body class="live-view-page">
+  <script id="live-page-premium-skeleton-mount">
+    (() => {
+      'use strict';
+      const premiumMarkup = `
+        <div class="ppm-live-skeleton" aria-hidden="true">
+          <header class="ppm-live-skel-header">
+            <div class="ppm-live-skel-brand">
+              <div class="ppm-live-skel-logo ppm-live-skel-shape"></div>
+              <div class="ppm-live-skel-brand-copy">
+                <div class="ppm-live-skel-shape" style="height:11px;width:100%;border-radius:5px"></div>
+                <div class="ppm-live-skel-shape" style="height:7px;width:68%;border-radius:5px"></div>
+              </div>
+            </div>
+            <div class="ppm-live-skel-top-actions">
+              <div class="ppm-live-skel-status ppm-live-skel-shape"></div>
+              <div class="ppm-live-skel-icon ppm-live-skel-shape"></div>
+            </div>
+          </header>
+          <section class="ppm-live-skel-session">
+            <div class="ppm-live-skel-eyebrow">
+              <div class="ppm-live-skel-live-pill ppm-live-skel-shape"></div>
+              <div class="ppm-live-skel-meta ppm-live-skel-shape"></div>
+            </div>
+            <div class="ppm-live-skel-title ppm-live-skel-shape"></div>
+            <div class="ppm-live-skel-subtitle ppm-live-skel-shape"></div>
+          </section>
+          <nav class="ppm-live-skel-tabs" aria-hidden="true">
+            <div class="ppm-live-skel-tab active ppm-live-skel-shape"></div>
+            <div class="ppm-live-skel-tab ppm-live-skel-shape"></div>
+            <div class="ppm-live-skel-tab ppm-live-skel-shape"></div>
+          </nav>
+          <section class="ppm-live-skel-section">
+            <div class="ppm-live-skel-section-head">
+              <div class="ppm-live-skel-heading ppm-live-skel-shape"></div>
+              <div class="ppm-live-skel-heading-meta ppm-live-skel-shape"></div>
+            </div>
+            <div class="ppm-live-skel-courts">
+              ${[1, 2].map(() => `
+                <article class="ppm-live-skel-court">
+                  <div class="ppm-live-skel-court-top">
+                    <div class="ppm-live-skel-court-name ppm-live-skel-shape"></div>
+                    <div class="ppm-live-skel-court-state ppm-live-skel-shape"></div>
+                  </div>
+                  <div class="ppm-live-skel-teams">
+                    <div class="ppm-live-skel-team">
+                      <div class="ppm-live-skel-avatar ppm-live-skel-shape"></div>
+                      <div class="ppm-live-skel-player-copy">
+                        <div class="ppm-live-skel-shape" style="height:9px;width:95%;border-radius:5px"></div>
+                        <div class="ppm-live-skel-shape" style="height:7px;width:58%;border-radius:5px"></div>
+                      </div>
+                    </div>
+                    <div class="ppm-live-skel-vs ppm-live-skel-shape"></div>
+                    <div class="ppm-live-skel-team">
+                      <div class="ppm-live-skel-avatar ppm-live-skel-shape"></div>
+                      <div class="ppm-live-skel-player-copy">
+                        <div class="ppm-live-skel-shape" style="height:9px;width:90%;border-radius:5px"></div>
+                        <div class="ppm-live-skel-shape" style="height:7px;width:55%;border-radius:5px"></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="ppm-live-skel-scoreline">
+                    <div class="ppm-live-skel-score ppm-live-skel-shape"></div>
+                    <div class="ppm-live-skel-score ppm-live-skel-shape"></div>
+                  </div>
+                  <div class="ppm-live-skel-progress ppm-live-skel-shape"></div>
+                </article>
+              `).join('')}
+            </div>
+          </section>
+          <div class="ppm-live-skel-support">
+            <section class="ppm-live-skel-section">
+              <div class="ppm-live-skel-section-head">
+                <div class="ppm-live-skel-heading ppm-live-skel-shape"></div>
+                <div class="ppm-live-skel-heading-meta ppm-live-skel-shape"></div>
+              </div>
+              ${[1, 2, 3, 4].map(() => `
+                <div class="ppm-live-skel-queue-row">
+                  <div class="ppm-live-skel-avatar ppm-live-skel-shape"></div>
+                  <div class="ppm-live-skel-queue-copy">
+                    <div class="ppm-live-skel-shape" style="height:9px;width:72%;border-radius:5px"></div>
+                    <div class="ppm-live-skel-shape" style="height:7px;width:43%;border-radius:5px"></div>
+                  </div>
+                  <div class="ppm-live-skel-queue-tag ppm-live-skel-shape"></div>
+                </div>
+              `).join('')}
+            </section>
+            <section class="ppm-live-skel-section">
+              <div class="ppm-live-skel-section-head">
+                <div class="ppm-live-skel-heading ppm-live-skel-shape"></div>
+                <div class="ppm-live-skel-heading-meta ppm-live-skel-shape"></div>
+              </div>
+              ${[1, 2].map(() => `
+                <div class="ppm-live-skel-next-card">
+                  <div class="ppm-live-skel-court-mini ppm-live-skel-shape"></div>
+                  <div class="ppm-live-skel-next-copy">
+                    <div class="ppm-live-skel-shape" style="height:9px;width:74%;border-radius:5px"></div>
+                    <div class="ppm-live-skel-shape" style="height:7px;width:52%;border-radius:5px"></div>
+                  </div>
+                  <div class="ppm-live-skel-next-pill ppm-live-skel-shape"></div>
+                </div>
+              `).join('')}
+            </section>
+          </div>
+          <div class="ppm-live-skel-footer"><span class="ppm-live-skel-footer-dot"></span><span>Syncing live courts</span></div>
+        </div>`;
+
+      const applyPremiumSkeleton = node => {
+        if (!node || node.id !== 'ppmNetworkSkeleton' || node.dataset.ppmPremiumLive === 'true') return;
+        node.dataset.ppmPremiumLive = 'true';
+        node.classList.add('ppm-network-skeleton-live');
+        node.setAttribute('aria-label', 'Loading Pickle Point Match live courts');
+        node.innerHTML = premiumMarkup;
+      };
+
+      const observer = new MutationObserver(records => {
+        for (const record of records) {
+          for (const added of record.addedNodes) {
+            if (added.nodeType !== 1) continue;
+            if (added.id === 'ppmNetworkSkeleton') applyPremiumSkeleton(added);
+            else if (added.querySelector) applyPremiumSkeleton(added.querySelector('#ppmNetworkSkeleton'));
+          }
+        }
+      });
+      if (document.body) {
+        observer.observe(document.body, {childList: true, subtree: true});
+        applyPremiumSkeleton(document.getElementById('ppmNetworkSkeleton'));
+      }
+    })();
+  </script>
+  <header class="live-header">
+    <div class="brand">
+      <img src="/pickleball-p-emblem.png" alt="Pickle Point Match logo">
+      <span class="brand-words"><b>PICKLE <strong>POINT</strong></b><small>M A T C H</small></span>
+    </div>
+    <div class="header-right">
+      <span id="sessionOrganizerStat" class="session-organizer-stat" hidden><img id="sessionOrganizerLogo" class="session-organizer-icon" alt="" aria-hidden="true" hidden><span id="sessionOrganizerName" class="session-organizer-name"></span></span>
+      <span id="connectionStatus" class="connection-status"><i></i><span>Connecting</span></span>
+    </div>
+
+    <!-- Shared two-line live session header for phone, iPad, and desktop. -->
+    <div class="mobile-live-header" aria-label="Live session header">
+      <div class="mobile-live-header-copy">
+        <div class="mobile-session-identity">
+          <span class="mobile-session-icon" aria-hidden="true"><img class="mobile-session-icon-fallback" src="/pickleball-p-emblem.png" alt="" aria-hidden="true" draggable="false"></span>
+          <span id="mobileSessionTitle" class="mobile-session-title">Open Play</span>
+        </div>
+        <div class="mobile-live-header-meta" aria-label="Session details">
+          <span id="mobileSessionPlayerCount" class="mobile-session-meta-item">0 players</span>
+          <span class="mobile-session-meta-separator" aria-hidden="true">·</span>
+          <span id="mobileSessionMatchType" class="mobile-session-meta-item">Doubles</span>
+          <span id="mobileOrganizerMetaSeparator" class="mobile-session-meta-separator" aria-hidden="true" hidden>·</span>
+          <span id="mobileSessionOrganizer" class="mobile-session-meta-item mobile-session-organizer" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="mobileOrganizerDialog" aria-expanded="false" title="View organizer details" hidden></span>
+        </div>
+      </div>
+      <div class="mobile-live-header-actions" aria-label="Live view actions">
+        <button class="mobile-header-icon-button" type="button" data-live-tab="rankings" aria-label="Leaderboard" aria-selected="false" title="Leaderboard">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trophy preview-icon" aria-hidden="true" focusable="false"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/></svg>
+        </button>
+        <button class="mobile-header-icon-button" type="button" data-live-tab="matches" aria-label="Matches" aria-selected="false" title="Matches">
+          <span class="matches-notification-badge" id="mobileMatchesNotificationBadge" aria-label="0 new finished matches" hidden>0</span>
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-swatch-book preview-icon" aria-hidden="true" focusable="false"><path d="M11 17a4 4 0 0 1-8 0V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2Z"/><path d="M16.7 13H19a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H7"/><path d="M 7 17h.01"/><path d="m11 8 2.3-2.3a2.4 2.4 0 0 1 3.404.004L18.6 7.6a2.4 2.4 0 0 1 .026 3.434L9.9 19.8"/></svg>
+        </button>
+        <button id="livePageThemeToggle" class="mobile-header-icon-button live-theme-icon-button" type="button" aria-pressed="false" aria-label="Switch to dark mode" title="Switch to dark mode">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sun preview-icon live-theme-icon live-theme-icon-sun" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41-1.41"/></svg>
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon preview-icon live-theme-icon live-theme-icon-moon" aria-hidden="true" focusable="false"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+        </button>
+        <span id="mobileLiveStatus" class="mobile-live-status" aria-live="polite"><i aria-hidden="true"></i><span>LIVE</span></span>
+      </div>
+    </div>
+  </header>
+
+  <div id="mobileOrganizerDialog" class="mobile-organizer-dialog" hidden aria-hidden="true">
+    <div class="mobile-organizer-dialog-backdrop" data-organizer-dialog-dismiss></div>
+    <section class="mobile-organizer-dialog-card" role="dialog" aria-modal="true" aria-labelledby="mobileOrganizerDialogName" tabindex="-1">
+      <div class="mobile-organizer-dialog-cover">
+        <img id="mobileOrganizerDialogBackground" class="mobile-organizer-dialog-background" alt="" aria-hidden="true" hidden>
+      </div>
+      <div class="mobile-organizer-dialog-identity">
+        <div id="mobileOrganizerDialogLogoFrame" class="mobile-organizer-dialog-logo-frame" hidden>
+          <img id="mobileOrganizerDialogLogo" class="mobile-organizer-dialog-logo" alt="" hidden>
+        </div>
+        <div class="mobile-organizer-dialog-label">ORGANIZER</div>
+        <div id="mobileOrganizerDialogName" class="mobile-organizer-dialog-name"></div>
+        <p id="mobileOrganizerDialogNotes" class="mobile-organizer-dialog-notes" hidden></p>
+      </div>
+      <div class="mobile-organizer-dialog-stats" aria-label="Organizer statistics">
+        <div class="mobile-organizer-dialog-stat">
+          <strong id="mobileOrganizerRegisteredPlayers">0</strong>
+          <span>Registered Players</span>
+        </div>
+        <div class="mobile-organizer-dialog-stat">
+          <strong id="mobileOrganizerRecordedMatches">0</strong>
+          <span>Recorded Matches</span>
+        </div>
+        <div class="mobile-organizer-dialog-stat">
+          <strong id="mobileOrganizerTotalSessions">0</strong>
+          <span>Total Sessions</span>
+        </div>
+      </div>
+      <nav class="mobile-organizer-dialog-socials" aria-label="Organizer social links">
+        <a id="mobileOrganizerReclubLink" class="mobile-organizer-dialog-social-link mobile-organizer-dialog-reclub" target="_blank" rel="noopener noreferrer" aria-label="Open organizer Reclub profile" title="Reclub" aria-disabled="true" tabindex="-1">
+          <img src="data:image/png;base64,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" alt="" aria-hidden="true" decoding="async" width="437" height="115">
+        </a>
+        <a id="mobileOrganizerFacebookLink" class="mobile-organizer-dialog-social-link mobile-organizer-dialog-facebook" target="_blank" rel="noopener noreferrer" aria-label="Open organizer Facebook page" title="Facebook" aria-disabled="true" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.6 21v-8.2h2.8l.42-3.2H13.6V7.55c0-.93.26-1.56 1.6-1.56h1.72V3.12c-.3-.04-1.33-.12-2.54-.12-2.51 0-4.23 1.53-4.23 4.34V9.6H7.3v3.2h2.85V21h3.45Z"/></svg>
+        </a>
+      </nav>
+    </section>
+  </div>
+
+  <div class="live-page-layout">
+    <div class="live-page-pinned">
+      <section class="event-heading">
+        <button id="sessionTitleToggle" class="eyebrow session-title-toggle-row" type="button" aria-controls="sessionTitle" aria-expanded="true" aria-label="Hide session title" title="Hide session title"><span class="session-live-badge"><span class="live-pulse" aria-hidden="true"></span><span class="session-title-toggle-label">Live</span></span><span class="session-heading-separator" aria-hidden="true">·</span><span id="sessionMatchType" class="session-match-type">Doubles</span><span class="session-heading-separator" aria-hidden="true">·</span><span id="sessionPlayerCount" class="event-stat-text">0 players</span><span class="session-heading-separator" aria-hidden="true">·</span><span id="sessionCourtCount" class="event-stat-text">0 courts</span></button>
+        <div id="sessionTitleSlide" class="session-title-slide"><h1 id="sessionTitle">Pickle Point Match</h1></div>
+      </section>
+      <nav class="live-tabs" role="tablist" aria-label="Live view sections">
+        <button id="queueTab" class="live-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="liveQueuePanel" data-live-tab="queue"><svg class="live-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H17v16H6.5A2.5 2.5 0 0 0 4 21V5.5Z"/><path d="M17 5h2a2 2 0 0 1 2 2v14H6.5A2.5 2.5 0 0 1 4 18.5"/><path d="M8 7h5M8 10h5"/></svg><span>Queueing</span></button>
+        <button id="rankingsTab" class="live-tab" type="button" role="tab" aria-selected="false" aria-controls="liveRankingsPanel" data-live-tab="rankings"><svg class="live-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 4h8v4a4 4 0 0 1-8 0V4Z"/><path d="M8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4"/><path d="M12 12v5M8 21h8M10 17h4v4h-4z"/></svg><span>Ranking</span></button>
+        <button id="matchesTab" class="live-tab" type="button" role="tab" aria-selected="false" aria-controls="liveMatchesPanel" data-live-tab="matches"><svg class="live-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a4 4 0 0 1-4-4V5a2 2 0 0 1 2-2h3Z"/><path d="M8 3v18M11 8h6M11 12h6M11 16h4"/><path d="M3 17a4 4 0 0 1 4-4h1"/></svg><span>Matches</span></button>
+      </nav>
+    </div>
+
+    <main class="page-shell live-content-scroll">
+    <section id="liveQueuePanel" class="live-tab-panel" role="tabpanel" aria-labelledby="queueTab" data-live-panel="queue">
+      <section id="inactiveNotice" class="notice-card" hidden>
+        <div class="notice-icon">🏓</div>
+        <div><strong>No active queue right now</strong><p>There is currently no active live queue. Live courts and waiting players will appear here when the organizer starts a session.</p></div>
+      </section>
+      <section id="syncNotice" class="sync-notice" hidden>
+        <strong>Local preview mode</strong>
+        <span>This page can update in this browser. To share live updates with other phones, start the included Node server and open this app through its network URL.</span>
+      </section>
+
+      <div class="content-grid">
+        <section class="section-card court-section">
+          <div class="section-heading court-section-heading">
+            <div class="court-section-heading-main">
+              <h2>Courts <span id="courtSectionCount" class="court-live-count panel-count">(0 live)</span></h2>
+            </div>
+            <div class="court-section-heading-actions">
+              <button id="courtLayoutToggle" class="court-layout-toggle" type="button" hidden aria-controls="courtsList" aria-pressed="false" aria-label="Switch courts to horizontal scrolling" title="Switch courts to horizontal scrolling">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="court-layout-icon court-layout-icon-horizontal lucide lucide-unfold-horizontal" aria-hidden="true" focusable="false"><path d="M16 12h6"/><path d="M8 12H2"/><path d="M12 2v2"/><path d="M12 8v2"/><path d="M12 14v2"/><path d="M12 20v2"/><path d="m19 15 3-3-3-3"/><path d="m5 9-3 3 3 3"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="court-layout-icon court-layout-icon-vertical lucide lucide-unfold-vertical" aria-hidden="true" focusable="false"><path d="M12 22v-6"/><path d="M12 8V2"/><path d="M4 12H2"/><path d="M10 12H8"/><path d="M16 12h-2"/><path d="M22 12h-2"/><path d="m15 19-3 3-3-3"/><path d="m15 5-3-3-3 3"/></svg>
+              </button>
+              <button id="courtCollapseAllToggle" class="court-collapse-all-toggle" type="button" hidden aria-controls="courtsList" aria-expanded="false" aria-label="Expand all courts" title="Expand all courts" disabled><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="court-collapse-all-icon court-collapse-icon-expand lucide lucide-list-chevrons-up-down" aria-hidden="true" focusable="false"><path d="M3 5h8"/><path d="M3 12h8"/><path d="M3 19h8"/><path d="m15 8 3-3 3 3"/><path d="m15 16 3 3 3-3"/></svg><span class="court-collapse-all-label">Expand all</span></button>
+            </div>
+          </div>
+          <div id="courtsList" class="courts-grid"><div class="empty-state">Waiting for court information…</div></div>
+        </section>
+      </div>
+
+      <div class="support-grid">
+        <aside class="section-card queue-section">
+          <div class="section-heading queue-section-heading">
+            <h2><span class="queue-heading-label">QUEUE</span><span class="queue-heading-separator" aria-hidden="true">·</span><span id="queueSectionCount" class="queue-waiting-count">0 WAITING</span></h2>
+            <div class="queue-heading-actions">
+              <button id="queueSearchToggle" class="queue-search-toggle" type="button" aria-controls="queueSearchPanel" aria-expanded="false" aria-label="Show queue search" title="Search players in queue">
+                <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m12.7 12.7 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </button>
+              <button id="queueCollapseToggle" class="queue-collapse-toggle" type="button" aria-controls="queueListViewport" aria-expanded="true" aria-label="Hide waiting queue" title="Hide waiting queue">−</button>
+            </div>
+          </div>
+          <div id="queueSearchSlot" class="queue-search-slot" hidden>
+            <label id="queueSearchPanel" class="queue-search-panel live-tab-search live-ranking-searchbar" for="queueListSearch" hidden>
+              <svg class="queue-search-field-icon live-tab-search-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m12.7 12.7 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <input id="queueListSearch" type="search" placeholder="Search queue player..." aria-label="Search players in queue" autocomplete="off" spellcheck="false">
+            </label>
+          </div>
+          <div id="queueListViewport" class="queue-list-viewport" aria-hidden="false">
+            <div id="queueList" class="queue-list"><div class="empty-state">No players in the queue.</div></div>
+          </div>
+        </aside>
+
+        <section id="waitingCourtsSection" class="section-card waiting-courts-section" hidden>
+          <div class="section-heading court-section-heading waiting-court-section-heading">
+            <div class="court-section-heading-main waiting-court-section-heading-main">
+              <h2>Next Up <span id="waitingCourtSectionCount" class="court-live-count panel-count">(0 Planned)</span></h2>
+            </div>
+            <div class="court-section-heading-actions waiting-court-section-heading-actions">
+              <button id="waitingCourtLayoutToggle" class="court-layout-toggle" type="button" hidden aria-controls="waitingCourtsList" aria-pressed="false" aria-label="Switch waiting courts to horizontal scrolling" title="Switch waiting courts to horizontal scrolling">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="court-layout-icon court-layout-icon-horizontal lucide lucide-unfold-horizontal" aria-hidden="true" focusable="false"><path d="M16 12h6"/><path d="M8 12H2"/><path d="M12 2v2"/><path d="M12 8v2"/><path d="M12 14v2"/><path d="M12 20v2"/><path d="m19 15 3-3-3-3"/><path d="m5 9-3 3 3 3"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="court-layout-icon court-layout-icon-vertical lucide lucide-unfold-vertical" aria-hidden="true" focusable="false"><path d="M12 22v-6"/><path d="M12 8V2"/><path d="M4 12H2"/><path d="M10 12H8"/><path d="M16 12h-2"/><path d="M22 12h-2"/><path d="m15 19-3 3-3-3"/><path d="m15 5-3-3-3 3"/></svg>
+              </button>
+              <button id="waitingCourtsCollapseToggle" class="court-collapse-all-toggle waiting-courts-collapse-toggle" type="button" hidden aria-controls="waitingCourtsList" aria-expanded="false" aria-label="Expand all waiting courts" title="Expand all waiting courts"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="court-collapse-all-icon court-collapse-icon-expand lucide lucide-list-chevrons-up-down" aria-hidden="true" focusable="false"><path d="M3 5h8"/><path d="M3 12h8"/><path d="M3 19h8"/><path d="m15 8 3-3 3 3"/><path d="m15 16 3 3 3-3"/></svg><span class="court-collapse-all-label">Expand all</span></button>
+            </div>
+          </div>
+          <div id="waitingCourtsList" class="courts-grid" aria-hidden="false"></div>
+        </section>
+      </div>
+    </section>
+
+    <section id="liveRankingsPanel" class="live-tab-panel" role="tabpanel" aria-labelledby="rankingsTab" data-live-panel="rankings" hidden>
+      <section class="section-card live-tab-card">
+        <div class="section-heading live-tab-section-heading"><div><h2><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="live-tab-heading-icon lucide lucide-trophy" aria-hidden="true" focusable="false"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/></svg><span>Rankings</span></h2><p>Player standings from recorded matches.</p></div></div>
+        <div class="live-tab-search live-ranking-searchbar" role="search">
+          <svg class="live-tab-search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path d="m12.7 12.7 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+          <input id="pageRankingSearch" type="search" placeholder="Search player name..." aria-label="Search player rankings" autocomplete="off" spellcheck="false">
+          <button id="pageRankingFilterToggle" class="live-ranking-filter-toggle" type="button" aria-expanded="false" aria-controls="pageRankingFilterControls" aria-label="Open ranking filters" title="Open ranking filters">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-list-filter-plus" aria-hidden="true" focusable="false"><path d="M12 5H2"/><path d="M6 12h12"/><path d="M9 19h6"/><path d="M16 5h6"/><path d="M19 8V2"/></svg>
+          </button>
+        </div>
+        <div id="pageRankingFilterControls" class="live-ranking-filter-controls" aria-label="Ranking filters" hidden>
+          <div class="leaderboard-filter-row leaderboard-category-filters" role="group" aria-label="Filter rankings by skill category">
+            <button type="button" class="leaderboard-filter-chip category-all active" data-live-ranking-category="ALL" aria-pressed="true">All</button>
+            <button type="button" class="leaderboard-filter-chip category-beg" data-live-ranking-category="BEG" aria-pressed="false">BEG</button>
+            <button type="button" class="leaderboard-filter-chip category-nov" data-live-ranking-category="NOV" aria-pressed="false">NOV</button>
+            <button type="button" class="leaderboard-filter-chip category-int" data-live-ranking-category="INT" aria-pressed="false">INT</button>
+            <button type="button" class="leaderboard-filter-chip category-adv" data-live-ranking-category="ADV" aria-pressed="false">ADV</button>
+            <button type="button" class="leaderboard-filter-chip category-exp" data-live-ranking-category="EXP" aria-pressed="false">EXP</button>
+          </div>
+          <div class="leaderboard-filter-row leaderboard-player-filters" role="group" aria-label="Filter rankings by player type">
+            <button type="button" class="leaderboard-filter-chip player-everyone active" data-live-ranking-scope="EVERYONE" aria-pressed="true">Everyone</button>
+            <button type="button" class="leaderboard-filter-chip player-solo" data-live-ranking-scope="SOLO" aria-pressed="false">Solo</button>
+            <button type="button" class="leaderboard-filter-chip player-lockin" data-live-ranking-scope="LOCK_IN" aria-pressed="false"><span class="leaderboard-filter-lock-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="4.5" y="10" width="15" height="11" rx="2.3"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/><circle cx="12" cy="15" r="1.2"/></svg></span>Lock-in</button>
+          </div>
+          <p id="liveRankingScopeNote" class="live-ranking-scope-note" role="status" aria-live="polite" hidden></p>
+        </div>
+        <div id="pageRankingList" class="live-ranking-list live-ranking-page-list" aria-live="polite"><div class="live-ranking-empty"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="live-ranking-empty-icon lucide lucide-user-search preview-icon" aria-hidden="true" focusable="false"><circle cx="10" cy="7" r="4"/><path d="M10.3 15H7a4 4 0 0 0-4 4v2"/><circle cx="17" cy="17" r="3"/><path d="m21 21-1.9-1.9"/></svg><strong>No ranking standings yet</strong><span>Complete a recorded match to start the live ranking.</span></div></div>
+      </section>
+    </section>
+
+    <section id="liveMatchesPanel" class="live-tab-panel" role="tabpanel" aria-labelledby="matchesTab" data-live-panel="matches" hidden>
+      <section class="section-card live-tab-card">
+        <div class="section-heading live-tab-section-heading"><div><h2><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="live-tab-heading-icon lucide lucide-swatch-book" aria-hidden="true" focusable="false"><path d="M11 17a4 4 0 0 1-8 0V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2Z"/><path d="M16.7 13H19a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H7"/><path d="M 7 17h.01"/><path d="m11 8 2.3-2.3a2.4 2.4 0 0 1 3.404.004L18.6 7.6a2.4 2.4 0 0 1 .026 3.434L9.9 19.8"/></svg><span>Matches</span> <span id="matchesSectionCount" class="panel-count">(0)</span></h2><p>Most recent match results.</p></div></div>
+        <div class="live-tab-search live-matches-searchbar" role="search">
+          <svg class="live-tab-search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path d="m12.7 12.7 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+          <input id="pageMatchesSearch" type="search" placeholder="Search player name..." aria-label="Search match results by player name" autocomplete="off" spellcheck="false">
+          <button id="pageMatchesFilterToggle" class="live-ranking-filter-toggle live-matches-filter-toggle" type="button" aria-expanded="false" aria-controls="pageMatchesFilterControls" aria-label="Open matchup filters" title="Filter matches by two opposing players">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-list-filter-plus" aria-hidden="true" focusable="false"><path d="M12 5H2"/><path d="M6 12h12"/><path d="M9 19h6"/><path d="M16 5h6"/><path d="M19 8V2"/></svg>
+          </button>
+        </div>
+        <div id="pageMatchesFilterControls" class="live-matches-filter-controls" aria-label="Find matches between two players" hidden>
+          <label class="live-matchup-search-wrap"><input id="pageMatchesNameOne" type="search" placeholder="e.g. name" aria-label="First opposing player name" autocomplete="off" spellcheck="false"></label>
+          <span class="live-matchup-vs" aria-hidden="true">VS</span>
+          <label class="live-matchup-search-wrap"><input id="pageMatchesNameTwo" type="search" placeholder="e.g. name" aria-label="Second opposing player name" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <div id="matchesList" class="live-matches-list" aria-live="polite"><div class="live-ranking-empty"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="live-ranking-empty-icon lucide lucide-file-search-corner preview-icon" aria-hidden="true" focusable="false"><path d="M11.1 22H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.589 3.588A2.4 2.4 0 0 1 20 8v3.25"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="m21 22-2.88-2.88"/><circle cx="16" cy="17" r="3"/></svg><strong>No recorded matches yet</strong><span>Finished matches will appear here after they are recorded.</span></div></div>
+      </section>
+    </section>
+    <footer class="page-footer"><span>● PICKLE POINT MATCH</span></footer>
+    </main>
+  </div>
+  <script src="/js/live-view.js?v=live-audit-cleanup-20261109-1&avatar-sync-20261029-2&court-scroll-all-devices-20261104-2&mouse-drag-scroll-20261104-1&live-header-unified-transparent-icons-20261105-4&court-layout-mobile-no-flip-20261105-2&court-layout-scroll-anchor-stable-20261105-1&court-collapse-status-diagram-20261105-1&court-timer-refresh-stability-20261105-1&court-grid-expanded-waiting-collapse-20261105-1&waiting-court-card-collapse-20261105-2&court-heading-toggle-threshold-20261105-1&court-fixed-shell-20261106-1&live-connection-single-source-20261106-1&live-ranking-filters-20261106-1&court-expanded-flow-layout-20261106-1&matchup-search=20261107-3&matchup-search-highlight=20261107-1&live-stable-search-theme-20261107-1&ranking-lock-inline=20261107-3&queue-lock-partner-snapshot=20261107-1&queue-player-mobile-wrap=20261109-1&live-header-theme-icon=20261109-1&court-layout-collapse-svg-icons=20261109-1&live-heading-empty-svg-icons=20261109-1&matches-single-renderer-20261109-1&live-search-empty-state-svg-icons-20261109-2&live-ranking-scope-20261113-1&organizer-profile-stats-20261123-1&organizer-ui-polish-20261123-1&live-queue-polish-20261127-1&ranking-animations-removed-20261127-1&two-live-sessions=20261204-v1&live-search-typing-parity=20261210-1" defer></script>
+
+  <script id="live-page-only-interaction-fixes">
+    (() => {
+      // Clicking an already-active mobile Rankings/Matches shortcut returns to Courts.
+      // The shortcut remains available; only its selected state is toggled off.
+      document.addEventListener('click', event => {
+        const shortcut = event.target.closest?.('.mobile-header-icon-button[data-live-tab]');
+        if (!shortcut || !shortcut.classList.contains('is-active')) return;
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        document.getElementById('queueTab')?.click();
+      }, true);
+
+      // Use a dedicated scroll container only while Rankings or Matches is selected.
+      const panelIds = ['liveRankingsPanel', 'liveMatchesPanel'];
+      const panels = panelIds.map(id => document.getElementById(id)).filter(Boolean);
+      const syncPanelScrollMode = () => {
+        const rankingPanel = document.getElementById('liveRankingsPanel');
+        const matchesPanel = document.getElementById('liveMatchesPanel');
+        const rankingToggle = document.getElementById('pageRankingFilterToggle');
+        const matchesToggle = document.getElementById('pageMatchesFilterToggle');
+        const rankingIsOpen = Boolean(rankingPanel && !rankingPanel.hidden);
+        const matchesIsOpen = Boolean(matchesPanel && !matchesPanel.hidden);
+
+        const listPanelIsOpen = rankingIsOpen || matchesIsOpen;
+        document.body.classList.toggle('live-list-scroll-mode', listPanelIsOpen);
+
+        // A filter control is available only while its own list panel is selected.
+        // Keep the disabled state in sync with the actual panel visibility so it
+        // cannot be activated while its Ranking or Matches view is switched off.
+        if (rankingToggle) {
+          rankingToggle.disabled = !rankingIsOpen;
+          rankingToggle.setAttribute('aria-disabled', String(!rankingIsOpen));
+        }
+        if (matchesToggle) {
+          matchesToggle.disabled = !matchesIsOpen;
+          matchesToggle.setAttribute('aria-disabled', String(!matchesIsOpen));
+        }
+
+        if (!rankingIsOpen) {
+          const controls = document.getElementById('pageRankingFilterControls');
+          controls?.setAttribute('hidden', '');
+          rankingToggle?.classList.remove('is-open');
+          rankingToggle?.setAttribute('aria-expanded', 'false');
+        }
+        if (!matchesIsOpen) {
+          const controls = document.getElementById('pageMatchesFilterControls');
+          controls?.setAttribute('hidden', '');
+          matchesToggle?.classList.remove('is-open');
+          matchesToggle?.setAttribute('aria-expanded', 'false');
+        }
+      };
+
+      const panelObserver = new MutationObserver(syncPanelScrollMode);
+      panels.forEach(panel => panelObserver.observe(panel, {
+        attributes: true,
+        attributeFilter: ['hidden']
+      }));
+      syncPanelScrollMode();
+
+      // Filters stay open when the user clicks elsewhere. They close only when
+      // their own icon is toggled, Escape is pressed, or the active card changes.
+      document.addEventListener('click', event => {
+        const tab = event.target.closest?.('[data-live-tab]');
+        if (!tab) return;
+        const activeTab = document.querySelector('nav.live-tabs [data-live-tab].is-active');
+        if (activeTab?.dataset.liveTab === tab.dataset.liveTab) return;
+
+        const rankingControls = document.getElementById('pageRankingFilterControls');
+        const rankingToggle = document.getElementById('pageRankingFilterToggle');
+        if (rankingControls && !rankingControls.hidden) {
+          rankingControls.hidden = true;
+          rankingToggle?.classList.remove('is-open');
+          rankingToggle?.setAttribute('aria-expanded', 'false');
+          rankingToggle?.setAttribute('aria-label', 'Open ranking filters');
+          if (rankingToggle) rankingToggle.title = 'Open ranking filters';
+        }
+
+        const matchupControls = document.getElementById('pageMatchesFilterControls');
+        const matchupToggle = document.getElementById('pageMatchesFilterToggle');
+        const matchupSearch = document.getElementById('pageMatchesSearch');
+        if (matchupControls && !matchupControls.hidden) {
+          matchupControls.hidden = true;
+          matchupSearch?.closest('.live-matches-searchbar')?.classList.remove('is-matchup-filter-open');
+          if (matchupSearch) matchupSearch.disabled = false;
+          matchupToggle?.classList.remove('is-open');
+          matchupToggle?.setAttribute('aria-expanded', 'false');
+          matchupToggle?.setAttribute('aria-label', 'Open matchup filters');
+          if (matchupToggle) matchupToggle.title = 'Filter matches by two opposing players';
+        }
+      }, true);
+
+      const rankingToggle = document.getElementById('pageRankingFilterToggle');
+      const rankingControls = document.getElementById('pageRankingFilterControls');
+      const closeRankingFilters = (restoreFocus = false) => {
+        if (!rankingControls || rankingControls.hidden) return;
+        rankingControls.hidden = true;
+        rankingToggle?.classList.remove('is-open');
+        rankingToggle?.setAttribute('aria-expanded', 'false');
+        rankingToggle?.setAttribute('aria-label', 'Open ranking filters');
+        if (rankingToggle) rankingToggle.title = 'Open ranking filters';
+        if (restoreFocus) rankingToggle?.focus();
+      };
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && rankingControls && !rankingControls.hidden) {
+          event.preventDefault();
+          closeRankingFilters(true);
+        }
+      });
+
+    })();
+  </script>
+
+
+  <script id="live-page-only-full-match-history">
+    (() => {
+      'use strict';
+      const list = document.getElementById('matchesList');
+      const count = document.getElementById('matchesSectionCount');
+      const search = document.getElementById('pageMatchesSearch');
+      const matchupNameOne = document.getElementById('pageMatchesNameOne');
+      const matchupNameTwo = document.getElementById('pageMatchesNameTwo');
+      const matchupToggle = document.getElementById('pageMatchesFilterToggle');
+      const matchupControls = document.getElementById('pageMatchesFilterControls');
+      if (!list || !count) return;
+
+      const params = new URLSearchParams(location.search);
+      const pageSessionId = String(params.get('session') || '').trim();
+      let liveSessionId = pageSessionId;
+      const livePagePathMatch = location.pathname.match(/^\/([a-z0-9]+(?:-[a-z0-9]+)*)\/live$/i);
+      const livePagePathSlug = livePagePathMatch ? decodeURIComponent(livePagePathMatch[1]) : '';
+      let organizerId = String(params.get('organizer') || livePagePathSlug).trim();
+      let allHistoryMatches = [];
+      let historyLoaded = false;
+      let historyRevision = -1;
+      let loadedHistoryMatchCount = null;
+      let historyDataVersion = 0;
+      let totalMatchCount = null;
+      // The queueing-page Live Matches switch is the source of truth.
+      // Keep the flag from both the public live snapshot and the full app-state stream.
+      let liveMatchesEnabled = null;
+      let liveSessionActive = null;
+      let hasLiveSnapshotAvailability = false;
+      let lastRenderedSignature = '';
+      let preservedScrollTop = 0;
+      let appStateRequestInFlight = false;
+      let appStateRefreshQueued = false;
+      let appStateStream = null;
+      let appStateStreamConnected = false;
+      const matchesShortcut = document.querySelector('.mobile-header-icon-button[data-live-tab="matches"]');
+      const matchesTab = document.getElementById('matchesTab');
+      const notificationBadge = document.getElementById('mobileMatchesNotificationBadge');
+      // Public app-state responses omit private queue data. Match rows load from
+      // a separate endpoint that returns only the sanitized fields shown here.
+      let notificationCount = 0;
+      let notificationBaselineReady = false;
+      let lastObservedFinishedMatchCount = null;
+      let matchesOpenedBeforeInitialHistory = false;
+      const renderMatchNotificationBadge = () => {
+        if (!notificationBadge) return;
+        notificationBadge.textContent = notificationCount > 99 ? '99+' : String(notificationCount);
+        notificationBadge.hidden = notificationCount < 1;
+        notificationBadge.setAttribute('aria-label', `${notificationCount} new finished ${notificationCount === 1 ? 'match' : 'matches'}`);
+        if (matchesShortcut) matchesShortcut.title = notificationCount ? `${notificationCount} new finished ${notificationCount === 1 ? 'match' : 'matches'}` : 'Matches';
+      };
+      const acknowledgeFinishedMatches = () => {
+        matchesOpenedBeforeInitialHistory = true;
+        notificationCount = 0;
+        renderMatchNotificationBadge();
+      };
+      matchesShortcut?.addEventListener('click', acknowledgeFinishedMatches);
+      matchesTab?.addEventListener('click', acknowledgeFinishedMatches);
+      renderMatchNotificationBadge();
+      const trackFinishedMatchCount = value => {
+        const nextCount = Number(value);
+        if (!Number.isFinite(nextCount) || nextCount < 0) return;
+        const normalizedCount = Math.floor(nextCount);
+        if (!notificationBaselineReady) {
+          lastObservedFinishedMatchCount = normalizedCount;
+          notificationBaselineReady = true;
+          // Initial page visit: show the organizer's current finished-match
+          // count as unread, unless Matches was opened while the first snapshot
+          // was loading.
+          notificationCount = matchesOpenedBeforeInitialHistory ? 0 : normalizedCount;
+          renderMatchNotificationBadge();
+          return;
+        }
+        // Session transitions can reset the published count. Rebase silently;
+        // only increases after the latest baseline represent new notifications.
+        if (normalizedCount < lastObservedFinishedMatchCount) {
+          lastObservedFinishedMatchCount = normalizedCount;
+          return;
+        }
+        const added = normalizedCount - lastObservedFinishedMatchCount;
+        lastObservedFinishedMatchCount = normalizedCount;
+        if (added > 0) {
+          notificationCount += added;
+          renderMatchNotificationBadge();
+        }
+      };
+
+      const escapeText = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[char]));
+      const highlight = (value, query) => {
+        const source = String(value ?? '');
+        const terms = [...new Set((Array.isArray(query) ? query : [query]).map(value => String(value ?? '').trim()).filter(Boolean))]
+          .sort((a, b) => b.length - a.length);
+        if (!terms.length) return escapeText(source);
+        const escapedTerms = terms.map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+        const regex = new RegExp(`(${escapedTerms.join('|')})`, 'gi');
+        return source.split(regex).map(part =>
+          terms.some(term => part.toLocaleLowerCase() === term.toLocaleLowerCase())
+            ? `<mark class="live-ranking-search-hit">${escapeText(part)}</mark>`
+            : escapeText(part)
+        ).join('');
+      };
+      const apiUrl = (path, extra = {}) => {
+        const url = new URL(path, location.origin);
+        if (organizerId) url.searchParams.set('organizer', organizerId);
+        const sessionId = pageSessionId || liveSessionId;
+        if (sessionId) url.searchParams.set('session', sessionId);
+        Object.entries(extra).forEach(([key, value]) => url.searchParams.set(key, String(value)));
+        return url.pathname + url.search;
+      };
+      const normalizePlayerName = value => String(value ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+      const logToMatch = (log, appState = {}) => {
+        const activePlayers = [
+          ...(Array.isArray(appState?.players) ? appState.players : []),
+          ...(Array.isArray(appState?.left) ? appState.left : [])
+        ];
+        const formatTeam = side => {
+          const snapshots = Array.isArray(log?.[`${side}Players`]) ? log[`${side}Players`] : [];
+          const ids = Array.isArray(log?.[`${side}Ids`]) ? log[`${side}Ids`] : [];
+          const storedNames = Array.isArray(log?.[`${side}Names`]) ? log[`${side}Names`] : [];
+          const names = storedNames.length ? storedNames : snapshots.map(player => player?.name || player?.nickname || '');
+          return names.map((rawName, index) => {
+            const name = String(rawName || snapshots[index]?.name || snapshots[index]?.nickname || '').trim();
+            if (!name) return '';
+            const normalizedName = normalizePlayerName(name);
+            const indexedSnapshot = snapshots[index] || null;
+            const snapshot = indexedSnapshot && normalizePlayerName(indexedSnapshot.name || indexedSnapshot.nickname) === normalizedName
+              ? indexedSnapshot
+              : snapshots.find(player => normalizePlayerName(player?.name || player?.nickname) === normalizedName) || indexedSnapshot;
+            const playerId = snapshot?.id ?? ids[index];
+            const currentPlayer = playerId != null
+              ? activePlayers.find(player => String(player?.id) === String(playerId))
+              : activePlayers.find(player => normalizePlayerName(player?.name) === normalizedName);
+            const nickname = String(snapshot?.nickname || currentPlayer?.nickname || '').trim();
+            return nickname && normalizePlayerName(nickname) !== normalizedName ? `${name} (${nickname})` : name;
+          }).filter(Boolean);
+        };
+        const rawTeam1Names = Array.isArray(log?.team1Names) ? log.team1Names.map(String) : [];
+        const rawTeam2Names = Array.isArray(log?.team2Names) ? log.team2Names.map(String) : [];
+        const team1Names = formatTeam('team1');
+        const team2Names = formatTeam('team2');
+        const rawWinnerNames = String(log?.winner || '').split(' & ').map(name => normalizePlayerName(name)).filter(Boolean);
+        let winnerTeam = Number(log?.winnerTeam);
+        if (winnerTeam !== 1 && winnerTeam !== 2) {
+          const team1Set = rawTeam1Names.map(normalizePlayerName);
+          const team2Set = rawTeam2Names.map(normalizePlayerName);
+          if (rawWinnerNames.some(name => team1Set.includes(name))) winnerTeam = 1;
+          else if (rawWinnerNames.some(name => team2Set.includes(name))) winnerTeam = 2;
+          else {
+            const scores = String(log?.score || '').split('-').map(Number);
+            winnerTeam = scores.length === 2 && Number.isFinite(scores[0]) && scores[0] > scores[1] ? 1 : 2;
+          }
+        }
+        const winner = (winnerTeam === 1 ? team1Names : team2Names).join(' & ') || String(log?.winner || '');
+        const loser = (winnerTeam === 1 ? team2Names : team1Names).join(' & ') || String(log?.loser || '');
+        return {
+          id: log?.id ?? '',
+          court: String(log?.court || (log?.courtNumber ? `Court ${log.courtNumber}` : 'Court')),
+          winner,
+          loser,
+          team1Names,
+          team2Names,
+          score: log?.recordingMode === 'win-only' ? 'WIN / LOSS' : String(log?.score || ''),
+          endedAt: log?.endedAt || log?.startedAt || null,
+          duration: String(log?.duration || '')
+        };
+      };
+      const searchableNames = match => [
+        match.winner, match.loser,
+        ...(Array.isArray(match.team1Names) ? match.team1Names : []),
+        ...(Array.isArray(match.team2Names) ? match.team2Names : [])
+      ];
+      const sideValues = (match, side) => {
+        const values = Array.isArray(match?.[`${side}Names`]) ? match[`${side}Names`].filter(Boolean).map(String) : [];
+        if (values.length) return values;
+        return [String(side === 'team1' ? (match?.winner || '') : (match?.loser || ''))].filter(Boolean);
+      };
+      const sideHasName = (match, side, query) => {
+        const needle = normalizePlayerName(query);
+        return !needle || sideValues(match, side).some(name => normalizePlayerName(name).includes(needle));
+      };
+      const matchupPasses = match => {
+        if (!matchupControls || matchupControls.hidden) return true;
+        const first = String(matchupNameOne?.value || '').trim();
+        const second = String(matchupNameTwo?.value || '').trim();
+        if (!first && !second) return true;
+        const firstOn1 = sideHasName(match, 'team1', first);
+        const firstOn2 = sideHasName(match, 'team2', first);
+        if (first && second) {
+          const secondOn1 = sideHasName(match, 'team1', second);
+          const secondOn2 = sideHasName(match, 'team2', second);
+          return (firstOn1 && secondOn2) || (firstOn2 && secondOn1);
+        }
+        const partial = first || second;
+        return sideHasName(match, 'team1', partial) || sideHasName(match, 'team2', partial);
+      };
+      const getFilteredMatches = () => {
+        const matchupFilterOpen = !!(matchupControls && !matchupControls.hidden);
+        const needle = matchupFilterOpen ? '' : String(search?.value || '').trim().toLocaleLowerCase();
+        return allHistoryMatches.filter(match => matchupPasses(match) && (!needle || searchableNames(match)
+          .some(name => String(name || '').toLocaleLowerCase().includes(needle))));
+      };
+      const MATCHES_EMPTY_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="live-ranking-empty-icon lucide lucide-file-search-corner preview-icon" aria-hidden="true" focusable="false"><path d="M11.1 22H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.589 3.588A2.4 2.4 0 0 1 20 8v3.25"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="m21 22-2.88-2.88"/><circle cx="16" cy="17" r="3"/></svg>';
+      const emptyMatchStateMarkup = (heading, message, secondaryMessage = '') => `
+        <div class="live-ranking-empty">${MATCHES_EMPTY_ICON}
+          <strong>${escapeText(heading)}</strong>
+          <span>${escapeText(message)}</span>
+          ${secondaryMessage ? `<span>${escapeText(secondaryMessage)}</span>` : ''}
+        </div>`;
+      const MATCHES_UNAVAILABLE_MARKUP = emptyMatchStateMarkup(
+        'Matches unavailable',
+        'Live matches are currently disabled for this moment.',
+        'Request on QM to enable the live matches.'
+      );
+      const NO_MATCHES_MARKUP = emptyMatchStateMarkup(
+        'No recorded matches yet',
+        'Finished matches will appear here after they are recorded.'
+      );
+      const render = (preserveScroll = true) => {
+        const matchesAvailable = liveMatchesEnabled !== false && liveSessionActive !== false;
+
+        // Fast path: when Live Matches is OFF, do not filter, serialize, or map
+        // the full match history. This keeps the page responsive even when the
+        // organizer has accumulated a large number of match records.
+        if (!matchesAvailable) {
+          if (count.textContent !== '(0)') count.textContent = '(0)';
+          if (list.innerHTML !== MATCHES_UNAVAILABLE_MARKUP) {
+            list.innerHTML = MATCHES_UNAVAILABLE_MARKUP;
+            list.scrollTop = 0;
+            preservedScrollTop = 0;
+          }
+          lastRenderedSignature = 'matches-unavailable';
+          return true;
+        }
+
+        // Until the full app-state is loaded, let the compact live snapshot
+        // renderer provide its small recent-match list as a fallback.
+        if (!historyLoaded) {
+          const fallbackCount = totalMatchCount !== null
+            ? totalMatchCount
+            : list.querySelectorAll('.live-match-row').length;
+          const nextCount = `(${Math.max(0, Number(fallbackCount) || 0)})`;
+          if (count.textContent !== nextCount) count.textContent = nextCount;
+          return false;
+        }
+
+        const matchupFilterOpen = !!(matchupControls && !matchupControls.hidden);
+        const term = matchupFilterOpen ? '' : String(search?.value || '').trim();
+        const firstTerm = matchupFilterOpen ? String(matchupNameOne?.value || '').trim() : '';
+        const secondTerm = matchupFilterOpen ? String(matchupNameTwo?.value || '').trim() : '';
+        const hasSearchFilter = !!(term || firstTerm || secondTerm);
+        const matches = getFilteredMatches();
+        const countValue = hasSearchFilter
+          ? matches.length
+          : Math.max(matches.length, totalMatchCount ?? 0);
+        const nextCount = `(${Math.max(0, Number(countValue) || 0)})`;
+        if (count.textContent !== nextCount) count.textContent = nextCount;
+
+        // Data version + filter terms are enough to identify a rendered result.
+        // Avoid JSON-stringifying every match (and its nested player arrays) on
+        // each live update; that became expensive for long-running sessions.
+        const signature = `${historyDataVersion}|${term}|${firstTerm}|${secondTerm}`;
+        if (signature === lastRenderedSignature) return true;
+        lastRenderedSignature = signature;
+
+        let markup;
+        if (!allHistoryMatches.length) {
+          markup = NO_MATCHES_MARKUP;
+        } else if (!matches.length) {
+          const searchLabel = firstTerm && secondTerm ? `${firstTerm} vs ${secondTerm}` : (firstTerm || secondTerm || term);
+          markup = emptyMatchStateMarkup(
+            'No matches found',
+            `No matches found for “${searchLabel}”. Try another name.`
+          );
+        } else {
+          markup = matches.map(match => {
+            const date = match.endedAt ? new Date(match.endedAt) : null;
+            const endedAt = date && !Number.isNaN(date.getTime())
+              ? date.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+            const meta = [endedAt, match.duration].filter(Boolean).join(' · ');
+            const highlightTerms = matchupFilterOpen ? [firstTerm, secondTerm] : term;
+            return `<article class="live-match-row" data-history-match-id="${escapeText(match.id)}">
+              <div class="live-match-topline"><strong>${escapeText(match.court)}</strong><span>${escapeText(meta)}</span></div>
+              <div class="live-match-result"><div class="live-match-winner"><span class="live-match-outcome">WINNER</span><strong>${highlight(match.winner || 'Winner not recorded', highlightTerms)}</strong></div><span class="live-match-vs">VS</span><div class="live-match-loser"><span class="live-match-outcome">OPPONENT</span><strong>${highlight(match.loser || 'Opponent not recorded', highlightTerms)}</strong></div></div>
+              ${match.score ? `<div class="live-match-score">${escapeText(match.score)}</div>` : ''}
+            </article>`;
+          }).join('');
+        }
+
+        const scrollTop = preserveScroll ? (list.scrollTop || preservedScrollTop) : 0;
+        list.innerHTML = markup;
+        list.scrollTop = Math.max(0, scrollTop || 0);
+        preservedScrollTop = list.scrollTop;
+        return true;
+      };
+
+      // One owner for matchesList: live-view.js calls this hook before using its
+      // 12-item snapshot renderer. Return false only while full history is not
+      // ready and the list is available, so the compact snapshot can be used.
+      window.PPM_renderFullMatchHistoryList = preserveScroll => {
+        if (preserveScroll === false) preservedScrollTop = 0;
+        if (!historyLoaded && liveMatchesEnabled !== false && liveSessionActive !== false) return false;
+        return render(preserveScroll !== false);
+      };
+      const applyFullHistory = payload => {
+        const state = payload?.state;
+        if (!state || !Array.isArray(state.logs)) return false;
+        // The dedicated history endpoint returns only sanitized match-list
+        // fields; it never exposes the organizer's full queue or private records.
+        const incomingSessionId = String(state.sessionId || '').trim();
+        const expectedSessionId = pageSessionId || liveSessionId;
+        if (expectedSessionId && incomingSessionId && incomingSessionId !== expectedSessionId) return false;
+        if (incomingSessionId && !pageSessionId) liveSessionId = incomingSessionId;
+        const revision = Number(payload?.revision);
+        if (Number.isFinite(revision) && revision < historyRevision) return false;
+        trackFinishedMatchCount(state.logs.length);
+
+        const wasAvailable = liveMatchesEnabled !== false && liveSessionActive !== false;
+        // Once the public Live View snapshot has arrived, it is the authoritative
+        // source for ON/OFF availability. An app-state fetch can race the two
+        // queueing-page POST requests and briefly return the previous switch value.
+        const nextLiveMatchesEnabled = hasLiveSnapshotAvailability
+          ? liveMatchesEnabled
+          : (typeof state.liveMatchesEnabled === 'boolean'
+            ? state.liveMatchesEnabled
+            : (liveMatchesEnabled === null ? true : liveMatchesEnabled));
+        const nextSessionActive = hasLiveSnapshotAvailability
+          ? liveSessionActive
+          : (typeof state.sessionActive === 'boolean' ? state.sessionActive : liveSessionActive);
+        const willBeAvailable = nextLiveMatchesEnabled !== false && nextSessionActive !== false;
+        const availabilityChanged = wasAvailable !== willBeAvailable;
+        const sameRevision = Number.isFinite(revision) && revision === historyRevision;
+
+        liveMatchesEnabled = nextLiveMatchesEnabled;
+        liveSessionActive = nextSessionActive;
+        if (Number.isFinite(revision)) historyRevision = revision;
+        totalMatchCount = state.logs.length;
+
+        // A disabled list does not need the potentially large logs array mapped
+        // into display objects. Mark history as not loaded so turning it back on
+        // triggers a single fresh load instead of doing work while hidden.
+        if (!willBeAvailable) {
+          const hadHistory = historyLoaded || allHistoryMatches.length > 0;
+          historyLoaded = false;
+          loadedHistoryMatchCount = null;
+          if (hadHistory) {
+            allHistoryMatches = [];
+            historyDataVersion += 1;
+          }
+          if (availabilityChanged || hadHistory || lastRenderedSignature !== 'matches-unavailable') render(false);
+          return true;
+        }
+
+        // Repeated polling at the same app-state revision should not rebuild
+        // the entire history. A transition from OFF to ON still loads when
+        // historyLoaded is false.
+        if (sameRevision && historyLoaded && !availabilityChanged) return false;
+
+        allHistoryMatches = state.logs.slice().reverse().map(log => logToMatch(log, state));
+        loadedHistoryMatchCount = state.logs.length;
+        historyLoaded = true;
+        historyDataVersion += 1;
+        lastRenderedSignature = '';
+        render(true);
+        return true;
+      };
+      const applyLiveCount = state => {
+        if (!state || typeof state !== 'object') return;
+        const wasAvailable = liveMatchesEnabled !== false && liveSessionActive !== false;
+        const previousCount = totalMatchCount;
+        const previousSessionId = liveSessionId;
+        if (typeof state.sessionId === 'string' && state.sessionId.trim()) {
+          const nextSessionId = state.sessionId.trim();
+          if (!pageSessionId && previousSessionId && previousSessionId !== nextSessionId) {
+            historyLoaded = false;
+            historyRevision = -1;
+            loadedHistoryMatchCount = null;
+            allHistoryMatches = [];
+            historyDataVersion += 1;
+            lastRenderedSignature = '';
+          }
+          if (!pageSessionId) liveSessionId = nextSessionId;
+        }
+        if (typeof state.liveMatchesEnabled === 'boolean') {
+          hasLiveSnapshotAvailability = true;
+          liveMatchesEnabled = state.liveMatchesEnabled;
+        }
+        if (typeof state.active === 'boolean') {
+          hasLiveSnapshotAvailability = true;
+          liveSessionActive = state.active;
+        }
+        const value = Number(state.matchCount);
+        if (Number.isFinite(value) && value >= 0) {
+          totalMatchCount = Math.floor(value);
+          trackFinishedMatchCount(totalMatchCount);
+        }
+        const isAvailable = liveMatchesEnabled !== false && liveSessionActive !== false;
+
+        if (wasAvailable !== isAvailable) {
+          lastRenderedSignature = '';
+          if (!isAvailable) {
+            // Release the full history when the feature is switched OFF. The
+            // list is unavailable, so retaining thousands of mapped rows only
+            // wastes memory until the feature is enabled again.
+            historyLoaded = false;
+            allHistoryMatches = [];
+            loadedHistoryMatchCount = null;
+            historyDataVersion += 1;
+          }
+          render(false);
+          return;
+        }
+
+        // Match-count heartbeats do not require filtering or rebuilding the
+        // full list. Keep the count current without touching the match rows.
+        if (!historyLoaded && totalMatchCount !== previousCount) {
+          if (!isAvailable) {
+            if (count.textContent !== '(0)') count.textContent = '(0)';
+          } else {
+            const nextCount = `(${Math.max(0, totalMatchCount || 0)})`;
+            if (count.textContent !== nextCount) count.textContent = nextCount;
+          }
+        } else if (historyLoaded && isAvailable && totalMatchCount !== previousCount) {
+          const hasActiveFilter = (!!matchupControls && !matchupControls.hidden)
+            || !!String(search?.value || '').trim();
+          if (!hasActiveFilter) {
+            const nextCount = `(${Math.max(allHistoryMatches.length, totalMatchCount || 0)})`;
+            if (count.textContent !== nextCount) count.textContent = nextCount;
+          }
+          // The public app-state stream intentionally omits logs. Refresh the
+          // dedicated, sanitized history endpoint whenever the live match count
+          // increases so newly finished matches appear without a page reload.
+          fetchFullHistory();
+        }
+      };
+      const fetchFullHistory = async () => {
+        if (!organizerId || !['http:', 'https:'].includes(location.protocol)) return;
+        if (appStateRequestInFlight) {
+          appStateRefreshQueued = true;
+          return;
+        }
+        appStateRequestInFlight = true;
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 20000);
+        try {
+          const response = await fetch(apiUrl('/api/live-match-history', { _: Date.now() }), {
+            cache: 'no-store', credentials: 'same-origin', signal: controller.signal
+          });
+          if (!response.ok) return;
+          const payload = await response.json();
+          applyFullHistory(payload);
+        } catch (_) {
+          // Keep the last complete history and count during temporary network errors.
+        } finally {
+          window.clearTimeout(timeout);
+          appStateRequestInFlight = false;
+          if (appStateRefreshQueued) {
+            appStateRefreshQueued = false;
+            fetchFullHistory();
+          }
+        }
+      };
+      const startHistoryStream = () => {
+        if (!organizerId || typeof EventSource === 'undefined' || !['http:', 'https:'].includes(location.protocol)) return;
+        if (appStateStream && appStateStream.readyState !== EventSource.CLOSED) return;
+        try {
+          const source = new EventSource(apiUrl('/api/shared-events'));
+          appStateStream = source;
+          source.addEventListener('app-state', event => {
+            try {
+              const payload = JSON.parse(event.data);
+              if (!applyFullHistory(payload)) {
+                // Public app-state events intentionally omit match rows, but
+                // include the aggregate count so a completed match can trigger
+                // a fresh read after the organizer's save has committed.
+                const announcedCount = Number(payload?.state?.matchCount);
+                if (liveMatchesEnabled !== false && liveSessionActive !== false &&
+                    Number.isFinite(announcedCount) && announcedCount >= 0 &&
+                    announcedCount !== loadedHistoryMatchCount) {
+                  trackFinishedMatchCount(announcedCount);
+                  fetchFullHistory();
+                }
+              }
+            } catch (_) {}
+          });
+          source.onopen = () => { appStateStreamConnected = true; };
+          source.onerror = () => {
+            appStateStreamConnected = false;
+            if (source.readyState === EventSource.CLOSED && appStateStream === source) appStateStream = null;
+          };
+        } catch (_) {
+          appStateStream = null;
+          appStateStreamConnected = false;
+        }
+      };
+      const ensureHistorySync = (refresh = false) => {
+        if (!organizerId || !['http:', 'https:'].includes(location.protocol)) return;
+        startHistoryStream();
+        // Stay subscribed so an ON change is received, but never download the
+        // entire log history while Live Matches is disabled or the session is off.
+        if (liveMatchesEnabled === false || liveSessionActive === false) return;
+        if (refresh || !historyLoaded) fetchFullHistory();
+      };
+
+      // Matches rendering is coordinated through PPM_renderFullMatchHistoryList;
+      // avoid observing child mutations that can trigger competing full re-renders.
+
+      list.addEventListener('scroll', () => { preservedScrollTop = list.scrollTop; }, { passive: true });
+      const refreshMatchFilters = () => {
+        // Keep the user's current list position while the results update.
+        // Route through the Live View's single renderer so the compact recent
+        // snapshot remains usable until the full history has finished loading.
+        preservedScrollTop = list.scrollTop;
+        if (typeof window.PPM_refreshLiveMatches === 'function') {
+          window.PPM_refreshLiveMatches(true);
+          return;
+        }
+        render();
+      };
+      matchupToggle?.addEventListener('click', () => {
+        if (!matchupControls) return;
+        const opening = matchupControls.hidden;
+        const searchbar = search?.closest('.live-matches-searchbar');
+        matchupControls.hidden = !opening;
+        searchbar?.classList.toggle('is-matchup-filter-open', opening);
+        if (search) search.disabled = opening;
+        matchupToggle.classList.toggle('is-open', opening);
+        matchupToggle.setAttribute('aria-expanded', String(opening));
+        matchupToggle.setAttribute('aria-label', opening ? 'Close matchup filters' : 'Open matchup filters');
+        matchupToggle.title = opening ? 'Hide matchup filters' : 'Filter matches by two opposing players';
+        // Keep both typed matchup values when the panel closes. They are ignored
+        // while closed and restored automatically the next time it opens.
+        refreshMatchFilters();
+        if (opening) matchupNameOne?.focus();
+        else search?.focus();
+      });
+
+      const closeMatchupFilters = (restoreFocus = false) => {
+        if (!matchupControls || matchupControls.hidden) return;
+        matchupControls.hidden = true;
+        search?.closest('.live-matches-searchbar')?.classList.remove('is-matchup-filter-open');
+        if (search) search.disabled = false;
+        matchupToggle?.classList.remove('is-open');
+        matchupToggle?.setAttribute('aria-expanded', 'false');
+        matchupToggle?.setAttribute('aria-label', 'Open matchup filters');
+        if (matchupToggle) matchupToggle.title = 'Filter matches by two opposing players';
+        refreshMatchFilters();
+        if (restoreFocus) matchupToggle?.focus();
+      };
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && matchupControls && !matchupControls.hidden) {
+          event.preventDefault();
+          closeMatchupFilters(true);
+        }
+      });
+      // live-view.js owns the only /api/live-state request and /api/live-events
+      // stream. It shares the resolved organizer scope and current snapshot here.
+      window.addEventListener('ppm-live-view-state', event => {
+        const detail = event.detail || {};
+        const scope = String(detail.organizerId || '').trim();
+        if (scope && scope !== organizerId) organizerId = scope;
+        if (detail.state) applyLiveCount(detail.state);
+        ensureHistorySync();
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') ensureHistorySync(true);
+      });
+      window.addEventListener('pageshow', () => ensureHistorySync(true));
+
+      // QR links normally carry an organizer ID or use the organizer slug in
+      // the path (/:organizerSlug/live). Plain /live URLs keep the
+      // legacy default/login scope behavior, and the main Live View resolves it and
+      // emits it through ppm-live-view-state above.
+      ensureHistorySync(true);
+
+      // Keep a low-frequency fallback only for full history when the app-state
+      // stream is disconnected. Live queue/court state is never polled twice.
+      window.setInterval(() => {
+        if (document.visibilityState !== 'visible') return;
+        startHistoryStream();
+        if (liveMatchesEnabled === false || liveSessionActive === false) return;
+        if (!appStateStreamConnected) fetchFullHistory();
+      }, 15000);
+    })();
+  </script>
+
+  <script id="live-page-queue-waiting-clock-enhancement">
+    (() => {
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const waitingList = document.getElementById('queueList');
+      if (!waitingList) return;
+
+      const makePath = (d, className) => {
+        const path = document.createElementNS(svgNS, 'path');
+        path.setAttribute('d', d);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', 'currentColor');
+        path.setAttribute('stroke-width', '2');
+        path.setAttribute('stroke-linecap', 'round');
+        path.setAttribute('stroke-linejoin', 'round');
+        if (className) path.setAttribute('class', className);
+        return path;
+      };
+
+      const createClock = () => {
+        const svg = document.createElementNS(svgNS, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('width', '24');
+        svg.setAttribute('height', '24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('focusable', 'false');
+        svg.setAttribute('class', 'queue-waiting-clock');
+
+        const orbit = document.createElementNS(svgNS, 'g');
+        orbit.setAttribute('class', 'queue-waiting-clock-orbit');
+        orbit.append(
+          makePath('M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'),
+          makePath('M3 3v5h5')
+        );
+
+        svg.append(
+          orbit,
+          makePath('M12 7v5', 'queue-waiting-clock-minute'),
+          makePath('M12 12l4 2', 'queue-waiting-clock-hour')
+        );
+        return svg;
+      };
+
+      const decorateWaitingTime = element => {
+        // live-view.js refreshes textContent periodically, so rebuild only
+        // when that refresh has replaced our icon/label pair.
+        if (element.querySelector('.queue-waiting-clock')) return;
+        const duration = element.textContent.trim();
+        const label = document.createElement('span');
+        label.className = 'queue-waiting-time-label';
+        label.textContent = duration;
+        element.replaceChildren(createClock(), label);
+      };
+
+      const decorateQueue = () => {
+        waitingList.querySelectorAll('.queue-waiting-time').forEach(decorateWaitingTime);
+      };
+
+      decorateQueue();
+      new MutationObserver(decorateQueue).observe(waitingList, {
+        childList: true,
+        characterData: true,
+        subtree: true
+      });
+    })();
+  </script>
+
+  <script id="live-page-mobile-organizer-details">
+    (() => {
+      'use strict';
+      const trigger = document.getElementById('mobileSessionOrganizer');
+      const dialog = document.getElementById('mobileOrganizerDialog');
+      const dialogCard = dialog?.querySelector('.mobile-organizer-dialog-card');
+      const dialogLogo = document.getElementById('mobileOrganizerDialogLogo');
+      const dialogLogoFrame = document.getElementById('mobileOrganizerDialogLogoFrame');
+      const dialogBackground = document.getElementById('mobileOrganizerDialogBackground');
+      const dialogName = document.getElementById('mobileOrganizerDialogName');
+      const dialogNotes = document.getElementById('mobileOrganizerDialogNotes');
+      const registeredPlayers = document.getElementById('mobileOrganizerRegisteredPlayers');
+      const recordedMatches = document.getElementById('mobileOrganizerRecordedMatches');
+      const totalSessions = document.getElementById('mobileOrganizerTotalSessions');
+      const reclubLink = document.getElementById('mobileOrganizerReclubLink');
+      const facebookLink = document.getElementById('mobileOrganizerFacebookLink');
+      const sourceLogo = document.getElementById('sessionOrganizerLogo');
+      const sourceName = document.getElementById('sessionOrganizerName');
+      if (!trigger || !dialog || !dialogCard || !dialogLogo || !dialogName) return;
+
+      let closeTimer = 0;
+      let closeSequence = 0;
+      let latestProfile = null;
+      const countFrames = new WeakMap();
+      const normalizedLogoCache = new Map();
+      const pendingLogoConversions = new Map();
+      let dialogLogoSequence = 0;
+      let dialogLogoEdgeAnimationFrame = 0;
+      let dialogLogoEdgeLastFrameTime = 0;
+      let dialogLogoEdgeAngle = 0;
+      const isOpen = () => !dialog.hidden;
+      const hasMobileOrganizerDialogLogoEdge = () => Boolean(dialogLogoFrame && (
+        dialogLogoFrame.classList.contains('has-organizer-edge-mask') ||
+        dialogLogoFrame.classList.contains('has-organizer-edge-fallback')
+      ));
+
+  function createLiveOrganizerDialogLogoEdgeMask(image) {
+    // Build a thin alpha mask from the actual visible PNG/logo silhouette.
+    // This lets the animated light follow the logo's own outline instead of
+    // drawing a rotating rectangle around the image element.
+    try {
+      if (!image || !image.naturalWidth || !image.naturalHeight) return '';
+      const maxDimension = 360;
+      const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
+      const width = Math.max(2, Math.round(image.naturalWidth * scale));
+      const height = Math.max(2, Math.round(image.naturalHeight * scale));
+      const sourceCanvas = document.createElement('canvas');
+      sourceCanvas.width = width;
+      sourceCanvas.height = height;
+      const sourceContext = sourceCanvas.getContext('2d', {willReadFrequently:true});
+      if (!sourceContext) return '';
+      sourceContext.clearRect(0, 0, width, height);
+      sourceContext.drawImage(image, 0, 0, width, height);
+      const source = sourceContext.getImageData(0, 0, width, height);
+      const pixels = source.data;
+      const total = width * height;
+      const visible = new Uint8Array(total);
+      let visibleCount = 0;
+      let transparentCount = 0;
+      for (let i = 0; i < total; i++) {
+        const alpha = pixels[i * 4 + 3];
+        if (alpha > 18) { visible[i] = 1; visibleCount++; }
+        else transparentCount++;
+      }
+
+      // Some organizers upload a PNG with a flat white/solid background rather
+      // than transparency. When all four corners agree, remove only that
+      // border-connected background for outline tracing; the displayed logo
+      // itself is never altered.
+      if (transparentCount < total * 0.015 && visibleCount > total * 0.8) {
+        const cornerSamples = [];
+        const patch = Math.max(2, Math.min(12, Math.floor(Math.min(width, height) / 12)));
+        const cornerStarts = [[0,0],[width-patch,0],[0,height-patch],[width-patch,height-patch]];
+        for (const [sx, sy] of cornerStarts) {
+          let r = 0, g = 0, b = 0, n = 0;
+          for (let y = sy; y < sy + patch; y++) for (let x = sx; x < sx + patch; x++) {
+            const at = (y * width + x) * 4;
+            if (pixels[at + 3] > 18) { r += pixels[at]; g += pixels[at + 1]; b += pixels[at + 2]; n++; }
+          }
+          cornerSamples.push(n ? [r/n,g/n,b/n] : null);
+        }
+        const validCorners = cornerSamples.filter(Boolean);
+        if (validCorners.length === 4) {
+          const mean = [0,1,2].map(channel => validCorners.reduce((sum, color) => sum + color[channel], 0) / 4);
+          const cornerSpread = Math.max(...validCorners.map(color => Math.hypot(color[0]-mean[0], color[1]-mean[1], color[2]-mean[2])));
+          if (cornerSpread < 42) {
+            const backgroundLike = index => {
+              const at = index * 4;
+              return Math.hypot(pixels[at]-mean[0], pixels[at+1]-mean[1], pixels[at+2]-mean[2]) < 54;
+            };
+            const queue = new Int32Array(total);
+            let head = 0, tail = 0;
+            const enqueue = index => {
+              if (index < 0 || index >= total || !visible[index] || !backgroundLike(index)) return;
+              visible[index] = 0;
+              queue[tail++] = index;
+            };
+            for (let x = 0; x < width; x++) { enqueue(x); enqueue((height-1)*width+x); }
+            for (let y = 1; y < height-1; y++) { enqueue(y*width); enqueue(y*width+width-1); }
+            while (head < tail) {
+              const index = queue[head++];
+              const x = index % width;
+              if (x > 0) enqueue(index-1);
+              if (x+1 < width) enqueue(index+1);
+              if (index >= width) enqueue(index-width);
+              if (index + width < total) enqueue(index+width);
+            }
+          }
+        }
+      }
+
+      const edgeCanvas = document.createElement('canvas');
+      edgeCanvas.width = width;
+      edgeCanvas.height = height;
+      const edgeContext = edgeCanvas.getContext('2d');
+      if (!edgeContext) return '';
+      const edgeImage = edgeContext.createImageData(width, height);
+      const radius = Math.max(3, Math.round(Math.min(width, height) * 0.027));
+      const directions = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];
+      let edgePixels = 0;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const index = y * width + x;
+          if (!visible[index]) continue;
+          let isEdge = false;
+          for (const [dx,dy] of directions) {
+            const nx = x + dx * radius;
+            const ny = y + dy * radius;
+            if (nx < 0 || nx >= width || ny < 0 || ny >= height || !visible[ny * width + nx]) {
+              isEdge = true;
+              break;
+            }
+          }
+          if (isEdge) {
+            const sourceAlpha = pixels[index * 4 + 3];
+            const output = index * 4;
+            edgeImage.data[output] = 255;
+            edgeImage.data[output+1] = 255;
+            edgeImage.data[output+2] = 255;
+            edgeImage.data[output+3] = sourceAlpha;
+            edgePixels++;
+          }
+        }
+      }
+      if (!edgePixels) return '';
+      edgeContext.putImageData(edgeImage, 0, 0);
+      return edgeCanvas.toDataURL('image/png');
+    } catch (_) {
+      // Keep the live dialog usable on browsers that restrict canvas pixel access.
+      return '';
+    }
+  }
+
+
+      const stopMobileOrganizerDialogLogoEdgeAnimation = () => {
+        if (dialogLogoEdgeAnimationFrame) {
+          window.cancelAnimationFrame(dialogLogoEdgeAnimationFrame);
+          dialogLogoEdgeAnimationFrame = 0;
+        }
+        dialogLogoEdgeLastFrameTime = 0;
+      };
+      const startMobileOrganizerDialogLogoEdgeAnimation = () => {
+        stopMobileOrganizerDialogLogoEdgeAnimation();
+        if (!dialogLogoFrame || !hasMobileOrganizerDialogLogoEdge() || !isOpen()) return;
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+          dialogLogoFrame.style.setProperty('--mobile-organizer-dialog-logo-edge-angle', '0deg');
+          return;
+        }
+        const animate = timestamp => {
+          if (!dialogLogoFrame.isConnected || !hasMobileOrganizerDialogLogoEdge()) {
+            stopMobileOrganizerDialogLogoEdgeAnimation();
+            return;
+          }
+          // Start as soon as the dialog is unhidden. Do not wait for its CSS
+          // entrance class: image load and dialog-open transitions can finish
+          // in either order on slower mobile devices.
+          if (!isOpen() || document.hidden) {
+            dialogLogoEdgeAnimationFrame = 0;
+            dialogLogoEdgeLastFrameTime = 0;
+            return;
+          }
+          if (!dialogLogoEdgeLastFrameTime) dialogLogoEdgeLastFrameTime = timestamp;
+          const elapsed = Math.min(64, Math.max(0, timestamp - dialogLogoEdgeLastFrameTime));
+          dialogLogoEdgeLastFrameTime = timestamp;
+          dialogLogoEdgeAngle = (dialogLogoEdgeAngle + elapsed * (360 / 3200)) % 360;
+          dialogLogoFrame.style.setProperty('--mobile-organizer-dialog-logo-edge-angle', `${dialogLogoEdgeAngle.toFixed(2)}deg`);
+          dialogLogoEdgeAnimationFrame = window.requestAnimationFrame(animate);
+        };
+        dialogLogoEdgeAnimationFrame = window.requestAnimationFrame(animate);
+      };
+      const clearMobileOrganizerDialogLogoEffects = () => {
+        stopMobileOrganizerDialogLogoEdgeAnimation();
+        if (!dialogLogoFrame) return;
+        dialogLogoFrame.classList.remove('has-organizer-edge-mask', 'has-organizer-edge-fallback');
+        dialogLogoFrame.style.removeProperty('--mobile-organizer-dialog-logo-edge-mask');
+        dialogLogoFrame.style.removeProperty('--mobile-organizer-dialog-logo-edge-angle');
+      };
+      const activateMobileOrganizerDialogLogoEffects = () => {
+        if (!dialogLogoFrame || !dialogLogo.complete || !dialogLogo.naturalWidth || dialogLogo.hidden) return;
+        const edgeMask = createLiveOrganizerDialogLogoEdgeMask(dialogLogo);
+        clearMobileOrganizerDialogLogoEffects();
+
+        // Prefer the thin outline mask used on Registration. If canvas pixel
+        // access is unavailable on a browser/device, fall back to the image's
+        // own alpha silhouette so the rotating light still remains visible.
+        const silhouetteMask = edgeMask || dialogLogo.currentSrc || dialogLogo.src || dialogLogo.getAttribute('src') || '';
+        if (!silhouetteMask) return;
+        dialogLogoFrame.style.setProperty('--mobile-organizer-dialog-logo-edge-mask', `url("${silhouetteMask}")`);
+        dialogLogoFrame.style.setProperty('--mobile-organizer-dialog-logo-edge-angle', `${dialogLogoEdgeAngle.toFixed(2)}deg`);
+        dialogLogoFrame.classList.add(edgeMask ? 'has-organizer-edge-mask' : 'has-organizer-edge-fallback');
+        startMobileOrganizerDialogLogoEdgeAnimation();
+      };
+
+      const convertLiveOrganizerLogoToTransparentPng = value => {
+        const url = String(value || '').trim();
+        if (!url) return Promise.resolve('');
+        // Organizer profile logos are server-validated PNG/JPEG/WebP data URLs.
+        // Keep unsupported/remote sources usable without attempting canvas access.
+        if (!/^data:image\/(?:png|jpeg|webp);base64,/i.test(url)) return Promise.resolve(url);
+        if (normalizedLogoCache.has(url)) return Promise.resolve(normalizedLogoCache.get(url));
+        if (pendingLogoConversions.has(url)) return pendingLogoConversions.get(url);
+
+        const conversion = new Promise(resolve => {
+          const sourceImage = new Image();
+          sourceImage.onload = () => {
+            const normalized = normalizeLiveOrganizerLogoToPng(sourceImage) || url;
+            normalizedLogoCache.set(url, normalized);
+            // Keep a small cache because organizer logos can be large data URLs.
+            if (normalizedLogoCache.size > 8) {
+              const oldestKey = normalizedLogoCache.keys().next().value;
+              normalizedLogoCache.delete(oldestKey);
+            }
+            resolve(normalized);
+          };
+          sourceImage.onerror = () => resolve(url);
+          sourceImage.src = url;
+        }).catch(() => url).finally(() => pendingLogoConversions.delete(url));
+        pendingLogoConversions.set(url, conversion);
+        return conversion;
+      };
+
+      const setOrganizerLogo = value => {
+        const url = String(value || '').trim();
+        const sequence = ++dialogLogoSequence;
+        dialogLogo.onerror = () => {
+          if (sequence !== dialogLogoSequence) return;
+          clearMobileOrganizerDialogLogoEffects();
+          dialogLogo.hidden = true;
+          if (dialogLogoFrame) dialogLogoFrame.hidden = true;
+          dialogLogo.removeAttribute('src');
+        };
+        if (!url) {
+          clearMobileOrganizerDialogLogoEffects();
+          dialogLogo.hidden = true;
+          if (dialogLogoFrame) dialogLogoFrame.hidden = true;
+          dialogLogo.removeAttribute('src');
+          return;
+        }
+
+        // Avoid showing an unprocessed white/solid rectangle while conversion runs.
+        clearMobileOrganizerDialogLogoEffects();
+        dialogLogo.hidden = true;
+        if (dialogLogoFrame) dialogLogoFrame.hidden = true;
+        convertLiveOrganizerLogoToTransparentPng(url).then(normalizedUrl => {
+          if (sequence !== dialogLogoSequence || !normalizedUrl) return;
+          const nextUrl = normalizedUrl || url;
+          if (dialogLogo.getAttribute('src') === nextUrl && dialogLogo.complete && dialogLogo.naturalWidth > 0) {
+            dialogLogo.hidden = false;
+            if (dialogLogoFrame) dialogLogoFrame.hidden = false;
+            activateMobileOrganizerDialogLogoEffects();
+            return;
+          }
+          dialogLogo.onload = () => {
+            if (sequence !== dialogLogoSequence) return;
+            dialogLogo.hidden = false;
+            if (dialogLogoFrame) dialogLogoFrame.hidden = false;
+            activateMobileOrganizerDialogLogoEffects();
+          };
+          dialogLogo.src = nextUrl;
+        });
+      };
+      function normalizeLiveOrganizerLogoToPng(image) {
+      try {
+        if (!image || !image.naturalWidth || !image.naturalHeight) return '';
+        const maxSide = 1024;
+        const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+        const width = Math.max(1, Math.round(image.naturalWidth * scale));
+        const height = Math.max(1, Math.round(image.naturalHeight * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext('2d', {willReadFrequently:true});
+        if (!context) return '';
+        context.clearRect(0, 0, width, height);
+        context.drawImage(image, 0, 0, width, height);
+
+        const source = context.getImageData(0, 0, width, height);
+        const pixels = source.data;
+        const total = width * height;
+        let transparentCount = 0;
+        let visibleCount = 0;
+        for (let index = 0; index < total; index++) {
+          if (pixels[index * 4 + 3] <= 18) transparentCount++;
+          else visibleCount++;
+        }
+
+        // Convert opaque logos with a flat white/solid border background into
+        // transparent PNGs. Only border-connected background pixels are removed,
+        // so enclosed white details inside the actual logo remain untouched.
+        if (transparentCount < total * 0.015 && visibleCount > total * 0.8) {
+          const patch = Math.max(2, Math.min(12, Math.floor(Math.min(width, height) / 12)));
+          const cornerStarts = [[0,0],[width-patch,0],[0,height-patch],[width-patch,height-patch]];
+          const cornerSamples = [];
+          for (const [startX, startY] of cornerStarts) {
+            let red = 0, green = 0, blue = 0, count = 0;
+            for (let y = startY; y < startY + patch; y++) {
+              for (let x = startX; x < startX + patch; x++) {
+                const at = (y * width + x) * 4;
+                if (pixels[at + 3] <= 18) continue;
+                red += pixels[at];
+                green += pixels[at + 1];
+                blue += pixels[at + 2];
+                count++;
+              }
+            }
+            cornerSamples.push(count ? [red / count, green / count, blue / count] : null);
+          }
+          const validCorners = cornerSamples.filter(Boolean);
+          if (validCorners.length === 4) {
+            const background = [0,1,2].map(channel => validCorners.reduce((sum, color) => sum + color[channel], 0) / 4);
+            const cornerSpread = Math.max(...validCorners.map(color => Math.hypot(
+              color[0] - background[0], color[1] - background[1], color[2] - background[2]
+            )));
+            if (cornerSpread < 42) {
+              const visited = new Uint8Array(total);
+              const queue = new Int32Array(total);
+              let head = 0;
+              let tail = 0;
+              const backgroundTolerance = 84;
+              const enqueue = index => {
+                if (index < 0 || index >= total || visited[index]) return;
+                const at = index * 4;
+                if (pixels[at + 3] <= 18) return;
+                const distance = Math.hypot(
+                  pixels[at] - background[0],
+                  pixels[at + 1] - background[1],
+                  pixels[at + 2] - background[2]
+                );
+                if (distance > backgroundTolerance) return;
+                visited[index] = 1;
+                queue[tail++] = index;
+              };
+              for (let x = 0; x < width; x++) {
+                enqueue(x);
+                enqueue((height - 1) * width + x);
+              }
+              for (let y = 1; y < height - 1; y++) {
+                enqueue(y * width);
+                enqueue(y * width + width - 1);
+              }
+              while (head < tail) {
+                const index = queue[head++];
+                const x = index % width;
+                if (x > 0) enqueue(index - 1);
+                if (x + 1 < width) enqueue(index + 1);
+                if (index >= width) enqueue(index - width);
+                if (index + width < total) enqueue(index + width);
+              }
+
+              for (let index = 0; index < total; index++) {
+                if (!visited[index]) continue;
+                const at = index * 4;
+                const red = pixels[at];
+                const green = pixels[at + 1];
+                const blue = pixels[at + 2];
+                // Estimate edge opacity from the strongest difference to the
+                // sampled background, then unblend the original background tint.
+                const alpha = Math.max(
+                  Math.abs(red - background[0]),
+                  Math.abs(green - background[1]),
+                  Math.abs(blue - background[2])
+                );
+                if (alpha < 8) {
+                  pixels[at] = 0;
+                  pixels[at + 1] = 0;
+                  pixels[at + 2] = 0;
+                  pixels[at + 3] = 0;
+                  continue;
+                }
+                const opacity = Math.max(1, Math.min(255, alpha)) / 255;
+                pixels[at] = Math.max(0, Math.min(255, Math.round((red - (1 - opacity) * background[0]) / opacity)));
+                pixels[at + 1] = Math.max(0, Math.min(255, Math.round((green - (1 - opacity) * background[1]) / opacity)));
+                pixels[at + 2] = Math.max(0, Math.min(255, Math.round((blue - (1 - opacity) * background[2]) / opacity)));
+                pixels[at + 3] = Math.round(opacity * 255);
+              }
+              context.putImageData(source, 0, 0);
+            }
+          }
+        }
+        return canvas.toDataURL('image/png');
+      } catch (_) {
+        // The original logo remains available when live-page canvas processing is blocked.
+        return '';
+      }
+      }
+
+      const formatCount = value => {
+        const count = Math.max(0, Math.floor(Number(value) || 0));
+        return new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(count);
+      };
+      const setCountImmediately = (element, value) => {
+        if (!element) return;
+        const target = Math.max(0, Math.floor(Number(value) || 0));
+        const activeFrame = countFrames.get(element);
+        if (activeFrame) cancelAnimationFrame(activeFrame);
+        countFrames.delete(element);
+        element.dataset.countValue = String(target);
+        element.dataset.countTarget = String(target);
+        element.textContent = formatCount(target);
+      };
+      const animateCount = (element, value, restart = false) => {
+        if (!element) return;
+        const target = Math.max(0, Math.floor(Number(value) || 0));
+        if (!restart && element.dataset.countTarget === String(target)) return;
+        const activeFrame = countFrames.get(element);
+        if (activeFrame) cancelAnimationFrame(activeFrame);
+        countFrames.delete(element);
+
+        const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;
+        const start = restart ? 0 : Math.max(0, Number(element.dataset.countValue) || 0);
+        element.dataset.countTarget = String(target);
+        if (reducedMotion || start === target) {
+          setCountImmediately(element, target);
+          return;
+        }
+
+        element.dataset.countValue = String(start);
+        element.textContent = formatCount(start);
+        const delta = Math.abs(target - start);
+        const duration = Math.min(1450, Math.max(760, 650 + Math.log10(delta + 1) * 170));
+        let startedAt = 0;
+        const tick = timestamp => {
+          if (!startedAt) startedAt = timestamp;
+          const progress = Math.min(1, (timestamp - startedAt) / duration);
+          const eased = 1 - Math.pow(1 - progress, 3);
+          const current = Math.round(start + (target - start) * eased);
+          element.dataset.countValue = String(current);
+          element.textContent = formatCount(current);
+          if (progress < 1) {
+            countFrames.set(element, requestAnimationFrame(tick));
+          } else {
+            element.dataset.countValue = String(target);
+            element.dataset.countTarget = String(target);
+            element.textContent = formatCount(target);
+            countFrames.delete(element);
+          }
+        };
+        countFrames.set(element, requestAnimationFrame(tick));
+      };
+      const setImage = (image, value) => {
+        if (!image) return;
+        const url = String(value || '').trim();
+        image.onerror = () => {
+          image.hidden = true;
+          image.removeAttribute('src');
+        };
+        if (!url) {
+          image.hidden = true;
+          image.removeAttribute('src');
+          return;
+        }
+        if (image.getAttribute('src') !== url) image.src = url;
+        image.hidden = false;
+      };
+      const setLink = (link, value) => {
+        if (!link) return;
+        const url = String(value || '').trim();
+        link.hidden = false;
+        if (!url) {
+          link.removeAttribute('href');
+          link.setAttribute('aria-disabled', 'true');
+          link.setAttribute('tabindex', '-1');
+          return;
+        }
+        link.href = url;
+        link.removeAttribute('aria-disabled');
+        link.removeAttribute('tabindex');
+      };
+      const applyProfile = (profile, animateStats = isOpen(), restartStats = false) => {
+        if (!profile || typeof profile !== 'object') return;
+        latestProfile = profile;
+        const name = String(profile.organizerName || trigger.textContent || sourceName?.textContent || '').trim();
+        if (name) dialogName.textContent = name;
+        setOrganizerLogo(profile.organizerLogo || sourceLogo?.getAttribute('src') || '');
+        setImage(dialogBackground, profile.organizerBackground || '');
+        if (dialogNotes) {
+          dialogNotes.textContent = String(profile.organizerNotes || '').trim();
+          dialogNotes.hidden = !dialogNotes.textContent;
+        }
+        const stats = profile.organizerProfileStats || profile.stats || {};
+        if (animateStats) {
+          animateCount(registeredPlayers, stats.registeredPlayerCount, restartStats);
+          animateCount(recordedMatches, stats.recordedMatchCount, restartStats);
+          animateCount(totalSessions, stats.sessionCount, restartStats);
+        } else {
+          setCountImmediately(registeredPlayers, stats.registeredPlayerCount);
+          setCountImmediately(recordedMatches, stats.recordedMatchCount);
+          setCountImmediately(totalSessions, stats.sessionCount);
+        }
+        setLink(reclubLink, profile.organizerReclubUrl || '');
+        setLink(facebookLink, profile.organizerFacebookUrl || '');
+      };
+      const closeDialog = (restoreFocus = true) => {
+        if (!isOpen() || dialog.classList.contains('is-closing')) return;
+        const sequence = ++closeSequence;
+        stopMobileOrganizerDialogLogoEdgeAnimation();
+        dialog.classList.remove('is-open');
+        dialog.classList.add('is-closing');
+        trigger.setAttribute('aria-expanded', 'false');
+        window.clearTimeout(closeTimer);
+        closeTimer = window.setTimeout(() => {
+          if (sequence !== closeSequence) return;
+          dialog.hidden = true;
+          dialog.setAttribute('aria-hidden', 'true');
+          dialog.classList.remove('is-closing');
+          if (restoreFocus) trigger.focus({ preventScroll: true });
+        }, 210);
+      };
+      const openDialog = () => {
+        const name = String(trigger.textContent || sourceName?.textContent || '').trim();
+        if (!name) return;
+        window.clearTimeout(closeTimer);
+        closeSequence += 1;
+        dialog.classList.remove('is-closing');
+        dialogName.textContent = name;
+        setOrganizerLogo(sourceLogo?.getAttribute('src') || '');
+        dialog.hidden = false;
+        dialog.setAttribute('aria-hidden', 'false');
+        trigger.setAttribute('aria-expanded', 'true');
+        if (latestProfile) applyProfile(latestProfile, true, true);
+        requestAnimationFrame(() => {
+          dialog.classList.add('is-open');
+          if (dialogLogo.complete && dialogLogo.naturalWidth > 0 && !dialogLogo.hidden) {
+            if (hasMobileOrganizerDialogLogoEdge()) startMobileOrganizerDialogLogoEdgeAnimation();
+            else activateMobileOrganizerDialogLogoEffects();
+          }
+        });
+        document.dispatchEvent(new Event('ppm:organizer-profile-refresh-request'));
+        dialogCard.focus({ preventScroll: true });
+      };
+      const toggleDialog = () => isOpen() ? closeDialog() : openDialog();
+      trigger.addEventListener('click', toggleDialog);
+      trigger.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        toggleDialog();
+      });
+      dialog.addEventListener('click', event => {
+        if (event.target === dialog || event.target.closest('[data-organizer-dialog-dismiss]')) closeDialog();
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && isOpen()) {
+          event.preventDefault();
+          closeDialog();
+        }
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stopMobileOrganizerDialogLogoEdgeAnimation();
+        else if (isOpen() && hasMobileOrganizerDialogLogoEdge()) startMobileOrganizerDialogLogoEdgeAnimation();
+      });
+      document.addEventListener('ppm:organizer-profile-update', event => applyProfile(event.detail));
+    })();
+  </script>
+
+  <style id="ppm-live-click-animation-style">
+    /* Live-page-only click feedback: a soft mouse-click ripple. */
+    #ppm-live-click-effects {
+      position: fixed; inset: 0; z-index: 2147483000; overflow: hidden;
+      pointer-events: none; contain: layout style paint;
+    }
+    #ppm-live-click-effects .ppm-live-click-burst {
+      position: absolute; width: 0; height: 0; pointer-events: none;
+    }
+    #ppm-live-click-effects .ppm-live-click-ripple {
+      position: absolute; left: 0; top: 0; width: 52px; height: 52px;
+      border: 2px solid rgba(24, 160, 157, .78); border-radius: 50%;
+      background: radial-gradient(circle, rgba(62, 190, 181, .18) 0%, rgba(62, 190, 181, .07) 48%, transparent 72%);
+      box-shadow: 0 0 0 4px rgba(38, 164, 160, .08), 0 4px 18px rgba(9, 89, 94, .12);
+      transform: translate(-50%, -50%) scale(.22); opacity: 0;
+      animation: ppm-live-click-ripple .62s cubic-bezier(.16, .72, .25, 1) both;
+    }
+    #ppm-live-click-effects .ppm-live-click-core {
+      position: absolute; left: 0; top: 0; width: 9px; height: 9px;
+      border-radius: 50%; background: #168f91;
+      box-shadow: 0 0 0 5px rgba(22, 143, 145, .15), 0 1px 5px rgba(5, 54, 60, .24);
+      transform: translate(-50%, -50%) scale(.2); opacity: 0;
+      animation: ppm-live-click-core .42s ease-out both;
+    }
+    @keyframes ppm-live-click-ripple {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.22); }
+      18% { opacity: .95; }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.48); }
+    }
+    @keyframes ppm-live-click-core {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.2); }
+      28% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(.58); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #ppm-live-click-effects .ppm-live-click-ripple,
+      #ppm-live-click-effects .ppm-live-click-core { animation-duration: .18s; }
+    }
+  </style>
+  <style id="ppm-live-match-row-shimmer-style">
+    /* Subtle shimmer sweep limited to the recent live-match history rows. */
+    body.live-view-page .live-match-row {
+      position: relative;
+      isolation: isolate;
+    }
+    body.live-view-page .live-match-row::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background: linear-gradient(
+        108deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0) 38%,
+        rgba(255, 255, 255, .23) 49%,
+        rgba(255, 255, 255, .07) 54%,
+        transparent 66%,
+        transparent 100%
+      );
+      background-size: 220% 100%;
+      background-position: 130% 0;
+      animation: ppm-live-match-row-shimmer 5.2s ease-in-out infinite;
+    }
+    body.live-view-page .live-match-row > * {
+      position: relative;
+      z-index: 1;
+    }
+    @keyframes ppm-live-match-row-shimmer {
+      0%, 12% { background-position: 130% 0; opacity: 0; }
+      25% { opacity: .78; }
+      66%, 100% { background-position: -30% 0; opacity: 0; }
+    }
+    /* Re-enable the match-row shimmer: the parent live-tab card has a global
+       animation reset with !important, so this scoped, higher-specificity
+       rule intentionally overrides it for this single decorative layer. */
+    html body.live-view-page .section-card.live-tab-card .live-match-row::after {
+      background-image: linear-gradient(
+        108deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0) 34%,
+        rgba(255, 255, 255, .34) 48%,
+        rgba(255, 255, 255, .13) 54%,
+        transparent 68%,
+        transparent 100%
+      );
+      background-size: 220% 100%;
+      animation: ppm-live-match-row-shimmer 4.2s ease-in-out infinite !important;
+      will-change: background-position, opacity;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html body.live-view-page .section-card.live-tab-card .live-match-row::after {
+        animation: none !important;
+        will-change: auto;
+      }
+    }
+  </style>
+  <script id="ppm-live-click-animation">
+    (() => {
+      'use strict';
+      if (window.__ppmLiveClickAnimationInstalled) return;
+      window.__ppmLiveClickAnimationInstalled = true;
+
+      const mount = () => {
+        if (!document.body || document.getElementById('ppm-live-click-effects')) return;
+        const layer = document.createElement('div');
+        layer.id = 'ppm-live-click-effects';
+        layer.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(layer);
+
+        document.addEventListener('click', event => {
+          let x = Number(event.clientX);
+          let y = Number(event.clientY);
+          if (!Number.isFinite(x) || !Number.isFinite(y) || (event.detail === 0 && x === 0 && y === 0)) {
+            const target = event.target instanceof Element ? event.target : null;
+            const bounds = target?.getBoundingClientRect();
+            if (bounds) {
+              x = bounds.left + bounds.width / 2;
+              y = bounds.top + bounds.height / 2;
+            } else {
+              x = window.innerWidth / 2;
+              y = window.innerHeight / 2;
+            }
+          }
+
+          const burst = document.createElement('span');
+          burst.className = 'ppm-live-click-burst';
+          burst.style.left = `${x}px`;
+          burst.style.top = `${y}px`;
+          burst.innerHTML = `
+            <span class="ppm-live-click-ripple"></span>
+            <span class="ppm-live-click-core"></span>`;
+          layer.appendChild(burst);
+          window.setTimeout(() => burst.remove(), 720);
+        }, true);
+      };
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', mount, { once: true });
+      } else {
+        mount();
+      }
+    })();
+  </script>
+  <script id="ppm-live-snowfall-animation">
+    (() => {
+      'use strict';
+      if (window.__ppmLiveSnowfallInstalled) return;
+      window.__ppmLiveSnowfallInstalled = true;
+
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+      const snowfallLayerId = 'ppm-live-snowfall';
+      let midnightTimer = null;
+
+      const mountSnowfall = () => {
+        if (!document.body || document.getElementById(snowfallLayerId)) return;
+
+        const layer = document.createElement('div');
+        layer.id = snowfallLayerId;
+        layer.setAttribute('aria-hidden', 'true');
+
+        const flakes = ['❄', '❅', '❆'];
+        const flakeCount = Math.min(34, Math.max(18, Math.round(window.innerWidth / 38)));
+
+        for (let index = 0; index < flakeCount; index += 1) {
+          const flake = document.createElement('span');
+          flake.className = 'ppm-live-snowflake';
+          flake.textContent = flakes[Math.floor(Math.random() * flakes.length)];
+          flake.style.setProperty('--flake-left', `${Math.random() * 100}%`);
+          flake.style.setProperty('--flake-size', `${8 + Math.random() * 9}px`);
+          flake.style.setProperty('--flake-duration', `${19 + Math.random() * 20}s`);
+          flake.style.setProperty('--flake-delay', `${-Math.random() * 38}s`);
+          flake.style.setProperty('--flake-drift', `${-48 + Math.random() * 96}px`);
+          flake.style.setProperty('--flake-spin', `${-260 + Math.random() * 520}deg`);
+          flake.style.setProperty('--flake-opacity', `${0.2 + Math.random() * 0.36}`);
+          layer.appendChild(flake);
+        }
+
+        document.body.appendChild(layer);
+      };
+
+      const syncSnowfallWithDate = () => {
+        // getMonth() uses the browser/device's local calendar: December is 11.
+        const isDecember = new Date().getMonth() === 11;
+        const shouldShowSnowfall = isDecember && !reducedMotion?.matches;
+        const existingLayer = document.getElementById(snowfallLayerId);
+
+        if (shouldShowSnowfall) {
+          mountSnowfall();
+        } else if (existingLayer) {
+          existingLayer.remove();
+        }
+      };
+
+      const scheduleNextMidnightCheck = () => {
+        if (midnightTimer !== null) window.clearTimeout(midnightTimer);
+
+        const now = new Date();
+        const nextMidnight = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() + 1
+        ).getTime();
+        const delayUntilMidnight = Math.max(1000, nextMidnight - now.getTime() + 100);
+
+        midnightTimer = window.setTimeout(() => {
+          syncSnowfallWithDate();
+          scheduleNextMidnightCheck();
+        }, delayUntilMidnight);
+      };
+
+      const refreshDateState = () => {
+        syncSnowfallWithDate();
+        scheduleNextMidnightCheck();
+      };
+
+      const initializeSnowfall = () => {
+        refreshDateState();
+
+        // Recheck after returning to the tab or window, including after device sleep.
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') refreshDateState();
+        });
+        window.addEventListener('focus', refreshDateState);
+
+        // Respect changes to the system reduced-motion preference while the page is open.
+        if (typeof reducedMotion?.addEventListener === 'function') {
+          reducedMotion.addEventListener('change', syncSnowfallWithDate);
+        } else if (typeof reducedMotion?.addListener === 'function') {
+          reducedMotion.addListener(syncSnowfallWithDate);
+        }
+      };
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initializeSnowfall, { once: true });
+      } else {
+        initializeSnowfall();
+      }
+    })();
+  </script>
+</body>
+</html>

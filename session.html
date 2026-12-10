@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en" data-page="start">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Pickle Point Match is a pickleball queueing and court management app for organizing players, matches, and live court activity.">
+  <meta name="google-site-verification" content="2IiGRTU8Xb9C1dyWI4G-3sKZfvlwUyOgPZmv36MPWUE">
+  <title>Pickle Point Match — Session</title>
+<link rel="icon" type="image/png" href="pickleball-p-emblem.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css?v=session-all-devices-20261203-1">
+  <link rel="stylesheet" href="/css/session-brand.css?v=20261024-2">
+  <link rel="stylesheet" href="/css/session-settings-polish.css?v=two-live-sessions-20261204-v1">
+  <link rel="stylesheet" href="/css/network-skeleton.css?v=network-validation-20261027-1">
+  <script src="/js/network-skeleton.js?v=network-skeleton-20261024-1"></script>
+  <script src="/js/network-validation.js?v=network-validation-20261106-1"></script>
+</head>
+<body data-page="start">
+<div id="liveQueueStartScreen" class="live-queue-start-screen">
+  <div class="live-queue-start-brand-slot">
+    <div class="login-brand live-queue-start-brand" role="img" aria-label="Pickle Point Match">
+      <img class="brand-mark" src="pickleball-p-emblem.png" alt="" aria-hidden="true">
+      <span class="brand-words"><b>PICKLE <strong>POINT</strong></b><small>M A T C H</small></span>
+    </div>
+  </div>
+
+  <div class="live-queue-start-card">
+    <!-- Container 1: start heading and game/session settings through Win By. -->
+    <section class="live-queue-start-panel live-queue-start-panel-settings" aria-label="Live queue settings">
+      <div class="live-queue-start-heading">
+        <h1>Live Queue</h1>
+        <p id="liveQueueStartSubtitle">Create a live queue session before entering the queueing workspace.</p>
+      </div>
+
+      <div id="existingLiveQueueCard" class="existing-live-queue hidden">
+        <div class="existing-live-queue-heading">
+          <div class="existing-live-queue-icon">▶</div>
+          <div class="existing-live-queue-copy">
+            <strong>Active Live Sessions</strong>
+            <span id="activeLiveSessionCount">0 of 2 active</span>
+          </div>
+        </div>
+        <div id="existingLiveQueueSessionsList" class="active-live-sessions-list" aria-label="Active live sessions"></div>
+      </div>
+
+      <div class="live-queue-form-section">
+        <label class="live-queue-field-label">SESSION NAME</label>
+        <div class="live-queue-session-name-wrap">
+          <div id="liveQueueSessionNamePreview" class="live-queue-session-name-preview" aria-hidden="true"></div>
+          <input id="liveQueueSessionName" class="live-queue-input" type="text" value="(NON DUPR MATCH) Open Play" autocomplete="off" aria-label="Session name. Match type prefix is automatic and cannot be removed.">
+        </div>
+
+        <label class="live-queue-field-label">MATCH TYPE</label>
+        <div class="live-queue-choice-row two" id="liveQueueMatchType">
+          <button type="button" class="live-queue-choice active" data-value="Doubles" aria-pressed="true">
+            <svg class="match-type-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8.2" cy="7.2" r="3"/><circle cx="16.2" cy="8.1" r="2.5"/><path d="M2.8 19.1v-1.4a5.4 5.4 0 0 1 10.8 0v1.4z"/><path d="M14.1 13.7a4.5 4.5 0 0 1 7.1 3.6v1.8h-5.4"/></svg>
+            <span>Doubles</span>
+          </button>
+          <button type="button" class="live-queue-choice" data-value="Singles" aria-pressed="false">
+            <svg class="match-type-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="7.2" r="3.2"/><path d="M4.8 20v-1.8a7.2 7.2 0 0 1 14.4 0V20z"/></svg>
+            <span>Singles</span>
+          </button>
+        </div>
+
+        <label class="live-queue-field-label">GAME MODE</label>
+        <div class="live-queue-game-list" id="liveQueueGameMode">
+          <button type="button" class="live-queue-game active" data-target="11" aria-pressed="true"><b>Race to 11</b><span>Standard open play</span></button>
+          <button type="button" class="live-queue-game" data-target="15" aria-pressed="false"><b>Race to 15</b><span>Extended play</span></button>
+          <button type="button" class="live-queue-game" data-target="21" aria-pressed="false"><b>Rally to 21</b><span>MLP/PPA format</span></button>
+        </div>
+
+        <label class="live-queue-field-label">WIN BY</label>
+        <div class="live-queue-choice-row three" id="liveQueueWinBy">
+          <button type="button" class="live-queue-choice active" data-value="1" aria-pressed="true">Win by 1</button>
+          <button type="button" class="live-queue-choice" data-value="2" aria-pressed="false">Win by 2</button>
+          <button type="button" class="live-queue-choice" data-value="3" aria-pressed="false">Win by 3</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Container 2: matching mode options. -->
+    <section class="live-queue-start-panel live-queue-start-panel-matching" aria-label="Matching mode">
+      <label class="live-queue-field-label">MATCHING MODE</label>
+      <div class="live-queue-matching-list" id="liveQueueMatchingMode" role="group" aria-label="Choose player matching mode">
+        <button type="button" class="live-queue-matching-option active" data-mode="balanced" aria-pressed="true">
+          <span class="live-queue-matching-copy"><span class="live-queue-matching-title">Balanced <span class="live-queue-mode-badge recommended">RECOMMENDED</span></span><span class="live-queue-matching-description">Balances teams by skill and rating. Avoids repeat matchups when possible.</span></span>
+        </button>
+        <button type="button" class="live-queue-matching-option" data-mode="social-mix" aria-pressed="false">
+          <span class="live-queue-matching-copy"><span class="live-queue-matching-title">Social Mix <span class="live-queue-mode-badge improved">IMPROVED</span></span><span class="live-queue-matching-description">Rotates partners before repeating, then spreads opponents fairly. Ratings aren’t used.</span></span>
+        </button>
+        <button type="button" class="live-queue-matching-option" data-mode="skill-separated" aria-pressed="false">
+          <span class="live-queue-matching-copy"><span class="live-queue-matching-title">Skill Separated</span><span class="live-queue-matching-description">Keeps similar skill levels together. May leave a court waiting.</span></span>
+        </button>
+        <button type="button" class="live-queue-matching-option" data-mode="winners-losers" aria-pressed="false">
+          <span class="live-queue-matching-copy"><span class="live-queue-matching-title">Winners / Losers</span><span class="live-queue-matching-description">Winners play winners and losers play losers. PickleQ rotates between both groups.</span></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Container 3: result toggles and the final create action. -->
+    <section class="live-queue-start-panel live-queue-start-panel-actions" aria-label="Recording options and queue creation">
+      <label class="live-queue-toggle-row record-results-toggle-row" title="Choose whether to record numeric game scores">
+        <span class="live-queue-toggle-copy"><strong>Recording results</strong><small>Record game scores</small><small>Save the final score of each game.</small></span>
+        <input id="liveQueueRecordResults" type="checkbox" aria-label="Record game scores">
+        <span class="live-queue-toggle" aria-hidden="true"></span>
+      </label>
+
+      <label class="live-queue-toggle-row">
+        <span class="live-queue-toggle-copy"><strong>DUPR Match</strong><small>Mark this session as a DUPR match.</small></span>
+        <input id="liveQueueDupr" type="checkbox" aria-label="Mark this as a DUPR match">
+        <span class="live-queue-toggle" aria-hidden="true"></span>
+      </label>
+
+      <div id="liveQueueDuprLocationField" class="live-queue-dupr-location-field">
+        <label class="live-queue-field-label" for="liveQueueDuprLocation">COURT LOCATION / MAP PIN</label>
+        <div id="liveQueueLocationPicker" class="live-queue-location-autocomplete">
+          <input id="liveQueueDuprLocation" class="live-queue-input" type="text" maxlength="180" autocomplete="off" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="liveQueueDuprLocationSuggestions" aria-expanded="false" placeholder="Search a court, venue, street, barangay, or city in the Philippines" aria-describedby="liveQueueDuprLocationHelp">
+          <input id="liveQueueDuprLocationCoordinates" type="hidden" value="">
+          <div id="liveQueueDuprLocationSuggestions" class="live-queue-location-suggestions" role="listbox" aria-label="Philippines location search results" hidden></div>
+        </div>
+        <small id="liveQueueDuprLocationHelp" class="live-queue-dupr-location-help">Type 3+ characters and select a Philippines location to save its map pin.</small>
+      </div>
+
+      <button type="button" id="createLiveQueueBtn" class="create-live-queue-btn">Create Live Queue</button>
+    </section>
+  </div>
+  <footer class="page-footer"><span>● PICKLE POINT MATCH</span></footer>
+</div>
+<script src="/js/auth-session.js?v=organizer-role-cookie-session-20261203-icons-2"></script>
+<script>window.PPM_AUTH_READY?.then(status=>{if(!status||status.role!=='organizer')return;const app=document.createElement('script');app.src='/js/start-page.js?v=two-live-sessions-20261204-v1';app.onerror=()=>console.error('Pickle Point Match could not load the organizer start screen.');document.body.appendChild(app);});</script>
+</body>
+</html>
