@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 
 const ROOT = __dirname;
-const APP_BUILD_VERSION = 'ppm-assets-root-flat-20261210-v1';
+const APP_BUILD_VERSION = 'ppm-session-resolved-badge-20261216-v1';
 const SESSION_IMPORT_API_PATH = '/api/organizer-dashboard/sessions/import';
 const DATA_DIR = process.env.PICKLE_DATA_DIR ? path.resolve(process.env.PICKLE_DATA_DIR) : path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'live-state.json');
@@ -80,6 +80,9 @@ const organizerAttendanceRecords = new Map();
 // A deleted completed session must not be recreated by the legacy recovery path
 // or re-uploaded by a Queueing tab that was left open on another device.
 const organizerDeletedSessions = new Map();
+// Keep a complete, organizer-scoped copy of every deleted Open Play session.
+// Backups are shown only on the Dashboard's Open Play Sessions page.
+const organizerSessionBackups = new Map();
 // Serialize queue-state writes per organizer. Registration-page commits and
 // normal queue autosaves must not both read the same revision and overwrite
 // each other's state before either write becomes visible.
@@ -608,6 +611,50 @@ function getOrganizerDeletedSessions(id) {
 function isOrganizerSessionDeleted(organizerId, sessionId) {
   const id = String(sessionId || '').trim();
   return !!id && Object.prototype.hasOwnProperty.call(getOrganizerDeletedSessions(organizerId), id);
+}
+function getOrganizerSessionBackups(organizerId) {
+  const saved = organizerSessionBackups.get(String(organizerId || ''));
+  return Array.isArray(saved) ? saved : [];
+}
+function organizerSessionBackupSummaries(organizerId) {
+  return getOrganizerSessionBackups(organizerId)
+    .slice()
+    .sort((a,b) => String(b?.createdAt || '').localeCompare(String(a?.createdAt || '')))
+    .map(backup => {
+      const session = backup?.session && typeof backup.session === 'object' ? backup.session : {};
+      const attendance = backup?.attendance && typeof backup.attendance === 'object' ? backup.attendance : {};
+      return {
+        id:String(backup?.id || ''),
+        originalSessionId:String(backup?.originalSessionId || session.id || ''),
+        createdAt:backup?.createdAt || null,
+        session:{
+          sessionName:String(session.sessionName || session.title || 'Open Play Session'),
+          startedAt:session.startedAt || null,
+          endedAt:session.endedAt || null,
+          duprLocation:String(session.duprLocation || session.location || ''),
+          duprLocationCoordinates:session.duprLocationCoordinates || session.locationCoordinates || null,
+          playerCount:Number(session.playerCount) || (Array.isArray(attendance.participants) ? attendance.participants.length : 0)
+        },
+        attendanceCount:Array.isArray(attendance.participants) ? attendance.participants.length : 0,
+        matchCount:Array.isArray(backup?.logs) ? backup.logs.length : 0,
+        restoredAt:backup?.restoredAt || null,
+        restoredSessionId:String(backup?.restoredSessionId || ''),
+        // Older backups predate this explicit marker. They were created only
+        // from non-live sessions, so preserve that meaning when listing them.
+        resolved:backup?.resolved === true || (backup?.resolved !== false && session.isLive !== true),
+        resolvedAt:backup?.resolvedAt || session.endedAt || null
+      };
+    })
+    .filter(backup => backup.id);
+}
+async function writeOrganizerSessionBackupsMirror(organizerId, backups) {
+  try {
+    await writeFileAtomic(organizerDataPath('session-backups',organizerId),JSON.stringify(Array.isArray(backups) ? backups : []));
+  } catch (err) {
+    // PostgreSQL remains the durable source of truth on hosted deployments.
+    // Keep a readable JSON mirror whenever the instance filesystem permits it.
+    console.warn('Could not refresh organizer session-backup JSON mirror:',err?.message || err);
+  }
 }
 function defaultOrganizerAttendance() { return {sessions:{}}; }
 function getOrganizerAttendance(id) {
@@ -3475,6 +3522,9 @@ async function handle(req, res) {
         state:entry.state
       })),
       records:{players,sessions,logs,attendanceBySession},
+      // Summary-only backup metadata keeps the dashboard payload compact. The
+      // full session, match and attendance snapshot stays server-side.
+      sessionBackups:organizerSessionBackupSummaries(organizerId),
       updatedAt:sharedCloudUpdatedAt
     });
   }
@@ -4661,6 +4711,95 @@ async function handle(req, res) {
     }
   }
 
+  const organizerSessionBackupRestoreMatch = url.pathname.match(/^\/api\/organizer-dashboard\/session-backups\/([^/]+)\/restore$/);
+  if (organizerSessionBackupRestoreMatch && req.method === 'POST') {
+    try {
+      const auth = getAuthSession(req);
+      if (auth?.role !== 'organizer' || !auth.organizerId) return sendJson(res,401,{ok:false,error:'Organizer login required.'});
+      let backupId;
+      try { backupId = decodeURIComponent(organizerSessionBackupRestoreMatch[1]); }
+      catch (_) { return sendJson(res,400,{ok:false,error:'Invalid session backup ID.'}); }
+      if (!backupId || backupId.length > 200) return sendJson(res,400,{ok:false,error:'Invalid session backup ID.'});
+
+      const organizerId = auth.organizerId;
+      const previousBackups = getOrganizerSessionBackups(organizerId);
+      const backupIndex = previousBackups.findIndex(item => String(item?.id || '') === backupId);
+      if (backupIndex < 0) return sendJson(res,404,{ok:false,error:'Session backup not found.'});
+      const backup = previousBackups[backupIndex];
+      if (backup.restoredAt || backup.restoredSessionId) return sendJson(res,409,{ok:false,error:'This session backup has already been restored.'});
+      if (!backup.session || typeof backup.session !== 'object') return sendJson(res,400,{ok:false,error:'This backup does not contain a valid session.'});
+
+      const previousRecords = sharedCloudRecords;
+      const previousRevision = sharedCloudRevision;
+      const previousUpdatedAt = sharedCloudUpdatedAt;
+      const previousClientId = sharedCloudClientId;
+      const previousAttendance = JSON.parse(JSON.stringify(getOrganizerAttendance(organizerId) || {sessions:{}}));
+      const records = JSON.parse(JSON.stringify(sharedCloudRecords || {players:[],logs:[],sessions:[],nextPpmSequence:1}));
+      records.sessions = Array.isArray(records.sessions) ? records.sessions : [];
+      records.logs = Array.isArray(records.logs) ? records.logs : [];
+
+      const restoredSessionId = `session-${Date.now()}-restored-${crypto.randomBytes(4).toString('hex')}`;
+      const restoredAt = new Date().toISOString();
+      const restoredSession = {
+        ...JSON.parse(JSON.stringify(backup.session)),
+        id:restoredSessionId,
+        organizerId,
+        restoredFromBackupId:backup.id,
+        restoredFromSessionId:String(backup.originalSessionId || backup.session.id || ''),
+        restoredAt
+      };
+      const restoredLogs = (Array.isArray(backup.logs) ? backup.logs : []).map((log,index) => ({
+        ...JSON.parse(JSON.stringify(log || {})),
+        id:`${restoredSessionId}-match-${index + 1}`,
+        sessionId:restoredSessionId,
+        organizerId,
+        sessionName:String(restoredSession.sessionName || restoredSession.title || 'Open Play Session')
+      }));
+      restoredSession.matchCount = restoredLogs.length;
+      records.sessions.push(restoredSession);
+      records.logs.push(...restoredLogs);
+
+      const nextAttendance = JSON.parse(JSON.stringify(previousAttendance));
+      nextAttendance.sessions = nextAttendance.sessions && typeof nextAttendance.sessions === 'object' && !Array.isArray(nextAttendance.sessions)
+        ? nextAttendance.sessions : {};
+      const savedBucket = backup.attendance && typeof backup.attendance === 'object' ? backup.attendance : {};
+      nextAttendance.sessions[restoredSessionId] = {
+        participants:Array.isArray(savedBucket.participants) ? JSON.parse(JSON.stringify(savedBucket.participants)) : [],
+        removed:Array.isArray(savedBucket.removed) ? JSON.parse(JSON.stringify(savedBucket.removed)) : []
+      };
+
+      const nextBackups = previousBackups.map(item => String(item?.id || '') === backupId
+        ? {...item,restoredAt,restoredSessionId}
+        : item);
+      sharedCloudRecords = records;
+      sharedCloudRevision += 1;
+      sharedCloudUpdatedAt = restoredAt;
+      sharedCloudClientId = 'organizer-dashboard-session-backup-restore';
+      organizerAttendanceRecords.set(organizerId,nextAttendance);
+      organizerSessionBackups.set(organizerId,nextBackups);
+      try {
+        await persistSharedCloudRecords([
+          {key:`dashboard-attendance:${organizerId}`,filePath:organizerDataPath('dashboard-attendance',organizerId),value:nextAttendance},
+          {key:`session-backups:${organizerId}`,filePath:organizerDataPath('session-backups',organizerId),value:nextBackups}
+        ]);
+        await writeOrganizerSessionBackupsMirror(organizerId,nextBackups);
+      } catch (persistError) {
+        sharedCloudRecords = previousRecords;
+        sharedCloudRevision = previousRevision;
+        sharedCloudUpdatedAt = previousUpdatedAt;
+        sharedCloudClientId = previousClientId;
+        organizerAttendanceRecords.set(organizerId,previousAttendance);
+        organizerSessionBackups.set(organizerId,previousBackups);
+        throw persistError;
+      }
+      broadcastNamedEvent('cloud-records',{revision:sharedCloudRevision,updatedAt:sharedCloudUpdatedAt,clientId:sharedCloudClientId,records:sharedCloudRecords});
+      broadcastNamedEvent('session-attendance',{updatedAt:restoredAt,sessionIds:Object.keys(nextAttendance.sessions || {})},organizerId);
+      return sendJson(res,200,{ok:true,restoredSessionId,restoredAt,revision:sharedCloudRevision,updatedAt:sharedCloudUpdatedAt});
+    } catch (err) {
+      return sendJson(res,err.statusCode || 500,{ok:false,error:err.message || 'Unable to restore this session backup.'});
+    }
+  }
+
   const organizerSessionMutationMatch = url.pathname.match(/^\/api\/organizer-dashboard\/sessions\/([^/]+)$/);
   if (organizerSessionMutationMatch && (req.method === 'PATCH' || req.method === 'DELETE')) {
     try {
@@ -4757,15 +4896,39 @@ async function handle(req, res) {
       const previousClientId = sharedCloudClientId;
       const previousDeletedSessions = {...getOrganizerDeletedSessions(organizerId)};
       const previousAttendance = JSON.parse(JSON.stringify(getOrganizerAttendance(organizerId) || {sessions:{}}));
+      const previousBackups = getOrganizerSessionBackups(organizerId);
       let nextAttendance = previousAttendance;
       let nextDeletedSessions = previousDeletedSessions;
+      let nextBackups = previousBackups;
       if (req.method === 'DELETE') {
-        nextDeletedSessions = {...previousDeletedSessions,[sessionId]:new Date().toISOString()};
+        const deletedAt = new Date().toISOString();
+        const attendanceBucket = previousAttendance.sessions && typeof previousAttendance.sessions === 'object'
+          ? previousAttendance.sessions[sessionId]
+          : null;
+        const fallbackParticipants = Array.isArray(existing.participants) ? existing.participants : [];
+        const backupRecord = {
+          id:`session-backup-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
+          originalSessionId:sessionId,
+          organizerId,
+          createdAt:deletedAt,
+          // A resolved backup records that the Open Play session had already
+          // ended before deletion. Live sessions are not labelled RESOLVED.
+          resolved:existing.isLive !== true,
+          resolvedAt:existing.isLive !== true ? (existing.endedAt || deletedAt) : null,
+          session:JSON.parse(JSON.stringify(existing)),
+          logs:JSON.parse(JSON.stringify((Array.isArray(currentRecords.logs) ? currentRecords.logs : []).filter(log => String(log?.sessionId || '') === sessionId))),
+          attendance:attendanceBucket && typeof attendanceBucket === 'object'
+            ? JSON.parse(JSON.stringify(attendanceBucket))
+            : {participants:JSON.parse(JSON.stringify(fallbackParticipants)),removed:[]}
+        };
+        nextBackups = [...previousBackups,backupRecord];
+        nextDeletedSessions = {...previousDeletedSessions,[sessionId]:deletedAt};
         nextAttendance.sessions = nextAttendance.sessions && typeof nextAttendance.sessions === 'object' && !Array.isArray(nextAttendance.sessions)
           ? nextAttendance.sessions : {};
         delete nextAttendance.sessions[sessionId];
         organizerDeletedSessions.set(organizerId,nextDeletedSessions);
         organizerAttendanceRecords.set(organizerId,nextAttendance);
+        organizerSessionBackups.set(organizerId,nextBackups);
       }
 
       sharedCloudRecords = records;
@@ -4775,9 +4938,11 @@ async function handle(req, res) {
       try {
         const additionalEntries = req.method === 'DELETE' ? [
           {key:`deleted-sessions:${organizerId}`,filePath:organizerDataPath('deleted-sessions',organizerId),value:nextDeletedSessions},
-          {key:`dashboard-attendance:${organizerId}`,filePath:organizerDataPath('dashboard-attendance',organizerId),value:nextAttendance}
+          {key:`dashboard-attendance:${organizerId}`,filePath:organizerDataPath('dashboard-attendance',organizerId),value:nextAttendance},
+          {key:`session-backups:${organizerId}`,filePath:organizerDataPath('session-backups',organizerId),value:nextBackups}
         ] : [];
         await persistSharedCloudRecords(additionalEntries);
+        if (req.method === 'DELETE') await writeOrganizerSessionBackupsMirror(organizerId,nextBackups);
       } catch (persistError) {
         sharedCloudRecords = previousRecords;
         sharedCloudRevision = previousRevision;
@@ -4786,6 +4951,7 @@ async function handle(req, res) {
         if (req.method === 'DELETE') {
           organizerDeletedSessions.set(organizerId,previousDeletedSessions);
           organizerAttendanceRecords.set(organizerId,previousAttendance);
+          organizerSessionBackups.set(organizerId,previousBackups);
         }
         throw persistError;
       }
@@ -5698,6 +5864,8 @@ async function handle(req, res) {
       if (deletedSessions && typeof deletedSessions === 'object' && !Array.isArray(deletedSessions)) {
         organizerDeletedSessions.set(account.id,deletedSessions);
       }
+      const sessionBackups = await loadStored(`session-backups:${account.id}`,organizerDataPath('session-backups',account.id));
+      if (Array.isArray(sessionBackups)) organizerSessionBackups.set(account.id,sessionBackups);
     }
     const migrationTarget = (AUTH_USERNAME && accountByUsername(AUTH_USERNAME)) || getDefaultOrganizer();
     if (migrationTarget && !organizerAppStates.has(migrationTarget.id) && savedApp?.state && typeof savedApp.state === 'object') {

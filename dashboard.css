@@ -9141,3 +9141,16 @@ html {
 #playersTableWrap .players-table.has-player-actions .table-actions > .btn {
   border-radius: 99px !important;
 }
+
+/* Open Play Session recovery copies are shown only in the Open Play Sessions page. */
+.session-backups-panel .panel-description{margin:0 0 11px;color:#77847a;font-size:10px;line-height:1.55}
+.session-backup-count{display:inline-flex;align-items:center;justify-content:center;min-height:22px;padding:0 9px;border:1px solid #e4ebe4;border-radius:999px;background:#f7faf7;color:#657268;font-size:9px;font-weight:800;white-space:nowrap}
+.session-backup-card{border-style:dashed;background:#fbfcfa}
+.status-pill.backup-saved{background:#fff4e5;color:#80510e;border:1px solid #f0dfc4}
+.status-pill.backup-copy{background:#edf3ff;color:#385c91;border:1px solid #dce7fb}
+.backup-restored-label{background:#f4f6f4!important;color:#66736a!important;border:1px solid #e3e9e3!important;cursor:default!important}
+@media(max-width:700px){
+  .session-backup-card{grid-template-columns:minmax(0,1fr)}
+  .session-backup-card .session-actions{justify-content:flex-start}
+  .session-backup-card .session-actions .btn{min-height:34px}
+}

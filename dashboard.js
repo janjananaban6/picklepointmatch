@@ -1291,10 +1291,35 @@ function normalizeLegacyDashboard(payload) {
     duprId: String(organizer.duprId || ''),
     logo: organizer.logo || ''
   };
+  const sessionBackups = asArray(payload?.sessionBackups).map(backup => {
+    const savedSession = backup?.session && typeof backup.session === 'object' ? backup.session : {};
+    const startedAt = savedSession.startedAt || null;
+    const endedAt = savedSession.endedAt || null;
+    const startParts = localDateParts(startedAt);
+    const endParts = localDateParts(endedAt);
+    return {
+      id:String(backup?.id || ''),
+      originalSessionId:String(backup?.originalSessionId || ''),
+      title:String(savedSession.sessionName || 'Open Play Session'),
+      date:endParts.date || startParts.date || '',
+      startTime:startParts.time || '',
+      endTime:endParts.time || '',
+      startedAt,
+      endedAt,
+      location:String(savedSession.duprLocation || ''),
+      playerCount:Number(backup?.attendanceCount) || Number(savedSession.playerCount) || 0,
+      matchCount:Number(backup?.matchCount) || 0,
+      createdAt:backup?.createdAt || null,
+      restoredAt:backup?.restoredAt || null,
+      restoredSessionId:String(backup?.restoredSessionId || ''),
+      resolved:backup?.resolved === true
+    };
+  }).filter(backup => backup.id);
 
   return {
     players,
     sessions,
+    sessionBackups,
     matches: logs,
     venues,
     courts,
@@ -1430,6 +1455,7 @@ async function refreshData({ silent = false } = {}) {
       data: {
         players: nextData.players.map(stripRaw),
         sessions: nextData.sessions.map(stripRaw),
+        sessionBackups: nextData.sessionBackups,
         matches: nextData.matches.map(stripRaw),
         venues: nextData.venues,
         courts: nextData.courts,
@@ -4393,7 +4419,8 @@ function renderDashboard() {
 }
 function sessionCard(session) {
   const count = (session.attendees || []).length;
-  const card = `<article class="session-card ${session.isLive ? 'is-live' : ''}"><div class="session-main"><h3 class="session-name">${sessionStatusBadge(sessionStatus(session))}<span>${escapeHTML(session.title)}</span></h3><div class="session-meta"><div class="session-meta-row session-meta-date">${icon('calendar')}<span>${escapeHTML(sessionDateLabel(session))}</span></div><div class="session-meta-row session-meta-time">${icon('clock')}<span>${escapeHTML(sessionTimeLabel(session))}</span></div><div class="session-meta-row session-meta-courts">${icon('court')}<span>Court: ${escapeHTML(sessionCourtsLabel(session))}</span></div><div class="session-meta-row session-meta-attendees"><span>Attendees: ${count} Players</span></div><div class="session-meta-row session-meta-location">${icon('pin')}<span>Location: ${escapeHTML(sessionLocationLabel(session))}</span></div></div></div><div class="session-actions"><button class="btn btn-sm" data-session-view="${escapeHTML(session.id)}">Details</button>${session.isLive ? `<a class="btn btn-sm btn-primary" href="/queueing?session=${encodeURIComponent(session.id)}" target="_blank" rel="noopener">Open Queue</a>` : `<button class="btn btn-sm" data-session-edit="${escapeHTML(session.id)}">Rename</button><button class="icon-action danger" title="Delete session" data-session-delete="${escapeHTML(session.id)}">${icon('trash')}</button>`}${session.isLive && getRegistrationUrl(session) ? `<a class="btn btn-sm btn-soft" href="${escapeHTML(getRegistrationUrl(session))}" target="_blank" rel="noopener">Register</a>` : ''}</div></article>`;
+  const restoredCopyBadge = session.raw?.restoredFromBackupId ? '<span class="status-pill backup-copy">RESTORED SESSION</span>' : '';
+  const card = `<article class="session-card ${session.isLive ? 'is-live' : ''}"><div class="session-main"><h3 class="session-name">${sessionStatusBadge(sessionStatus(session))}${restoredCopyBadge}<span>${escapeHTML(session.title)}</span></h3><div class="session-meta"><div class="session-meta-row session-meta-date">${icon('calendar')}<span>${escapeHTML(sessionDateLabel(session))}</span></div><div class="session-meta-row session-meta-time">${icon('clock')}<span>${escapeHTML(sessionTimeLabel(session))}</span></div><div class="session-meta-row session-meta-courts">${icon('court')}<span>Court: ${escapeHTML(sessionCourtsLabel(session))}</span></div><div class="session-meta-row session-meta-attendees"><span>Attendees: ${count} Players</span></div><div class="session-meta-row session-meta-location">${icon('pin')}<span>Location: ${escapeHTML(sessionLocationLabel(session))}</span></div></div></div><div class="session-actions"><button class="btn btn-sm" data-session-view="${escapeHTML(session.id)}">Details</button>${session.isLive ? `<a class="btn btn-sm btn-primary" href="/queueing?session=${encodeURIComponent(session.id)}" target="_blank" rel="noopener">Open Queue</a>` : `<button class="btn btn-sm" data-session-edit="${escapeHTML(session.id)}">Rename</button><button class="icon-action danger" title="Delete session" data-session-delete="${escapeHTML(session.id)}">${icon('trash')}</button>`}${session.isLive && getRegistrationUrl(session) ? `<a class="btn btn-sm btn-soft" href="${escapeHTML(getRegistrationUrl(session))}" target="_blank" rel="noopener">Register</a>` : ''}</div></article>`;
   const registeredCourt = registeredCourtForSession(session);
   const logo = registeredCourt ? registeredCourtLogo(registeredCourt) : '';
   return logo
@@ -4414,15 +4441,29 @@ function sessionHistoryListMarkup() {
     ? sessions.map(sessionCard).join('')
     : emptyState('No sessions found', 'Start an open-play session in the existing Session Setup page.');
 }
+function sessionBackupCardMarkup(backup) {
+  const title = String(backup.title || 'Open Play Session');
+  const backupDate = backup.createdAt ? fmtDate(backup.createdAt, { month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit' }) : 'Date unavailable';
+  const restored = Boolean(backup.restoredAt || backup.restoredSessionId);
+  const status = restored
+    ? '<span class="status-pill backup-copy">RESTORED SESSION</span>'
+    : '<span class="status-pill backup-saved">DELETED SESSION</span>';
+  const restoreAction = restored
+    ? '<span class="btn btn-sm backup-restored-label" aria-disabled="true">Already Restored</span>'
+    : `<button class="btn btn-sm btn-primary" type="button" data-session-backup-restore="${escapeHTML(backup.id)}">RESTORE SESSION</button>`;
+  return `<article class="session-card session-backup-card"><div class="session-main"><h3 class="session-name">${status}<span>${escapeHTML(title)}</span></h3><div class="session-meta"><div class="session-meta-row session-meta-date">${icon('calendar')}<span>Backup created: ${escapeHTML(backupDate)}</span></div><div class="session-meta-row session-meta-time">${icon('clock')}<span>Session date: ${escapeHTML(sessionDateLabel(backup))}</span></div><div class="session-meta-row session-meta-attendees"><span>Saved attendance: ${Number(backup.playerCount) || 0} Players</span></div><div class="session-meta-row session-meta-courts"><span>Saved matches: ${Number(backup.matchCount) || 0}</span></div><div class="session-meta-row session-meta-location">${icon('pin')}<span>Location: ${escapeHTML(backup.location || 'Not recorded')}</span></div></div></div><div class="session-actions">${restoreAction}</div></article>`;
+}
 function renderSessions() {
   const liveCount = state.data.sessions.filter(session => session.isLive).length;
   const completedCount = state.data.sessions.filter(session => !session.isLive).length;
   const attendanceCount = countAttendanceEntries();
   const sessionStatus = String(state.filters.sessionStatus || 'all').toLowerCase();
+  const sessionBackups = asArray(state.data.sessionBackups);
   const sessionActions = `${menuActionVisible('sessionsImportCsv') ? `<button class="btn" type="button" data-action="import-sessions">${icon('upload')} Import CSV Bundle</button>` : ''}${menuActionVisible('sessionsExportCsv') ? `<button class="btn" type="button" data-action="export-sessions">${icon('download')} Export CSV Bundle</button>` : ''}<a class="btn btn-primary" href="/session" target="_blank" rel="noopener">${icon('plus')} Start Open Play</a><input id="sessionCsvImportFile" type="file" accept=".csv,.zip,text/csv,application/zip,application/x-zip-compressed" hidden>`;
   return `<div class="page-stack open-play-sessions-page">${pageHeading('HUSAY DINKERS / OPEN PLAY', 'Open Play Sessions', 'Session history and live attendance synced from your original queueing system.', sessionActions)}
     <div class="metric-grid"><div class="metric-tile"><span>Live sessions</span>${metricCount('sessions', 'live-sessions', liveCount)}</div><div class="metric-tile"><span>Completed sessions</span>${metricCount('sessions', 'completed-sessions', completedCount)}</div><div class="metric-tile"><span>Total attendance</span>${metricCount('sessions', 'total-attendance', attendanceCount)}</div><div class="metric-tile"><span>Recorded matches</span>${metricCount('sessions', 'recorded-matches', state.data.matches.length)}</div></div>
     <section class="panel panel-pad"><div class="panel-heading filter-panel-heading">${panelTitle('Session History', 'calendar')}<div class="toolbar">${rankingSessionFilterMarkup(currentRankingSessionId(), true)}<div class="match-type-filter session-status-filter" id="sessionStatusFilter" data-active="${escapeHTML(sessionStatus)}" role="group" aria-label="Filter sessions by status"><button class="match-type-option" type="button" data-session-status-filter="all" aria-pressed="${sessionStatus === 'all'}">ALL</button><button class="match-type-option" type="button" data-session-status-filter="Live" aria-pressed="${sessionStatus === 'live'}">LIVE</button><button class="match-type-option" type="button" data-session-status-filter="Completed" aria-pressed="${sessionStatus === 'completed'}">COMPLETED</button></div></div></div><div class="session-list">${sessionHistoryListMarkup()}</div></section>
+    <section class="panel panel-pad session-backups-panel"><div class="panel-heading">${panelTitle('Deleted Session Backups', 'archive')}<span class="session-backup-count">${sessionBackups.length} saved</span></div><p class="panel-description">Every deleted Open Play session is kept here as a backup. Restore any deleted session to add it back to Session History with its saved matches and attendance.</p><div class="session-list">${sessionBackups.length ? sessionBackups.map(sessionBackupCardMarkup).join('') : emptyState('No deleted session backups', 'Deleted Open Play sessions will be saved here automatically.')}</div></section>
     <p class="page-note">The original queueing system creates a session when an organizer starts Open Play. Export CSV Bundle downloads separate Sessions, Attendance, Matches, Match Players, and Registered Players tables, connected by their Session ID, Match ID, Cloud ID, and PPM ID. Check-in timestamps and game durations are preserved. Imported sessions are saved as completed history and do not start a live queue.</p></div>`;
 }
 function playersTable(players) {
@@ -8955,8 +8996,17 @@ document.addEventListener('click', async event => {
   if (sessionDelete) {
     const session = state.data.sessions.find(item => item.id === sessionDelete.dataset.sessionDelete);
     if (!session || session.isLive) { toast('End the live session before deleting it.', 'error'); return; }
-    if (window.confirm('Delete this session and all match records saved under it? This cannot be undone.')) {
-      await withRefresh('Session deleted.', () => api(`/api/organizer-dashboard/sessions/${encodeURIComponent(session.id)}`, { method: 'DELETE' }), 'sessions');
+    if (window.confirm('Delete this session? An automatic backup of its session details, matches, and attendance will be saved under Deleted Session Backups, where you can restore a copy later.')) {
+      await withRefresh('Session deleted. An automatic backup was saved under Deleted Session Backups.', () => api(`/api/organizer-dashboard/sessions/${encodeURIComponent(session.id)}`, { method: 'DELETE' }), 'sessions');
+    }
+    return;
+  }
+  const sessionBackupRestore = event.target.closest('[data-session-backup-restore]');
+  if (sessionBackupRestore) {
+    const backup = asArray(state.data.sessionBackups).find(item => item.id === sessionBackupRestore.dataset.sessionBackupRestore);
+    if (!backup) { toast('Session backup not found. Refresh the page and try again.', 'error'); return; }
+    if (window.confirm(`Restore “${backup.title || 'Open Play Session'}” to Session History, including its saved matches and attendance? It will be labelled RESTORED SESSION.`)) {
+      await withRefresh('Deleted session restored to Session History and labelled RESTORED SESSION.', () => api(`/api/organizer-dashboard/session-backups/${encodeURIComponent(backup.id)}/restore`, { method: 'POST' }), 'sessions');
     }
     return;
   }
