@@ -90,7 +90,7 @@
     }
 
     const app = document.createElement('script');
-    app.src = '/script.js?v=server-session-archive-20261205-v1&picker-nickname-markup=20261204-v2';
+    app.src = '/script.js?v=queue-thunder-switch-20261216-v3';
     app.onerror = () => {
       console.error('Pickle Point Match could not load script.js.');
       window.__PPM_RELEASE_QUEUEING_STARTUP?.();

@@ -523,6 +523,38 @@ html body[data-page="queueing"] .queue-name-nickname .search-match-highlight {
   font-weight: inherit !important;
 }
 
+/* Court picker: explicitly mirror expanded-podium name/nickname hierarchy.
+   The picker has its own high-specificity name rule, so give its nested nickname
+   a matching, equally specific rule instead of relying on the Queueing-wide base. */
+html body[data-page="queueing"] #courtsList .court-picker .picker-player-list .picker-player .picker-info .picker-meta > b {
+  color: #263547 !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  line-height: 1.1 !important;
+}
+html body[data-page="queueing"] #courtsList .court-picker .picker-player-list .picker-player .picker-info .picker-meta > b .queue-name-nickname {
+  display: inline !important;
+  color: #60777b !important;
+  font-size: 8px !important;
+  font-weight: 600 !important;
+  line-height: inherit !important;
+  font-family: inherit !important;
+  font-style: inherit !important;
+  letter-spacing: inherit !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  vertical-align: baseline !important;
+}
+html body[data-page="queueing"] #courtsList .court-picker .picker-player-list .picker-player .picker-info .picker-meta > b .queue-name-nickname .search-match-highlight {
+  color: inherit !important;
+  font-size: inherit !important;
+  font-weight: inherit !important;
+}
+
 /* Compact leaderboard podium: use the same smaller nickname treatment. */
 html body[data-page="queueing"] #rankingView #podiumList .podium-player > b .queue-name-nickname {
   display: inline !important;

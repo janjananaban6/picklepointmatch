@@ -116,11 +116,11 @@
       <div id="liveQueueDuprLocationField" class="live-queue-dupr-location-field">
         <label class="live-queue-field-label" for="liveQueueDuprLocation">COURT LOCATION / MAP PIN</label>
         <div id="liveQueueLocationPicker" class="live-queue-location-autocomplete">
-          <input id="liveQueueDuprLocation" class="live-queue-input" type="text" maxlength="180" autocomplete="off" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="liveQueueDuprLocationSuggestions" aria-expanded="false" placeholder="Search a court, venue, street, barangay, or city in the Philippines" aria-describedby="liveQueueDuprLocationHelp">
+          <input id="liveQueueDuprLocation" class="live-queue-input" type="text" maxlength="180" autocomplete="off" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="liveQueueDuprLocationSuggestions" aria-expanded="false" placeholder="Search registered courts from the dashboard" aria-describedby="liveQueueDuprLocationHelp">
           <input id="liveQueueDuprLocationCoordinates" type="hidden" value="">
-          <div id="liveQueueDuprLocationSuggestions" class="live-queue-location-suggestions" role="listbox" aria-label="Philippines location search results" hidden></div>
+          <div id="liveQueueDuprLocationSuggestions" class="live-queue-location-suggestions" role="listbox" aria-label="Dashboard registered court search results" hidden></div>
         </div>
-        <small id="liveQueueDuprLocationHelp" class="live-queue-dupr-location-help">Type 3+ characters and select a Philippines location to save its map pin.</small>
+        <small id="liveQueueDuprLocationHelp" class="live-queue-dupr-location-help">Select a court registered in Dashboard → Courts & Locations to save its map pin.</small>
       </div>
 
       <button type="button" id="createLiveQueueBtn" class="create-live-queue-btn">Create Live Queue</button>
@@ -129,6 +129,6 @@
   <footer class="page-footer"><span>● PICKLE POINT MATCH</span></footer>
 </div>
 <script src="/auth-session.js?v=organizer-role-cookie-session-20261203-icons-2"></script>
-<script>window.PPM_AUTH_READY?.then(status=>{if(!status||status.role!=='organizer')return;const app=document.createElement('script');app.src='/start-page.js?v=two-live-sessions-20261204-v1';app.onerror=()=>console.error('Pickle Point Match could not load the organizer start screen.');document.body.appendChild(app);});</script>
+<script>window.PPM_AUTH_READY?.then(status=>{if(!status||status.role!=='organizer')return;const app=document.createElement('script');app.src='/start-page.js?v=registered-courts-map-pin-20261216-v1';app.onerror=()=>console.error('Pickle Point Match could not load the organizer start screen.');document.body.appendChild(app);});</script>
 </body>
 </html>

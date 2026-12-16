@@ -553,11 +553,16 @@ body.organizer-login-page .login-form-panel .organizer-logo-upload {
   border-radius: 99px;
 }
 
-/* Compact organizer account dropdown with a pill-shaped outer edge on all devices. */
+/* Keep the organizer account dropdown corners rounded, not pill-shaped, at every list height. */
 body.organizer-login-page #organizerAccountOptions {
   max-height: min(190px, 30vh);
   padding: 5px;
-  border-radius: 99px;
+  border-radius: 13px;
+}
+@media (max-width: 520px) {
+  body.organizer-login-page #organizerAccountOptions {
+    border-radius: 11px;
+  }
 }
 body.organizer-login-page #organizerAccountOptions .organizer-option {
   min-height: 48px;

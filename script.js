@@ -58,7 +58,8 @@ const state={
   duprLabelsEnabled:true,
   recordScores:false,
   liveRankingEnabled:false,
-  liveMatchesEnabled:false
+  liveMatchesEnabled:false,
+  autoPromoteWaitingCourts:true
 };
 
 let leaderboardCategoryFilter='ALL';
@@ -277,7 +278,7 @@ function applySharedCloudRecords(payload,force=false){
   if($('registerFullname'))updateRegistrationSaveButton();
   if(document.body?.dataset.page==='queueing'&&sharedSyncReady)publishLiveViewState();
 }
-function getSharedAppStateSnapshot(){return {schemaVersion:13,sessionId:state.sessionId||null,players:state.players,left:state.left,queue:state.queue,lockedPartners:state.lockedPartners,courts:state.courts,logs:state.logs,nextPlayer:state.nextPlayer,nextCourt:state.nextCourt,nextWaitingCourt:state.nextWaitingCourt,nextLog:state.nextLog,sessionMetrics:state.sessionMetrics,sessionActive:state.sessionActive,sessionEndedAt:state.sessionEndedAt||null,sessionName:state.sessionName,duprMatch:state.duprMatch,duprLocation:state.duprLocation||'',duprLocationCoordinates:state.duprLocationCoordinates||null,duprLabelsEnabled:state.duprLabelsEnabled!==false,recordScores:state.recordScores,liveRankingEnabled:state.liveRankingEnabled!==false,liveMatchesEnabled:state.liveMatchesEnabled!==false,eventRules:state.eventRules,matchingMode:state.matchingMode,winnersLosersNextGroup:state.winnersLosersNextGroup};}
+function getSharedAppStateSnapshot(){return {schemaVersion:14,sessionId:state.sessionId||null,players:state.players,left:state.left,queue:state.queue,lockedPartners:state.lockedPartners,courts:state.courts,logs:state.logs,nextPlayer:state.nextPlayer,nextCourt:state.nextCourt,nextWaitingCourt:state.nextWaitingCourt,nextLog:state.nextLog,sessionMetrics:state.sessionMetrics,sessionActive:state.sessionActive,sessionEndedAt:state.sessionEndedAt||null,sessionName:state.sessionName,duprMatch:state.duprMatch,duprLocation:state.duprLocation||'',duprLocationCoordinates:state.duprLocationCoordinates||null,duprLabelsEnabled:state.duprLabelsEnabled!==false,recordScores:state.recordScores,liveRankingEnabled:state.liveRankingEnabled!==false,liveMatchesEnabled:state.liveMatchesEnabled!==false,autoPromoteWaitingCourts:state.autoPromoteWaitingCourts!==false,eventRules:state.eventRules,matchingMode:state.matchingMode,winnersLosersNextGroup:state.winnersLosersNextGroup};}
 function queueSharedAppStateSync(snapshot){if(applyingRemoteAppState)return;appSyncPending=cloneSharedData(snapshot);flushSharedAppStateSync();}
 function flushSharedAppStateSync(){
   if(!sharedSyncAvailable||!sharedSyncReady||appSyncInFlight||!appSyncPending||!isHttpApp())return;
@@ -479,6 +480,7 @@ function revealRegisteredQueueItem(){
   const hadActiveSearch=!!(search&&search.value);
   if(hadActiveSearch){
     search.value='';
+    syncRegisteredPlayerSearchClear();
     if(typeof renderQueue==='function')renderQueue();
   }
   const queueList=$('queueList');
@@ -2525,6 +2527,7 @@ function loadState(){
     state.recordScores=typeof data.recordScores==='boolean'?data.recordScores:false;
     state.liveRankingEnabled=typeof data.liveRankingEnabled==='boolean'?data.liveRankingEnabled:isLiveRankingEnabled();
     state.liveMatchesEnabled=typeof data.liveMatchesEnabled==='boolean'?data.liveMatchesEnabled:isLiveMatchesEnabled();
+    state.autoPromoteWaitingCourts=typeof data.autoPromoteWaitingCourts==='boolean'?data.autoPromoteWaitingCourts:true;
     try{localStorage.setItem(LIVE_RANKING_ENABLED_KEY,String(state.liveRankingEnabled));localStorage.setItem(LIVE_MATCHES_ENABLED_KEY,String(state.liveMatchesEnabled));}catch(e){}
     state.matchingMode=['balanced','social-mix','skill-separated','winners-losers'].includes(data.matchingMode)?data.matchingMode:'balanced';
     state.winnersLosersNextGroup=data.winnersLosersNextGroup==='losers'?'losers':'winners';
@@ -2695,30 +2698,48 @@ function cleanupGenderMenuPortal(){
 }
 
 function toggleGenderMenu(id){
-  openGenderPlayerId=(openGenderPlayerId===id?null:id); openCategoryPlayerId=null; renderQueue(); }
+  openGenderPlayerId=(openGenderPlayerId===id?null:id);
+  openCategoryPlayerId=null;
+  renderQueue();
+}
+
+function setPlayerGender(id,gender){
+  const p=player(id);
+  if(!p)return;
+  const normalized=String(gender||'').trim().toLowerCase()==='female'?'Female':'Male';
+  p.gender=normalized;
+  openGenderPlayerId=null;
+  cleanupGenderMenuPortal();
+  saveState();
+  renderQueue();
+  renderCourts();
+  renderResults();
+}
 
 function positionGenderMenu(id){
   const trigger=document.querySelector(`.queue-gender-inline .gender-inline[onclick*='toggleGenderMenu(${id})']`);
   const menu=document.querySelector(`.gender-menu.gender-menu-portal[data-player-id="${id}"]`);
   if(!trigger||!menu)return;
   const r=trigger.getBoundingClientRect();
-  const mw=menu.offsetWidth||61;
-  const mh=menu.offsetHeight||126;
+  const menuRect=menu.getBoundingClientRect();
+  const mw=menuRect.width||menu.offsetWidth||88;
+  const mh=menuRect.height||menu.offsetHeight||58;
   const gap=6;
   const pad=8;
 
-  // Keep the selector beside the gender icon, not inside the queue row.
-  // Prefer the LEFT side; flip to the RIGHT only when necessary.
-  let left=r.left-mw-gap;
-  let top=r.top+(r.height/2)-(mh/2);
-  if(left<pad) left=r.right+gap;
+  // Open to the RIGHT of the gender icon by default. Flip left only when
+  // there is not enough room on the right edge of a narrow viewport.
+  let left=r.right+gap;
+  if(left+mw>window.innerWidth-pad) left=r.left-mw-gap;
 
-  // Keep the whole selector inside the visible viewport.
+  // Keep the complete compact selector inside the visible viewport.
   left=Math.max(pad,Math.min(left,window.innerWidth-mw-pad));
+  let top=r.top+(r.height/2)-(mh/2);
   top=Math.max(pad,Math.min(top,window.innerHeight-mh-pad));
 
-  menu.style.left=`${left}px`;
-  menu.style.top=`${top}px`;
+  menu.style.setProperty('left',`${Math.round(left)}px`,'important');
+  menu.style.setProperty('right','auto','important');
+  menu.style.setProperty('top',`${Math.round(top)}px`,'important');
 }
 
 function setPlayerCategory(id,category){
@@ -3822,9 +3843,93 @@ function setScore(id,team,delta){
   const current=Math.max(0,parseInt(input.value||'0',10)||0);
   input.value=Math.min(target,Math.max(0,current+delta));
   c.scores[team-1]=Number(input.value);
-  saveState();
+  // updateSubmitState persists the normalized two-sided score once.
   updateSubmitState(id);
 }
+
+// Score +/- controls: one immediate step on tap, then rapid repeat while held.
+(function setupCourtScorePressControls(){
+  if(window.__PPM_COURT_SCORE_PRESS_BOUND__)return;
+  window.__PPM_COURT_SCORE_PRESS_BOUND__=true;
+
+  const selector='.score-control > button.score-long-press';
+  const repeatStartDelay=350;
+  const repeatEvery=110;
+  let activeButton=null;
+  let activePointerId=null;
+  let activeKey=null;
+  let repeatStartTimer=null;
+  let repeatTimer=null;
+
+  function adjustScore(button){
+    if(!button || !button.isConnected)return;
+    const courtId=Number(button.dataset.court);
+    const team=Number(button.dataset.team);
+    const delta=Number(button.dataset.delta);
+    if(!Number.isFinite(courtId) || ![1,2].includes(team) || ![-1,1].includes(delta))return;
+    setScore(courtId,team,delta);
+  }
+
+  function stopPress(pointerId=null,key=null){
+    if(pointerId!==null && pointerId!==activePointerId)return;
+    if(key!==null && key!==activeKey)return;
+    if(repeatStartTimer!==null){window.clearTimeout(repeatStartTimer);repeatStartTimer=null;}
+    if(repeatTimer!==null){window.clearInterval(repeatTimer);repeatTimer=null;}
+    activeButton=null;
+    activePointerId=null;
+    activeKey=null;
+  }
+
+  function startPress(button,pointerId=null,key=null){
+    if(!button || button.disabled || !button.isConnected)return;
+    stopPress();
+    activeButton=button;
+    activePointerId=pointerId;
+    activeKey=key;
+
+    // A normal click still changes the score exactly once, immediately.
+    adjustScore(button);
+
+    // Holding the control starts a faster, repeating score adjustment.
+    repeatStartTimer=window.setTimeout(()=>{
+      repeatStartTimer=null;
+      if(activeButton!==button || !button.isConnected)return;
+      repeatTimer=window.setInterval(()=>{
+        if(activeButton!==button || !button.isConnected){stopPress();return;}
+        adjustScore(button);
+      },repeatEvery);
+    },repeatStartDelay);
+  }
+
+  document.addEventListener('pointerdown',event=>{
+    const button=event.target?.closest?.(selector);
+    if(!button || event.isPrimary===false || (event.pointerType==='mouse' && event.button!==0))return;
+    if(event.cancelable)event.preventDefault();
+    try{button.setPointerCapture(event.pointerId);}catch(_){ }
+    startPress(button,event.pointerId);
+  },true);
+  document.addEventListener('pointerup',event=>stopPress(event.pointerId),true);
+  document.addEventListener('pointercancel',event=>stopPress(event.pointerId),true);
+  document.addEventListener('lostpointercapture',event=>stopPress(event.pointerId),true);
+  document.addEventListener('contextmenu',event=>{
+    if(event.target?.closest?.(selector))event.preventDefault();
+  },true);
+
+  // Keyboard users get the same one-step tap and press-and-hold repeat behavior.
+  document.addEventListener('keydown',event=>{
+    const button=event.target?.closest?.(selector);
+    if(!button || ![' ','Enter'].includes(event.key) || event.repeat)return;
+    if(event.cancelable)event.preventDefault();
+    startPress(button,null,event.key);
+  },true);
+  document.addEventListener('keyup',event=>{
+    if([' ','Enter'].includes(event.key) && activeButton && event.target===activeButton){
+      stopPress(null,event.key);
+    }
+  },true);
+  window.addEventListener('blur',()=>stopPress());
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPress();});
+})();
 
 function toggleCourtExpand(courtId){
   const c=court(courtId);
@@ -4004,7 +4109,42 @@ function confirmSubmitScore(id){
   submitScore(id);
 }
 
+function syncAutoPromoteWaitingCourtsToggle(){
+  const button=$('autoPromoteWaitingCourtsBtn');
+  if(!button)return;
+  const enabled=state.autoPromoteWaitingCourts!==false;
+  button.classList.toggle('is-on',enabled);
+  button.classList.toggle('is-off',!enabled);
+  button.setAttribute('aria-pressed',String(enabled));
+  button.setAttribute('aria-label',`Thunder ${enabled?'On':'Off'} — automatic Up Next court promotion`);
+  button.title=`Automatic Up Next → Ready Court: ${enabled?'On':'Off'}`;
+  const label=button.querySelector('.thunder-toggle-label');
+  if(label)label.textContent=enabled?'On':'Off';
+}
+
+function toggleAutoPromoteWaitingCourts(){
+  const enabled=state.autoPromoteWaitingCourts===false;
+  state.autoPromoteWaitingCourts=enabled;
+  let promoted=null;
+  if(enabled){
+    const nextAvailable=state.courts
+      .filter(c=>!c.waitingOnly&&!c.playing&&c.players.filter(Boolean).length===0)
+      .sort((a,b)=>(Number(a.number)||9999)-(Number(b.number)||9999))[0];
+    if(nextAvailable)promoted=promoteWaitingCourtTo(nextAvailable.id);
+  }
+  saveState();
+  render();
+  if(!enabled){
+    toast('Thunder Off — Up Next courts will stay in the Waiting Court queue.');
+  }else if(promoted){
+    toast(`Thunder On — the next Up Next group moved to ${courtDisplayName(promoted)}.`);
+  }else{
+    toast('Thunder On — the next Up Next group will move when a Ready Court is empty.');
+  }
+}
+
 function promoteWaitingCourtTo(courtId){
+  if(state.autoPromoteWaitingCourts===false)return false;
   const preferred=court(courtId);
   // Waiting Courts are queue/holding slots. Once a playing court finishes,
   // promote the next waiting group as soon as it has at least one player.
@@ -4189,7 +4329,7 @@ function completeMatchResult(id,winningTeamNumber,recordedScores=null){
 
 function startMatch(id){
   const c=court(id); if(!c)return;
-  if(c.waitingOnly){toast(`${courtDisplayName(c)} is a Waiting Court. It will move to the next available matchmaking court automatically.`);return;}
+  if(c.waitingOnly){toast(state.autoPromoteWaitingCourts===false?`${courtDisplayName(c)} is a Waiting Court. Thunder is Off, so it will stay here until automatic promotion is turned On.`:`${courtDisplayName(c)} is a Waiting Court. It will move to the next available matchmaking court automatically.`);return;}
   if(c.players.filter(Boolean).length!==courtPlayerLimit(c)){toast(`Choose exactly ${courtPlayerLimit(c)} players before starting matchmaking.`);return;}
   // Snapshot the current top-bar rules when this match starts.
   c.target=[11,15,21].includes(Number(state.eventRules?.target))?Number(state.eventRules.target):(Number(c.target)||11);
@@ -4456,17 +4596,49 @@ function renderRegisteredSearch(){
   area.style.setProperty('visibility','hidden','important');
   loadCloudRecords();
   const normalize=value=>String(value??'').trim().toLocaleLowerCase();
-  const matches=cloudRecords.players.filter(p=>[
-    p.name,p.nickname,p.duprId,p.duprID,p.dupr_id,p.dupr
-  ].map(normalize).join(' ').includes(q)).slice(0,12);
+  const matches=cloudRecords.players.filter(p=>{
+    const aliases=Array.isArray(p.nameAliases)?p.nameAliases:(typeof p.nameAliases==='string'?[p.nameAliases]:[]);
+    const searchable=[
+      p.name,p.nickname,...aliases,
+      p.ppmId,p.ppmID,p.ppm_id,
+      p.duprId,p.duprID,p.dupr_id,p.dupr
+    ];
+    return searchable.some(value=>normalize(value).includes(q));
+  }).slice(0,12);
   area.innerHTML=matches.map(p=>{
     const cloudId=Number(p.cloudId);
     const alreadyCheckedIn=isCloudPlayerCheckedIn(p);
     const avatarMarkup=playerAvatarMarkup(p,'registered-cloud-result-avatar-image');
-    return `<div class="registered-cloud-result" role="group" aria-label="${esc(displayPlayerName(p))}"><span class="registered-cloud-result-avatar">${avatarMarkup}</span><span class="registered-cloud-result-name">${displayPlayerNameMarkup(p,q)}</span><button type="button" class="registered-cloud-checkin-btn" ${alreadyCheckedIn?'disabled aria-disabled="true" title="Player is already checked in or playing on court"':''} onclick="checkInCloudPlayerFromSearch(${cloudId})">${alreadyCheckedIn?'Checked in':'Check in'}</button></div>`;
+    const genderCode=playerGenderCode(p.gender);
+    const genderMarkup=genderCode?`<span class="registered-cloud-result-gender ${genderCode==='Female'?'gender-female':'gender-male'}" role="img" aria-label="${genderCode}">${genderSvgIcon(genderCode)}</span>`:'';
+    const categoryCode=cloudCategoryCode(p.category);
+    const categoryClass=({BEG:'beg',NOV:'nov',INT:'int',ADV:'adv',EXP:'exp'})[categoryCode]||'';
+    const categoryLabel=cloudCategoryLabel(p.category);
+    const rawDuprId=String(p.duprId||p.duprID||p.dupr_id||p.dupr||'').replace(/\s+/g,'').toUpperCase();
+    const duprId=rawDuprId==='NR'?'':rawDuprId;
+    const duprBadgeLabel=duprId?`DUPR ID: ${esc(duprId)}`:'DUPR ID: N/A';
+    return `<div class="registered-cloud-result" role="group" aria-label="${esc(displayPlayerName(p))}">
+      <span class="registered-cloud-result-avatar">${avatarMarkup}</span>
+      <span class="registered-cloud-result-info">
+        <span class="registered-cloud-result-name"><span class="registered-cloud-result-name-text">${displayPlayerNameMarkup(p,q)}</span>${genderMarkup}</span>
+        <span class="registered-cloud-result-meta">
+          <span class="registered-cloud-result-category ${categoryClass?`skill-${categoryClass}`:''}">${esc(categoryLabel)}</span>
+          <span class="registered-cloud-result-meta-separator" aria-hidden="true">•</span>
+          <span class="registered-cloud-result-dupr-badge ${duprId?'has-dupr':'is-unrated'}">${duprBadgeLabel}</span>
+        </span>
+      </span>
+      <button type="button" class="registered-cloud-checkin-btn" ${alreadyCheckedIn?'disabled aria-disabled="true" title="Player is already checked in or playing on court"':''} onclick="checkInCloudPlayerFromSearch(${cloudId})">${alreadyCheckedIn?'Checked in':'Check in'}</button>
+    </div>`;
   }).join('')||'<div class="registered-search-hint">No cloud player found.</div>';
   positionRegisteredSearchResults();
 }
+function syncRegisteredPlayerSearchClear(){
+  const input=$('registeredPlayerSearch');
+  const clearButton=$('registeredPlayerSearchClear');
+  if(!clearButton)return;
+  clearButton.hidden=!String(input?.value||'').length;
+}
+
 function setRegisteredSearchMode(useCloud){
   const toggle=$('registeredSearchSourceToggle');
   const input=$('registeredPlayerSearch');
@@ -4481,9 +4653,10 @@ function setRegisteredSearchMode(useCloud){
     updateButton.title=cloudMode?'Refresh Registered Player Cloud':'Update queue';
     updateButton.setAttribute('aria-label',cloudMode?'Refresh Registered Player Cloud':'Update queue');
   }
-  input.placeholder=cloudMode?'Search cloud players...':'Search player in queue...';
-  input.setAttribute('aria-label',cloudMode?'Search cloud players':'Search player in queue');
+  input.placeholder=cloudMode?'Add Player on Queue...':'Search player in queue...';
+  input.setAttribute('aria-label',cloudMode?'Search cloud players by PPM ID, name, or DUPR ID':'Search player in queue');
   input.value='';
+  syncRegisteredPlayerSearchClear();
   renderQueue();
   renderRegisteredSearch();
   if(cloudMode){
@@ -4498,6 +4671,7 @@ function checkInCloudPlayerFromSearch(id){
   checkInCloudPlayer(id);
   const input=$('registeredPlayerSearch');
   if(input)input.value='';
+  syncRegisteredPlayerSearchClear();
   registeredSearchResultsDismissed=false;
   renderQueue();
   renderRegisteredSearch();
@@ -4993,7 +5167,7 @@ function renderQueue(){
         <div class="queue-name-line">
           <span class="queue-name" title="${esc(displayPlayerName(p))}">${displayPlayerNameMarkup(p,search)}</span>
           <span class="queue-gender-inline">
-            <span class="gender-inline ${gender==='Female'?'female':'male'}" title="${gender}" aria-label="${gender}">${genderSvgIcon(gender)}</span>
+            <button type="button" class="gender-inline ${gender==='Female'?'female':'male'}" title="Change gender" aria-label="${gender}. Click to change gender" aria-haspopup="menu" aria-expanded="${openGenderPlayerId===id?'true':'false'}" onclick="event.stopPropagation();toggleGenderMenu(${id})">${genderSvgIcon(gender)}</button>
           </span>
         </div>
         <div class="queue-stats-line">
@@ -5002,14 +5176,20 @@ function renderQueue(){
           </span>
           ${queueRecordBadgeMarkup}
         </div>
-        <div class="queue-dupr-line">${queueDuprBadge}</div>
-        <div class="queue-time-line">
-          <span class="queue-checkin-inline">${QUEUEING_CLOCK_ICON_MARKUP}${esc(checkInTime(p.queuedAt))}</span>
-          <span class="queue-time-separator">·</span>
-          <span class="queue-waiting-line" data-player-id="${id}">${esc(waitingAfterCheckin(p.waitingSince||p.queuedAt))}</span>
-          ${lockedPartner?`<button type="button" class="queue-locked-partner-inline" title="Click to unlock partner" aria-label="Unlock ${esc(String(lockedPartner.name||'').trim().split(/\s+/)[0]||displayPlayerName(lockedPartner))}" onclick="event.stopPropagation();toggleLockInPartner(${id},${lockedPartner.id})"><span class="queue-lock-icon queue-lock-icon-inline" aria-hidden="true">${queueLockSvgMarkup(true, `queue-${id}-partner`)}</span>${esc(String(lockedPartner.name||'').trim().split(/\s+/)[0]||displayPlayerName(lockedPartner))}</button>`:''}
+        <div class="queue-dupr-time-line">
+          <div class="queue-dupr-line">${queueDuprBadge}</div>
+          <div class="queue-time-line">
+            <span class="queue-checkin-inline">${QUEUEING_CLOCK_ICON_MARKUP}${esc(checkInTime(p.queuedAt))}</span>
+            <span class="queue-time-separator">·</span>
+            <span class="queue-waiting-line" data-player-id="${id}">${esc(waitingAfterCheckin(p.waitingSince||p.queuedAt))}</span>
+            ${lockedPartner?`<button type="button" class="queue-locked-partner-inline" title="Click to unlock partner" aria-label="Unlock ${esc(String(lockedPartner.name||'').trim().split(/\s+/)[0]||displayPlayerName(lockedPartner))}" onclick="event.stopPropagation();toggleLockInPartner(${id},${lockedPartner.id})"><span class="queue-lock-icon queue-lock-icon-inline" aria-hidden="true">${queueLockSvgMarkup(true, `queue-${id}-partner`)}</span>${esc(String(lockedPartner.name||'').trim().split(/\s+/)[0]||displayPlayerName(lockedPartner))}</button>`:''}
+          </div>
         </div>
       </div>
+      ${openGenderPlayerId===id?`<div id="queueGenderPopup" class="gender-menu gender-menu-pending" data-player-id="${id}" role="menu" aria-label="Change gender">
+        <button type="button" class="gender-menu-male ${gender==='Male'?'selected':''}" role="menuitemradio" aria-checked="${gender==='Male'}" onclick="event.stopPropagation();setPlayerGender(${id},'Male')"><span class="gender-menu-icon">${genderSvgIcon('Male')}</span><span>Male</span></button>
+        <button type="button" class="gender-menu-female ${gender==='Female'?'selected':''}" role="menuitemradio" aria-checked="${gender==='Female'}" onclick="event.stopPropagation();setPlayerGender(${id},'Female')"><span class="gender-menu-icon">${genderSvgIcon('Female')}</span><span>Female</span></button>
+      </div>`:''}
       <div class="queue-row-actions">
         <button type="button" class="queue-lock-open-btn ${lockedPartner?'is-locked':'is-unlocked'}" ${lockedPartner?'disabled aria-disabled="true" title="Disabled — player is locked in with a partner" aria-label="Lock-in partner selection disabled while partner is locked"':'title="No locked-in partner — click to choose one" aria-label="Open lock-in partner list"'} aria-expanded="${previouslyOpenQueueDetails.has(Number(id))?'true':'false'}" aria-controls="queue-lock-list-${id}" onclick="event.stopPropagation();openQueueLockPartnerList(${id})"><span class="queue-lock-icon" aria-hidden="true">${queueLockSvgMarkup(Boolean(lockedPartner), `queue-${id}-action`)}</span></button>
         <button class="xbtn player-x" title="Move to Left Players" aria-label="Move to Left Players" onclick="event.stopPropagation();removePlayer(${id})"><svg class="queue-action-icon queue-x-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
@@ -5183,11 +5363,12 @@ function moveWaitingCourt(courtId,direction){
   render();
 }
 
-function renderMatchPlayer(p,fallback,avatarClass,second=false){
+function renderMatchPlayer(p,fallback,avatarClass,second=false,rankingStats=null){
   const genderClass=p?.gender==='Female'?'female':'male';
   const category=p?.category||'CAT';
   const categoryClass=p?.category?'skill-'+String(p.category).toLowerCase():'';
-  return `<div class="match-player ${second?'second':''}"><span class="avatar ${avatarClass}">${playerAvatarMarkup(p,'profile-avatar-image')}</span><div class="match-player-line"><div class="match-player-identity"><div class="match-player-primary-line"><b>${p?displayPlayerNameMarkup(p):esc(fallback)}</b><span class="match-gender ${genderClass}">${genderSvgIcon(p?.gender)}</span><span class="match-category ${categoryClass}">${esc(category)}</span></div>${renderCourtDuprBadge(p,'match')}</div></div></div>`;
+  const courtRecordLine=`<span class="slot-court-record-line">${renderCourtDuprBadge(p,'match')}${renderCourtRecordBadge(p,rankingStats)}</span>`;
+  return `<div class="match-player ${second?'second':''}"><span class="avatar ${avatarClass}">${playerAvatarMarkup(p,'profile-avatar-image')}</span><div class="match-player-line"><div class="match-player-identity"><div class="match-player-primary-line"><b>${p?displayPlayerNameMarkup(p):esc(fallback)}</b><span class="match-gender ${genderClass}">${genderSvgIcon(p?.gender)}</span><span class="match-category ${categoryClass}">${esc(category)}</span></div>${courtRecordLine}</div></div></div>`;
 }
 
 function queueingExpandIconMarkup(){
@@ -5220,7 +5401,7 @@ function renderCourts(){
         <div class="court-box live-box">
           <div class="court-head live-head">
             ${renderCourtTitle(c)}
-            <div class="court-head-right"><button type="button" class="court-announce-icon" title="Announce Players" aria-label="Announce Players" onclick="announcePlayers(${c.id})"><svg class="court-announce-svg lucide lucide-megaphone preview-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/></svg></button><button class="court-expand" ${ps.length ? '' : 'disabled'} title="${ps.length ? 'Expand court' : 'Court is empty'}" aria-label="${ps.length ? 'Expand court' : 'Court is empty'}" aria-disabled="${ps.length ? 'false' : 'true'}" onclick="toggleCourtExpand(${c.id})">${queueingExpandIconMarkup()}</button><span class="status live"><span class="status-dot"></span> Playing</span></div>
+            <div class="court-head-right"><button type="button" class="court-announce-icon" title="Announce Players" aria-label="Announce Players" onclick="announcePlayers(${c.id})"><svg class="court-announce-svg lucide lucide-megaphone preview-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/></svg><span class="court-announce-label">ANNOUNCE</span></button><button class="court-expand" ${ps.length ? '' : 'disabled'} title="${ps.length ? 'Expand court' : 'Court is empty'}" aria-label="${ps.length ? 'Expand court' : 'Court is empty'}" aria-disabled="${ps.length ? 'false' : 'true'}" onclick="toggleCourtExpand(${c.id})">${queueingExpandIconMarkup()}</button><span class="status live"><span class="status-dot"></span> Playing</span></div>
           </div>
           <div class="live-meta"><span id="timer-${c.id}" class="live-timer ${timerToneClass(c.start)}">${elapsed(c.start)}</span><span>To ${c.target} (win by ${c.winBy})</span></div>
           ${renderExpandedCourtPlayers(c)}
@@ -5228,20 +5409,20 @@ function renderCourts(){
           <div class="matchmaking-sheet">
             <div class="match-team team-one">
               <div class="match-players">
-                ${renderMatchPlayer(team1[0],'Player 1','orange')}
-                ${singlesMode?'':renderMatchPlayer(team1[1],'Player 2','orange-light',true)}
+                ${renderMatchPlayer(team1[0],'Player 1','orange',false,courtRankingStats)}
+                ${singlesMode?'':renderMatchPlayer(team1[1],'Player 2','orange-light',true,courtRankingStats)}
               </div>
-              ${state.recordScores ? `<div class="score-control"><button onclick="setScore(${c.id},1,-1)">−</button><input class="score-input" data-court="${c.id}" data-team="1" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" aria-label="Team 1 score" value="${score1}" onfocus="selectCourtScoreInput(this)" oninput="handleCourtScoreInput(this,${c.id})" onblur="handleCourtScoreInput(this,${c.id})"><button class="score-plus" onclick="setScore(${c.id},1,1)">+</button></div>` : `<button type="button" class="team-win-btn team-one-win-btn" onclick="recordMatchWin(${c.id},1)" aria-label="Record ${singlesMode?'Player 1':'Team 1'} win">🏆${singlesMode?'Player 1':'Team 1'} Win</button>`}
+              ${state.recordScores ? `<div class="score-control"><button type="button" class="score-minus score-long-press" data-court="${c.id}" data-team="1" data-delta="-1" title="Click to decrease Team 1 score; hold to repeat" aria-label="Decrease Team 1 score; hold to repeat">−</button><input class="score-input" data-court="${c.id}" data-team="1" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" aria-label="Team 1 score" value="${score1}" onfocus="selectCourtScoreInput(this)" oninput="handleCourtScoreInput(this,${c.id})" onblur="handleCourtScoreInput(this,${c.id})"><button type="button" class="score-plus score-long-press" data-court="${c.id}" data-team="1" data-delta="1" title="Click to increase Team 1 score; hold to repeat" aria-label="Increase Team 1 score; hold to repeat">+</button></div>` : `<button type="button" class="team-win-btn team-one-win-btn" onclick="recordMatchWin(${c.id},1)" aria-label="Record ${singlesMode?'Player 1':'Team 1'} win">🏆${singlesMode?'Player 1':'Team 1'} Win</button>`}
             </div>
 
             <div class="match-vs">VS</div>
 
             <div class="match-team team-two">
               <div class="match-players">
-                ${renderMatchPlayer(team2[0],'Player 3','gray')}
-                ${singlesMode?'':renderMatchPlayer(team2[1],'Player 4','gray-light',true)}
+                ${renderMatchPlayer(team2[0],'Player 3','gray',false,courtRankingStats)}
+                ${singlesMode?'':renderMatchPlayer(team2[1],'Player 4','gray-light',true,courtRankingStats)}
               </div>
-              ${state.recordScores ? `<div class="score-control"><button onclick="setScore(${c.id},2,-1)">−</button><input class="score-input" data-court="${c.id}" data-team="2" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" aria-label="Team 2 score" value="${score2}" onfocus="selectCourtScoreInput(this)" oninput="handleCourtScoreInput(this,${c.id})" onblur="handleCourtScoreInput(this,${c.id})"><button class="score-plus" onclick="setScore(${c.id},2,1)">+</button></div>` : `<button type="button" class="team-win-btn team-two-win-btn" onclick="recordMatchWin(${c.id},2)" aria-label="Record ${singlesMode?'Player 2':'Team 2'} win">🏆${singlesMode?'Player 2':'Team 2'} Win</button>`}
+              ${state.recordScores ? `<div class="score-control"><button type="button" class="score-minus score-long-press" data-court="${c.id}" data-team="2" data-delta="-1" title="Click to decrease Team 2 score; hold to repeat" aria-label="Decrease Team 2 score; hold to repeat">−</button><input class="score-input" data-court="${c.id}" data-team="2" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" aria-label="Team 2 score" value="${score2}" onfocus="selectCourtScoreInput(this)" oninput="handleCourtScoreInput(this,${c.id})" onblur="handleCourtScoreInput(this,${c.id})"><button type="button" class="score-plus score-long-press" data-court="${c.id}" data-team="2" data-delta="1" title="Click to increase Team 2 score; hold to repeat" aria-label="Increase Team 2 score; hold to repeat">+</button></div>` : `<button type="button" class="team-win-btn team-two-win-btn" onclick="recordMatchWin(${c.id},2)" aria-label="Record ${singlesMode?'Player 2':'Team 2'} win">🏆${singlesMode?'Player 2':'Team 2'} Win</button>`}
             </div>
           </div>
 
@@ -5272,7 +5453,7 @@ function renderCourts(){
           </div>
         </div>
       </div>
-      ${selected && ps.length<playerLimit ? `<div class="court-picker"><div class="picker-title"><div class="picker-search-wrap"><span class="picker-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg></span><input id="courtPickerSearch" class="picker-search" type="search" placeholder="Search player..." autocomplete="off" oninput="filterCourtPicker()"></div><div class="picker-filter-row category-filters"><button type="button" class="picker-filter ${courtPickerFilters.category==='ALL'?'active':''}" data-filter-type="category" data-filter-value="ALL" onclick="setCourtPickerFilter('category','ALL',this)">All (${state.queue.length})</button>${['BEG','NOV','INT','ADV','EXP'].map(cat=>{const n=state.queue.filter(pid=>player(pid)?.category===cat).length;return `<button type="button" class="picker-filter skill-${cat.toLowerCase()} ${courtPickerFilters.category===cat?'active':''}" data-filter-type="category" data-filter-value="${cat}" onclick="setCourtPickerFilter('category','${cat}',this)">${cat} (${n})</button>`}).join('')}</div><div class="picker-filter-row gender-filters"><button type="button" class="picker-filter ${courtPickerFilters.gender==='ALL'?'active':''}" data-filter-type="gender" data-filter-value="ALL" onclick="setCourtPickerFilter('gender','ALL',this)">All (${state.queue.length})</button><button type="button" class="picker-filter gender-male ${courtPickerFilters.gender==='Male'?'active':''}" data-filter-type="gender" data-filter-value="Male" onclick="setCourtPickerFilter('gender','Male',this)">${genderSvgIcon('Male')} M (${state.queue.filter(pid=>player(pid)?.gender==='Male').length})</button><button type="button" class="picker-filter gender-female ${courtPickerFilters.gender==='Female'?'active':''}" data-filter-type="gender" data-filter-value="Female" onclick="setCourtPickerFilter('gender','Female',this)">${genderSvgIcon('Female')} F (${state.queue.filter(pid=>player(pid)?.gender==='Female').length})</button></div><div class="picker-filter-row wait-filters"><button type="button" class="picker-filter ${courtPickerFilters.wait===0?'active':''}" data-filter-type="wait" data-filter-value="0" onclick="setCourtPickerFilter('wait',0,this)">${QUEUEING_CLOCK_ICON_MARKUP}All (${state.queue.length})</button><button type="button" class="picker-filter ${courtPickerFilters.wait===5?'active':''}" data-filter-type="wait" data-filter-value="5" onclick="setCourtPickerFilter('wait',5,this)">${QUEUEING_CLOCK_ICON_MARKUP}5m+ (${state.queue.filter(pid=>{const q=player(pid);return q&&(Date.now()-(q.waitingSince||q.queuedAt||Date.now()))>=300000}).length})</button><button type="button" class="picker-filter ${courtPickerFilters.wait===10?'active':''}" data-filter-type="wait" data-filter-value="10" onclick="setCourtPickerFilter('wait',10,this)">${QUEUEING_CLOCK_ICON_MARKUP}10m+ (${state.queue.filter(pid=>{const q=player(pid);return q&&(Date.now()-(q.waitingSince||q.queuedAt||Date.now()))>=600000}).length})</button><button type="button" class="picker-filter ${courtPickerFilters.wait===15?'active':''}" data-filter-type="wait" data-filter-value="15" onclick="setCourtPickerFilter('wait',15,this)">${QUEUEING_CLOCK_ICON_MARKUP}15m+ (${state.queue.filter(pid=>{const q=player(pid);return q&&(Date.now()-(q.waitingSince||q.queuedAt||Date.now()))>=900000}).length})</button></div></div><div class="picker-player-list">${state.queue.slice().sort((a,b)=>{const pa=player(a),pb=player(b);return (Number(pa?.waitingSince||pa?.queuedAt||Date.now())-Number(pb?.waitingSince||pb?.queuedAt||Date.now()))||(Number(a)-Number(b));}).map(pid=>{const qp=player(pid);if(!qp)return '';const wait=Math.max(0,Math.floor((Date.now()-(qp.waitingSince||qp.queuedAt||Date.now()))/60000));return `<button class="picker-player ${pickerCandidatePairedBefore(c.id,qp.id)?'paired-before-player':''}" data-player-id="${Number(qp.id)}" data-player-name="${esc(`${displayPlayerName(qp)} ${qp.nickname||''}`).toLowerCase()}" data-category="${esc(qp.category||'')}" data-gender="${esc(qp.gender||'')}" data-queued-at="${Number(qp.waitingSince||qp.queuedAt||Date.now())}" data-wait="${wait}" onclick="choosePlayerForCourt(${pid},${c.id})"><span class="picker-info"><span class="picker-meta"><b>${displayPlayerNameMarkup(qp, $('courtPickerSearch')?.value||'')}</b><span class="picker-gender ${qp.gender==='Female'?'female':'male'}">${genderSvgIcon(qp.gender)}</span><span class="picker-category ${qp.category?'skill-'+qp.category.toLowerCase():''}">${esc(qp.category||'CAT')}</span>${getLockedPartnerId(qp.id)!=null?`<span class="partner-inline-badge" title="Locked-in partner"><span class="partner-inline-lock" aria-hidden="true">${queueLockSvgMarkup(true, `court-picker-ready-${c.id}-${qp.id}`)}</span><span class="partner-inline-name">${esc(String(player(getLockedPartnerId(qp.id))?.name||'').trim().split(/\s+/)[0]||displayPlayerName(player(getLockedPartnerId(qp.id))))}</span></span>`:''}${pickerCandidatePairedBefore(c.id,qp.id)?'<span class="paired-before-label picker-paired-before">(Paired Before)</span>':''}</span></span></span><span class="picker-wait ${wait>=15?'wait-red':wait>=10?'wait-yellow':''}">${QUEUEING_CLOCK_ICON_MARKUP}${formatWaitingDuration(wait)}</span></button>`}).join('')||'<div class="picker-empty">No players waiting in Queue.</div>'}</div></div>` : ''}
+      ${selected && ps.length<playerLimit ? `<div class="court-picker"><div class="picker-title"><div class="picker-search-wrap"><span class="picker-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg></span><input id="courtPickerSearch" class="picker-search" type="search" placeholder="Search player..." autocomplete="off" oninput="filterCourtPicker()"></div><div class="picker-filter-row category-filters"><button type="button" class="picker-filter ${courtPickerFilters.category==='ALL'?'active':''}" data-filter-type="category" data-filter-value="ALL" onclick="setCourtPickerFilter('category','ALL',this)">All (${state.queue.length})</button>${['BEG','NOV','INT','ADV','EXP'].map(cat=>{const n=state.queue.filter(pid=>player(pid)?.category===cat).length;return `<button type="button" class="picker-filter skill-${cat.toLowerCase()} ${courtPickerFilters.category===cat?'active':''}" data-filter-type="category" data-filter-value="${cat}" onclick="setCourtPickerFilter('category','${cat}',this)">${cat} (${n})</button>`}).join('')}</div><div class="picker-filter-row gender-filters"><button type="button" class="picker-filter ${courtPickerFilters.gender==='ALL'?'active':''}" data-filter-type="gender" data-filter-value="ALL" onclick="setCourtPickerFilter('gender','ALL',this)">All (${state.queue.length})</button><button type="button" class="picker-filter gender-male ${courtPickerFilters.gender==='Male'?'active':''}" data-filter-type="gender" data-filter-value="Male" onclick="setCourtPickerFilter('gender','Male',this)">${genderSvgIcon('Male')} M (${state.queue.filter(pid=>player(pid)?.gender==='Male').length})</button><button type="button" class="picker-filter gender-female ${courtPickerFilters.gender==='Female'?'active':''}" data-filter-type="gender" data-filter-value="Female" onclick="setCourtPickerFilter('gender','Female',this)">${genderSvgIcon('Female')} F (${state.queue.filter(pid=>player(pid)?.gender==='Female').length})</button></div><div class="picker-filter-row wait-filters"><button type="button" class="picker-filter ${courtPickerFilters.wait===0?'active':''}" data-filter-type="wait" data-filter-value="0" onclick="setCourtPickerFilter('wait',0,this)">${QUEUEING_CLOCK_ICON_MARKUP}All (${state.queue.length})</button><button type="button" class="picker-filter ${courtPickerFilters.wait===5?'active':''}" data-filter-type="wait" data-filter-value="5" onclick="setCourtPickerFilter('wait',5,this)">${QUEUEING_CLOCK_ICON_MARKUP}5m+ (${state.queue.filter(pid=>{const q=player(pid);return q&&(Date.now()-(q.waitingSince||q.queuedAt||Date.now()))>=300000}).length})</button><button type="button" class="picker-filter ${courtPickerFilters.wait===10?'active':''}" data-filter-type="wait" data-filter-value="10" onclick="setCourtPickerFilter('wait',10,this)">${QUEUEING_CLOCK_ICON_MARKUP}10m+ (${state.queue.filter(pid=>{const q=player(pid);return q&&(Date.now()-(q.waitingSince||q.queuedAt||Date.now()))>=600000}).length})</button><button type="button" class="picker-filter ${courtPickerFilters.wait===15?'active':''}" data-filter-type="wait" data-filter-value="15" onclick="setCourtPickerFilter('wait',15,this)">${QUEUEING_CLOCK_ICON_MARKUP}15m+ (${state.queue.filter(pid=>{const q=player(pid);return q&&(Date.now()-(q.waitingSince||q.queuedAt||Date.now()))>=900000}).length})</button></div></div><div class="picker-player-list">${state.queue.slice().sort((a,b)=>{const pa=player(a),pb=player(b);return (Number(pa?.waitingSince||pa?.queuedAt||Date.now())-Number(pb?.waitingSince||pb?.queuedAt||Date.now()))||(Number(a)-Number(b));}).map(pid=>{const qp=player(pid);if(!qp)return '';const wait=Math.max(0,Math.floor((Date.now()-(qp.waitingSince||qp.queuedAt||Date.now()))/60000));return `<button class="picker-player ${pickerCandidatePairedBefore(c.id,qp.id)?'paired-before-player':''}" data-player-id="${Number(qp.id)}" data-player-name="${esc(`${displayPlayerName(qp)} ${qp.nickname||''}`).toLowerCase()}" data-category="${esc(qp.category||'')}" data-gender="${esc(qp.gender||'')}" data-queued-at="${Number(qp.waitingSince||qp.queuedAt||Date.now())}" data-wait="${wait}" onclick="choosePlayerForCourt(${pid},${c.id})"><span class="picker-info"><span class="picker-meta"><b>${displayPlayerNameMarkup(qp, $('courtPickerSearch')?.value||'')}</b><span class="picker-gender ${qp.gender==='Female'?'female':'male'}">${genderSvgIcon(qp.gender)}</span><span class="picker-category ${qp.category?'skill-'+qp.category.toLowerCase():''}">${esc(qp.category||'CAT')}</span>${getLockedPartnerId(qp.id)!=null?`<span class="partner-inline-badge" title="Locked-in partner"><span class="partner-inline-lock" aria-hidden="true">${queueLockSvgMarkup(true, `court-picker-ready-${c.id}-${qp.id}`)}</span><span class="partner-inline-name">${esc(String(player(getLockedPartnerId(qp.id))?.name||'').trim().split(/\s+/)[0]||displayPlayerName(player(getLockedPartnerId(qp.id))))}</span></span>`:''}${pickerCandidatePairedBefore(c.id,qp.id)?'<span class="paired-before-label picker-paired-before">(Paired Before)</span>':''}</span><span class="slot-court-record-line picker-record-line">${renderCourtDuprBadge(qp,'match')}${renderCourtRecordBadge(qp,courtRankingStats)}</span></span></span><span class="picker-wait ${wait>=15?'wait-red':wait>=10?'wait-yellow':''}">${QUEUEING_CLOCK_ICON_MARKUP}${formatWaitingDuration(wait)}</span></button>`}).join('')||'<div class="picker-empty">No players waiting in Queue.</div>'}</div></div>` : ''}
       <div class="ready-actions ready-actions-v2">
         ${selected && ps.length<playerLimit
           ? `<button class="ready-cancel active picker-cancel" onclick="cancelCourtPicker(${c.id})">CANCEL</button>
@@ -5292,13 +5473,13 @@ function renderCourts(){
     return `<div class="court-card waiting-court-card" data-queue-key="waiting-court-${c.id}"><div class="court-box ready-box waiting-box${ps.length===0?' empty-court-box':''}">
       <div class="court-head ready-head waiting-head"><div class="court-title"><span class="court-logo" aria-hidden="true">🏟️</span><b>Court #</b></div><div class="court-head-right"><span class="waiting-order-controls" role="group" aria-label="Reorder waiting court"><button type="button" class="waiting-order-btn waiting-order-up" ${waitingCourts.indexOf(c)===0?'disabled':''} title="Move waiting court up" aria-label="Move waiting court up" onclick="event.stopPropagation();moveWaitingCourt(${c.id},'up')"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 7.5 6 4.5l3 3"/></svg></button><button type="button" class="waiting-order-btn waiting-order-down" ${waitingCourts.indexOf(c)===waitingCourts.length-1?'disabled':''} title="Move waiting court down" aria-label="Move waiting court down" onclick="event.stopPropagation();moveWaitingCourt(${c.id},'down')"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button></span><button class="court-expand" ${ps.length ? '' : 'disabled'} title="${ps.length ? 'Expand court' : 'Court is empty'}" aria-label="${ps.length ? 'Expand court' : 'Court is empty'}" aria-disabled="${ps.length ? 'false' : 'true'}" onclick="event.stopPropagation();toggleCourtExpand(${c.id})">${queueingExpandIconMarkup()}</button>${state.pendingRemoveCourt===c.id ? '' : `<button class="court-remove court-x-delete" title="Delete waiting court" aria-label="Delete waiting court" onclick="event.stopPropagation();requestRemoveCourt(${c.id})">❌</button>`}<span class="status"><span class="status-dot ready"></span> UP NEXT</span></div></div>
       ${state.pendingRemoveCourt===c.id ? `<div class="court-delete-confirm-row"><span class="court-delete-message">Remove this court?</span><button class="court-confirm-yes" onclick="event.stopPropagation();requestRemoveCourt(${c.id})">Yes, Remove</button><button class="court-confirm-no" onclick="event.stopPropagation();cancelRemoveCourt(${c.id})">No</button></div>` : ''}
-      <div class="ready-meta"><div class="ready-meta-left"><span class="ready-selected">${ps.length}/${playerLimit} <b>players selected</b></span></div><span class="ready-meta-hint">Moves to the next available court automatically</span></div>
+      <div class="ready-meta"><div class="ready-meta-left"><span class="ready-selected">${ps.length}/${playerLimit} <b>players selected</b></span></div><span class="ready-meta-hint">${state.autoPromoteWaitingCourts===false?'Auto move paused — Thunder is Off':'Moves to the next available court automatically'}</span></div>
       <div class="ready-match-sheet">
         <div class="ready-match-team ready-team-one ${!singlesMode && !!team1[0] && !!team1[1] && werePairedBefore(team1[0].id,team1[1].id)?'has-paired-before':''}"><div class="ready-team-heading">${singlesMode?'PLAYER 1':'TEAM 1'}${!singlesMode && !!team1[0] && !!team1[1] && werePairedBefore(team1[0].id,team1[1].id)?' <span class="paired-before-label">(Paired Before)</span>':''}</div><div class="ready-team-players">${readySlot(team1[0],c.id,0,true,courtRankingStats)}${singlesMode?'':readySlot(team1[1],c.id,1,true,courtRankingStats)}</div></div>
         <div class="ready-match-vs">VS</div>
         <div class="ready-match-team ready-team-two ${!singlesMode && !!team2[0] && !!team2[1] && werePairedBefore(team2[0].id,team2[1].id)?'has-paired-before':''}"><div class="ready-team-heading">${singlesMode?'PLAYER 2':'TEAM 2'}${!singlesMode && !!team2[0] && !!team2[1] && werePairedBefore(team2[0].id,team2[1].id)?' <span class="paired-before-label">(Paired Before)</span>':''}</div><div class="ready-team-players">${readySlot(team2[0],c.id,singlesMode?1:2,true,courtRankingStats)}${singlesMode?'':readySlot(team2[1],c.id,3,true,courtRankingStats)}</div></div>
       </div>
-      ${selected && ps.length<playerLimit ? `<div class="court-picker"><div class="picker-title"><div class="picker-search-wrap"><span class="picker-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg></span><input id="courtPickerSearch" class="picker-search" type="search" placeholder="Search player..." autocomplete="off" oninput="filterCourtPicker()"></div><div class="picker-filter-row category-filters"><button type="button" class="picker-filter ${courtPickerFilters.category==='ALL'?'active':''}" data-filter-type="category" data-filter-value="ALL" onclick="setCourtPickerFilter('category','ALL',this)">All (${state.queue.length})</button>${['BEG','NOV','INT','ADV','EXP'].map(cat=>{const n=state.queue.filter(pid=>player(pid)?.category===cat).length;return `<button type="button" class="picker-filter skill-${cat.toLowerCase()} ${courtPickerFilters.category===cat?'active':''}" data-filter-type="category" data-filter-value="${cat}" onclick="setCourtPickerFilter('category','${cat}',this)">${cat} (${n})</button>`}).join('')}</div><div class="picker-filter-row gender-filters"><button type="button" class="picker-filter ${courtPickerFilters.gender==='ALL'?'active':''}" data-filter-type="gender" data-filter-value="ALL" onclick="setCourtPickerFilter('gender','ALL',this)">All (${state.queue.length})</button><button type="button" class="picker-filter gender-male ${courtPickerFilters.gender==='Male'?'active':''}" data-filter-type="gender" data-filter-value="Male" onclick="setCourtPickerFilter('gender','Male',this)">${genderSvgIcon('Male')} M (${state.queue.filter(pid=>player(pid)?.gender==='Male').length})</button><button type="button" class="picker-filter gender-female ${courtPickerFilters.gender==='Female'?'active':''}" data-filter-type="gender" data-filter-value="Female" onclick="setCourtPickerFilter('gender','Female',this)">${genderSvgIcon('Female')} F (${state.queue.filter(pid=>player(pid)?.gender==='Female').length})</button></div><div class="picker-filter-row wait-filters"><button type="button" class="picker-filter ${courtPickerFilters.wait===0?'active':''}" data-filter-type="wait" data-filter-value="0" onclick="setCourtPickerFilter('wait',0,this)">${QUEUEING_CLOCK_ICON_MARKUP}All (${state.queue.length})</button><button type="button" class="picker-filter ${courtPickerFilters.wait===5?'active':''}" data-filter-type="wait" data-filter-value="5" onclick="setCourtPickerFilter('wait',5,this)">${QUEUEING_CLOCK_ICON_MARKUP}5m+</button><button type="button" class="picker-filter ${courtPickerFilters.wait===10?'active':''}" data-filter-type="wait" data-filter-value="10" onclick="setCourtPickerFilter('wait',10,this)">${QUEUEING_CLOCK_ICON_MARKUP}10m+</button><button type="button" class="picker-filter ${courtPickerFilters.wait===15?'active':''}" data-filter-type="wait" data-filter-value="15" onclick="setCourtPickerFilter('wait',15,this)">${QUEUEING_CLOCK_ICON_MARKUP}15m+</button></div></div><div class="picker-player-list">${state.queue.slice().sort((a,b)=>{const pa=player(a),pb=player(b);return (Number(pa?.waitingSince||pa?.queuedAt||Date.now())-Number(pb?.waitingSince||pb?.queuedAt||Date.now()))||(Number(a)-Number(b));}).map(pid=>{const qp=player(pid);if(!qp)return '';const wait=Math.max(0,Math.floor((Date.now()-(qp.waitingSince||qp.queuedAt||Date.now()))/60000));return `<button class="picker-player ${pickerCandidatePairedBefore(c.id,qp.id)?'paired-before-player':''}" data-player-id="${Number(qp.id)}" data-player-name="${esc(`${displayPlayerName(qp)} ${qp.nickname||''}`).toLowerCase()}" data-category="${esc(qp.category||'')}" data-gender="${esc(qp.gender||'')}" data-queued-at="${Number(qp.waitingSince||qp.queuedAt||Date.now())}" data-wait="${wait}" onclick="choosePlayerForCourt(${pid},${c.id})"><span class="picker-info"><span class="picker-meta"><b>${displayPlayerNameMarkup(qp, $('courtPickerSearch')?.value||'')}</b><span class="picker-gender ${qp.gender==='Female'?'female':'male'}">${genderSvgIcon(qp.gender)}</span><span class="picker-category ${qp.category?'skill-'+qp.category.toLowerCase():''}">${esc(qp.category||'CAT')}</span>${getLockedPartnerId(qp.id)!=null?`<span class="partner-inline-badge" title="Locked-in partner"><span class="partner-inline-lock" aria-hidden="true">${queueLockSvgMarkup(true, `court-picker-waiting-${c.id}-${qp.id}`)}</span><span class="partner-inline-name">${esc(String(player(getLockedPartnerId(qp.id))?.name||'').trim().split(/\s+/)[0]||displayPlayerName(player(getLockedPartnerId(qp.id))))}</span></span>`:''}${pickerCandidatePairedBefore(c.id,qp.id)?'<span class="paired-before-label picker-paired-before">(Paired Before)</span>':''}</span></span><span class="picker-wait ${wait>=15?'wait-red':wait>=10?'wait-yellow':''}">${QUEUEING_CLOCK_ICON_MARKUP}${formatWaitingDuration(wait)}</span></button>`}).join('')||'<div class="picker-empty">No players waiting in Queue.</div>'}</div></div>` : ''}
+      ${selected && ps.length<playerLimit ? `<div class="court-picker"><div class="picker-title"><div class="picker-search-wrap"><span class="picker-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg></span><input id="courtPickerSearch" class="picker-search" type="search" placeholder="Search player..." autocomplete="off" oninput="filterCourtPicker()"></div><div class="picker-filter-row category-filters"><button type="button" class="picker-filter ${courtPickerFilters.category==='ALL'?'active':''}" data-filter-type="category" data-filter-value="ALL" onclick="setCourtPickerFilter('category','ALL',this)">All (${state.queue.length})</button>${['BEG','NOV','INT','ADV','EXP'].map(cat=>{const n=state.queue.filter(pid=>player(pid)?.category===cat).length;return `<button type="button" class="picker-filter skill-${cat.toLowerCase()} ${courtPickerFilters.category===cat?'active':''}" data-filter-type="category" data-filter-value="${cat}" onclick="setCourtPickerFilter('category','${cat}',this)">${cat} (${n})</button>`}).join('')}</div><div class="picker-filter-row gender-filters"><button type="button" class="picker-filter ${courtPickerFilters.gender==='ALL'?'active':''}" data-filter-type="gender" data-filter-value="ALL" onclick="setCourtPickerFilter('gender','ALL',this)">All (${state.queue.length})</button><button type="button" class="picker-filter gender-male ${courtPickerFilters.gender==='Male'?'active':''}" data-filter-type="gender" data-filter-value="Male" onclick="setCourtPickerFilter('gender','Male',this)">${genderSvgIcon('Male')} M (${state.queue.filter(pid=>player(pid)?.gender==='Male').length})</button><button type="button" class="picker-filter gender-female ${courtPickerFilters.gender==='Female'?'active':''}" data-filter-type="gender" data-filter-value="Female" onclick="setCourtPickerFilter('gender','Female',this)">${genderSvgIcon('Female')} F (${state.queue.filter(pid=>player(pid)?.gender==='Female').length})</button></div><div class="picker-filter-row wait-filters"><button type="button" class="picker-filter ${courtPickerFilters.wait===0?'active':''}" data-filter-type="wait" data-filter-value="0" onclick="setCourtPickerFilter('wait',0,this)">${QUEUEING_CLOCK_ICON_MARKUP}All (${state.queue.length})</button><button type="button" class="picker-filter ${courtPickerFilters.wait===5?'active':''}" data-filter-type="wait" data-filter-value="5" onclick="setCourtPickerFilter('wait',5,this)">${QUEUEING_CLOCK_ICON_MARKUP}5m+</button><button type="button" class="picker-filter ${courtPickerFilters.wait===10?'active':''}" data-filter-type="wait" data-filter-value="10" onclick="setCourtPickerFilter('wait',10,this)">${QUEUEING_CLOCK_ICON_MARKUP}10m+</button><button type="button" class="picker-filter ${courtPickerFilters.wait===15?'active':''}" data-filter-type="wait" data-filter-value="15" onclick="setCourtPickerFilter('wait',15,this)">${QUEUEING_CLOCK_ICON_MARKUP}15m+</button></div></div><div class="picker-player-list">${state.queue.slice().sort((a,b)=>{const pa=player(a),pb=player(b);return (Number(pa?.waitingSince||pa?.queuedAt||Date.now())-Number(pb?.waitingSince||pb?.queuedAt||Date.now()))||(Number(a)-Number(b));}).map(pid=>{const qp=player(pid);if(!qp)return '';const wait=Math.max(0,Math.floor((Date.now()-(qp.waitingSince||qp.queuedAt||Date.now()))/60000));return `<button class="picker-player ${pickerCandidatePairedBefore(c.id,qp.id)?'paired-before-player':''}" data-player-id="${Number(qp.id)}" data-player-name="${esc(`${displayPlayerName(qp)} ${qp.nickname||''}`).toLowerCase()}" data-category="${esc(qp.category||'')}" data-gender="${esc(qp.gender||'')}" data-queued-at="${Number(qp.waitingSince||qp.queuedAt||Date.now())}" data-wait="${wait}" onclick="choosePlayerForCourt(${pid},${c.id})"><span class="picker-info"><span class="picker-meta"><b>${displayPlayerNameMarkup(qp, $('courtPickerSearch')?.value||'')}</b><span class="picker-gender ${qp.gender==='Female'?'female':'male'}">${genderSvgIcon(qp.gender)}</span><span class="picker-category ${qp.category?'skill-'+qp.category.toLowerCase():''}">${esc(qp.category||'CAT')}</span>${getLockedPartnerId(qp.id)!=null?`<span class="partner-inline-badge" title="Locked-in partner"><span class="partner-inline-lock" aria-hidden="true">${queueLockSvgMarkup(true, `court-picker-waiting-${c.id}-${qp.id}`)}</span><span class="partner-inline-name">${esc(String(player(getLockedPartnerId(qp.id))?.name||'').trim().split(/\s+/)[0]||displayPlayerName(player(getLockedPartnerId(qp.id))))}</span></span>`:''}${pickerCandidatePairedBefore(c.id,qp.id)?'<span class="paired-before-label picker-paired-before">(Paired Before)</span>':''}</span><span class="slot-court-record-line picker-record-line">${renderCourtDuprBadge(qp,'match')}${renderCourtRecordBadge(qp,courtRankingStats)}</span></span><span class="picker-wait ${wait>=15?'wait-red':wait>=10?'wait-yellow':''}">${QUEUEING_CLOCK_ICON_MARKUP}${formatWaitingDuration(wait)}</span></button>`}).join('')||'<div class="picker-empty">No players waiting in Queue.</div>'}</div></div>` : ''}
       <div class="ready-actions ready-actions-v2">${selected && ps.length<playerLimit?`<button class="ready-cancel active picker-cancel" onclick="cancelCourtPicker(${c.id})">CANCEL</button><button class="auto-match-ready" onclick="autoMatchVariety(${c.id})">AUTO-MATCH VARIETY</button><button class="start" disabled>WAITING FOR COURT</button>`:`<button class="ready-cancel ${ps.length===playerLimit?'active':''}" onclick="${ps.length===playerLimit?`cancelReadyMatch(${c.id})`:`autoMatchVariety(${c.id})`}">${ps.length===playerLimit?'CANCEL MATCH':'AUTO-MATCH VARIETY'}</button><button class="mix-live" onclick="mixCourt(${c.id})" ${ps.length!==playerLimit?'disabled':''}><img class="mix-live-icon" src="${PPM_QUEUE_MIX_LIVE_ICON}" alt="" aria-hidden="true">${singlesMode?'SWAP SIDES':'MIX TEAMS'}</button><button class="start" disabled>${ps.length===playerLimit?'WAITING FOR COURT':'WAITING COURT'}</button>`}</div>
     </div></div>`;
   }).join('');
@@ -6304,6 +6485,7 @@ function renderSessionTitleMarkup(value){
 }
 
 function render(){
+  syncAutoPromoteWaitingCourtsToggle();
   syncQueueDuprLabelsToggle();
   syncDuprCsvDownloadButtons();
   const activeResultsTab=IS_QUEUEING_PAGE?document.querySelector('.results-panel .tab.active')?.dataset.tab:null;
@@ -6336,20 +6518,17 @@ function render(){
   }
 }
 
+function syncQueueModeSlider(mode){
+  $('queueModeButtons')?.classList.toggle('is-walkin',mode==='walkin');
+}
 function syncQueueModeButtons(mode){
   const searchIds=['searchPlayerModeBtn'];
   const walkIds=['walkInModeBtn'];
   searchIds.forEach(id=>$(id)?.classList.toggle('active',mode==='search'));
   walkIds.forEach(id=>$(id)?.classList.toggle('active',mode==='walkin'));
+  syncQueueModeSlider(mode);
 }
-function setPlayerMode(mode){
-  const searchBtn=$('searchPlayerModeBtn'), walkBtn=$('walkInModeBtn');
-  if(searchBtn) searchBtn.classList.toggle('active', mode==='search');
-  if(walkBtn) walkBtn.classList.toggle('active', mode==='walkin');
-}
-
 function showRegistration(){
-  setPlayerMode('walkin');
   $('queueMainArea').classList.add('hidden'); $('registrationArea').classList.remove('hidden');
   syncQueueModeButtons('walkin');
   registrationGender='';
@@ -6425,6 +6604,7 @@ $('endSessionCancel').onclick=closeEndSessionConfirmation;
 $('endSessionConfirm').onclick=endSession;
 $('addCourtBtn').onclick=addWaitingCourt;
 $('courtSettingsBtn').onclick=openCourtSettings;
+$('autoPromoteWaitingCourtsBtn')?.addEventListener('click',toggleAutoPromoteWaitingCourts);
 $('courtSettingsNameInput')?.addEventListener('keydown',e=>{if(e.key==='Enter')addCourtFromSettings();});
 $('cancelCourt').onclick=closeCourt;
 $('saveCourt').onclick=saveCourt;
@@ -6480,9 +6660,20 @@ $('historySearchInput')?.addEventListener('input',renderHistoryTable);
   toggle.addEventListener('click',()=>setMatchupFilterOpen(controls.hidden));
   controls.querySelectorAll('input').forEach(input=>input.addEventListener('input',renderHistoryTable));
 })();
-$('registeredPlayerSearch')?.addEventListener('input',()=>{registeredSearchResultsDismissed=false;renderQueue();renderRegisteredSearch();});
-$('registeredPlayerSearch')?.addEventListener('focus',()=>{registeredSearchResultsDismissed=false;renderRegisteredSearch();});
-$('registeredPlayerSearch')?.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.currentTarget.value='';renderQueue();renderRegisteredSearch();}});
+$('registeredPlayerSearch')?.addEventListener('input',()=>{registeredSearchResultsDismissed=false;syncRegisteredPlayerSearchClear();renderQueue();renderRegisteredSearch();});
+$('registeredPlayerSearch')?.addEventListener('focus',()=>{registeredSearchResultsDismissed=false;syncRegisteredPlayerSearchClear();renderRegisteredSearch();});
+$('registeredPlayerSearch')?.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.currentTarget.value='';syncRegisteredPlayerSearchClear();renderQueue();renderRegisteredSearch();}});
+$('registeredPlayerSearchClear')?.addEventListener('click',()=>{
+  const input=$('registeredPlayerSearch');
+  if(!input)return;
+  input.value='';
+  registeredSearchResultsDismissed=false;
+  syncRegisteredPlayerSearchClear();
+  renderQueue();
+  renderRegisteredSearch();
+  input.focus();
+});
+syncRegisteredPlayerSearchClear();
 $('registeredSearchSourceToggle')?.addEventListener('click',()=>setRegisteredSearchMode(!isRegisteredCloudSearchMode()));
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#registeredSearchArea')){registeredSearchResultsDismissed=true;const results=$('registeredPlayerResults');if(results)results.innerHTML='';}});
 window.addEventListener('resize',positionRegisteredSearchResults,{passive:true});

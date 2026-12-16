@@ -235,7 +235,7 @@
 }
 
 
-/* Philippines-only court/location autocomplete for Session Setup. */
+/* Dashboard-registered court autocomplete for Session Setup; responsive on desktop and mobile. */
 #liveQueueStartScreen .live-queue-location-autocomplete {
   position: relative;
   width: 100%;

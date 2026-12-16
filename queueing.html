@@ -48,10 +48,10 @@
   <meta name="google-site-verification" content="2IiGRTU8Xb9C1dyWI4G-3sKZfvlwUyOgPZmv36MPWUE">
   <title>Pickle Point Match — Queueing</title>
 <link rel="icon" type="image/png" href="pickleball-p-emblem.png">
-  <link rel="stylesheet" href="/style.css?v=queue-picker-nickname-match-podium-20261204-v1&end-session-feedback=20261203-v1">
+  <link rel="stylesheet" href="/style.css?v=queue-dupr-time-inline-20261214-v5">
   <link rel="stylesheet" href="/searchbar-device-fix.css?v=searchbar-device-fix-20261022-1&mzoom=20261024-1&history-search-parity=20261104-2-clean">
   <link rel="stylesheet" href="/network-skeleton.css?v=network-skeleton-20261024-1">
-  <link rel="stylesheet" href="/queueing-refresh.css?v=queueing-dupr-no-id-20261120-2">
+  <link rel="stylesheet" href="/queueing-refresh.css?v=queueing-picker-record-font-parity-20261212-v5-minimal-score-control">
   <script src="/network-skeleton.js?v=network-skeleton-20261026-3"></script>
   <style>
     html.queueing-settings-shortcut body[data-page="queueing"] { overflow: hidden !important; }
@@ -1307,585 +1307,7 @@ html body[data-page="queueing"] .playing-badge::after {
   66%, 100% { content: "..."; }
 }
 </style>
-  <style id="queueing-premium-fonts-inline-20261204-v1">
-/* Queueing-only typography overrides.
-   This file is loaded in <head> so the font-weight hierarchy is ready before
-   the workspace paints. The declaration order from the previous final cascade
-   is preserved; no repeated selector/context declarations are retained. */
-
-/* Queueing typography normalization: use the same weight scale as Dashboard.
-   Weight-only overrides preserve all existing font sizes, families, spacing, colors,
-   component styles, and responsive breakpoints. */
-button { font-weight: 700; }
-.queue-name { font-weight: 800; }
-.left-title { font-weight: 850; }
-.left-name { font-weight: 800; }
-.team-player { font-weight: 700; }
-.vs { font-weight: 850; }
-.score-input { font-weight: 850; }
-.wins { font-weight: 850; }
-.live-footer button { font-weight: 700; }
-.court-title { font-weight: 850; }
-.status { font-weight: 800; }
-.match-player b { font-weight: 800; }
-.match-category { font-weight: 850; }
-.match-gender { font-weight: 800; }
-.match-vs { font-weight: 850; }
-.live-actions button { font-weight: 850; }
-.next-court-preview { font-weight: 850; }
-.tap-slot { font-weight: 700; }
-.avatar { font-weight: 850; }
-.score-control>button { font-weight: 850; }
-.score-control .score-input { font-weight: 850; }
-.live-actions .mix-live { font-weight: 850; }
-.picker-title { font-weight: 850; }
-.queueCountBadge,.history-count { font-weight: 800; }
-.queue-avatar { font-weight: 850; }
-.badge { font-weight: 850; }
-.detail-label { font-weight: 850; }
-.detail-score-input { font-weight: 850; }
-.detail-vs { font-weight: 850; }
-.detail-player { font-weight: 800; }
-.detail-gender-icon,.detail-row-gender { font-weight: 850; }
-.mini-badge { font-weight: 850; }
-.slot-gender { font-weight: 850; }
-.slot-category { font-weight: 850; }
-.left-title-main { font-weight: 850; }
-.ready-actions button { font-weight: 850 !important; }
-.live-footer .cancel-match { font-weight: 800 !important; }
-.court-remove { font-weight: 850 !important; }
-.court-delete-message { font-weight: 800; }
-.ready-actions .auto-match-ready { font-weight: 850 !important; }
-.category-trigger { font-weight: 850; }
-.category-menu button b { font-weight: 850; }
-.registration-area>label { font-weight: 850; }
-.registration-enye-btn { font-weight: 700; }
-.gender-choice { font-weight: 850; }
-.register-save-btn { font-weight: 850; }
-.gender-inline { font-weight: 850; }
-.gender-menu button { font-weight: 850; }
-.gender-logo-male,.gender-logo-female { font-weight: 700; }
-.podium-player > span { font-weight: 850; }
-.podium-rank { font-weight: 850; }
-.rank-category { font-weight: 850; }
-.ranking-level { font-weight: 850; }
-.queue-name-line .queue-name { font-weight: 800; }
-.queue-stats-line { font-weight: 700; }
-.live-timer { font-weight: 850 !important; }
-.queue-mode-btn { font-weight: 850 !important; }
-.queue-panel > .mode-buttons-shared .queue-mode-btn { font-weight: 850 !important; }
-.ready-selected { font-weight: 800; }
-.ready-selected b { font-weight: 800; }
-.ready-skill-chip { font-weight: 850; }
-.ready-match-vs { font-weight: 850; }
-.ready-actions-v2 button { font-weight: 850 !important; }
-.ready-team-players .team-player.tap-slot { font-weight: 700; }
-.court-picker .picker-filter { font-weight: 800; }
-.court-picker .picker-info .picker-meta>b { font-weight: 500 !important; }
-.court-picker .picker-gender { font-weight: 800 !important; }
-.court-picker .picker-wait.wait-yellow { font-weight: 800 !important; }
-.court-picker .picker-wait.wait-red { font-weight: 800 !important; }
-.results-panel .tab { font-weight: 800; }
-.ranking-position { font-weight: 850; }
-.ranking-name-line b { font-weight: 800; }
-.ranking-result strong { font-weight: 850; }
-.ranking-heading h2,.leaderboard-heading h2 { font-weight: 800 !important; }
-#rankingView .ranking-heading h2,
-#historyView .history-heading-row > h2 { font-weight: 800 !important; }
-.ranking-play-time { font-weight: 700; }
-.ready-match-sheet .slot-gender { font-weight: 850; }
-.ready-match-sheet .slot-player-text { font-weight: 800; }
-.ready-match-sheet .slot-gender-icon { font-weight: 850; }
-.playing-badge { font-weight: 800 !important; }
-.queue-position-badge { font-weight: 850; }
-.queue-gender-inline .gender-inline { font-weight: 700 !important; }
-#queueMainArea .queue-modern-item .queue-name { font-weight: 800 !important; }
-#queueMainArea .queue-modern-item .queue-cat-wrap .category-trigger { font-weight: 850 !important; }
-#queueMainArea .queue-modern-item .queue-time-line .queue-checkin-inline { font-weight: 800 !important; }
-#queueMainArea .queue-modern-item .queue-waiting-line { font-weight: 500 !important; }
-#queueMainArea .queue-modern-item .queue-record-badge { font-weight: 800 !important; }
-.queue-mode-buttons.mode-buttons-shared .queue-mode-btn,
-.queue-panel > .mode-buttons-shared .queue-mode-btn { font-weight: 600 !important; }
-.registered-search > input { font-weight: 500 !important; }
-.registered-search > input::placeholder { font-weight: 500 !important; }
-.registered-update-btn { font-weight: 600 !important; }
-#queueMainArea .queue-gender-inline .gender-inline { font-weight: 850 !important; }
-.registration-area .registration-inline-control>label { font-weight: 850; }
-.registration-area .registration-field-label { font-weight: 850; }
-.queue-header-modern h2,
-.panel-title h2 { font-weight: 800 !important; }
-.court-header-actions .blue,
-.court-header-actions .settings-btn { font-weight: 600 !important; }
-.queue-header-modern h2 .queueCountBadge,
-.panel-title h2 #courtCount { font-weight: 700 !important; }
-.queue-header-modern h2 .queueCountBadge,
-.courts-panel > .panel-title h2 #courtCount { font-weight: 700 !important; }
-.queue-header-modern .import-btn,
-.court-header-actions #addCourtBtn,
-.court-header-actions #courtSettingsBtn { font-weight: 600 !important; }
-.queue-header-modern h2 .panel-count,
-.courts-panel > .panel-title h2 .panel-count { font-weight: 700 !important; }
-.court-settings-modal-box .settings-section-title { font-weight: 850 !important; }
-.court-settings-modal-box .settings-add-btn { font-weight: 850 !important; }
-.court-settings-modal-box .court-pool-chip { font-weight: 700 !important; }
-.court-settings-modal-box .court-pool-chip b { font-weight: 700 !important; }
-.court-settings-modal-box .court-skill-name { font-weight: 700 !important; }
-.court-settings-modal-box .court-skill-btn { font-weight: 700 !important; }
-.court-settings-modal-box .settings-modal-actions button { font-weight: 850 !important; }
-.court-settings-modal-box .court-settings-skills .court-skill-btn.selected { font-weight: 800 !important; }
-.court-settings-modal-box .court-settings-skills .court-skill-btn.skill-beg,
-.court-settings-modal-box .court-settings-skills .court-skill-btn.skill-nov,
-.court-settings-modal-box .court-settings-skills .court-skill-btn.skill-int,
-.court-settings-modal-box .court-settings-skills .court-skill-btn.skill-adv,
-.court-settings-modal-box .court-settings-skills .court-skill-btn.skill-exp { font-weight: 600 !important; }
-#queueCategoryPopup.category-menu button { font-weight: 700 !important; }
-#queueCategoryPopup.category-menu button span { font-weight: 750 !important; }
-.court-header-actions #courtSettingsBtn { font-weight: 600 !important; }
-.court-head.ready-head .status { font-weight: 700; }
-.court-delete-confirm-row .court-confirm-yes,.court-delete-confirm-row .court-confirm-no { font-weight: 700; }
-.court-head.ready-head .court-title { font-weight: 800; }
-.ready-match-sheet .paired-before-label { font-weight: 850 !important; }
-.paired-before-label { font-weight: 800 !important; }
-.picker-paired-before { font-weight: 800 !important; }
-#podiumList .podium-player > span[class~="skill-beg"],
-#podiumList .podium-player > span[class~="skill-nov"],
-#podiumList .podium-player > span[class~="skill-int"],
-#podiumList .podium-player > span[class~="skill-adv"],
-#podiumList .podium-player > span[class~="skill-exp"] { font-weight: 850 !important; }
-#cloudRecordsModal .cloud-search-wrap input { font-weight: inherit; }
-#cloudRecordsModal .cloud-avatar { font-weight: 800; }
-#cloudRecordsModal .cloud-avatar .cloud-avatar-number { font-weight: 800; }
-#cloudRecordsModal .cloud-gender { font-weight: 700; }
-#cloudRecordsModal .cloud-player-ident .cloud-player-registered-on { font-weight: 400 !important; }
-#cloudRecordsModal .cloud-category-badge { font-weight: 800; }
-#cloudRecordsModal .cloud-checkin-btn,#cloudRecordsModal .cloud-delete-btn { font-weight: 700; }
-#leftPlayersModal .cloud-avatar { font-weight: 800; }
-#leftPlayersModal .cloud-avatar-number { font-weight: 800; }
-#leftPlayersModal .cloud-gender { font-weight: 700; }
-#leftPlayersModal .cloud-category-badge { font-weight: 800; }
-#leftPlayersModal .cloud-checkin-btn,
-  #leftPlayersModal .cloud-delete-btn { font-weight: 700; }
-#leftPlayersModal .cloud-player-ident>b { font-weight: 700 !important; }
-#leftPlayersModal .left-players-search-wrap input { font-weight: inherit; }
-.ready-match-sheet .ready-team-heading { font-weight: 800 !important; }
-.ready-match-sheet .ready-team-heading:after { font-weight: 700 !important; }
-.ready-match-sheet .ready-team-players .team-player.tap-slot { font-weight: 500 !important; }
-.ready-match-sheet .ready-match-vs { font-weight: 700 !important; }
-input,select,textarea,button { font-weight: inherit; }
-.waiting-courts-title { font-weight: 800; }
-.waiting-courts-title small { font-weight: 700; }
-.waiting-court-card .ready-meta-hint { font-weight: 800; }
-#leftPlayersModal .left-players-title-icon { font-weight: 800; }
-.court-lineup-count { font-weight: 800; }
-.court-lineup-time { font-weight: 800; }
-.court-lineup-rule { font-weight: 400; }
-.court-lineup-avatar { font-weight: 850; }
-.court-lineup-gender { font-weight: 800; }
-.court-lineup-category { font-weight: 850; }
-.court-lineup-vs { font-weight: 800; }
-.court-lineup-close { font-weight: 400; }
-.court-lineup-time.waiting { font-weight: 500; }
-#rankingView #rankingTable .ranking-empty { font-weight: 400; }
-#rankingView #rankingTable .ranking-empty::after { font-weight: 400; }
-#historyView #historyTable .history-empty { font-weight: 400; }
-#historyView #historyTable .history-empty::after { font-weight: 400; }
-.court-empty-text { font-weight: 400; }
-.left-empty-text { font-weight: 400; }
-#cloudRecordsModal .cloud-empty { font-weight: 400 !important; }
-.topbar-back-btn { font-weight: 700; }
-.topbar-logo { font-weight: 850; }
-.event-stats { font-weight: 700; }
-.event-stats .organizer-event-stat { font-weight: 850; }
-.event-rule-btn { font-weight: 800; }
-.top-actions .online { font-weight: 800; }
-.event-title { font-weight: 400 !important; }
-.court-head .court-title,
-.live-head .court-title,
-.ready-head .court-title { font-weight: 800 !important; }
-.court-head .court-title b,
-.live-head .court-title b,
-.ready-head .court-title b { font-weight: 800 !important; }
-.court-picker .picker-player.paired-before-player .picker-paired-before { font-weight: 800 !important; }
-.live-footer .delete-match-note { font-weight: 700; }
-.live-footer .delete-match-note button { font-weight: 800; }
-.live-footer.delete-confirming .delete-match-note { font-weight: 700 !important; }
-.live-footer.delete-confirming .delete-match-note button { font-weight: 800 !important; }
-.live-footer .submit-score-note { font-weight: 700 !important; }
-.live-footer .submit-score-note button { font-weight: 800 !important; }
-.court-picker .picker-search { font-weight: 500 !important; }
-.court-picker .picker-search::placeholder { font-weight: 500 !important; }
-.end-session-modal-actions .end-session-confirm-btn { font-weight: inherit; }
-#endSessionModal .end-session-modal-actions button { font-weight: 800; }
-#cloudMatchActionModal h2 { font-weight: 750; }
-#cloudMatchActionModal .cloud-match-action-actions button { font-weight: 700; }
-.podium-modal-kicker { font-weight: 850; }
-.expanded-podium-block strong { font-weight: 900; }
-.expanded-podium-block small { font-weight: 800; }
-.expanded-list-head { font-weight: 850; }
-.expanded-ranking-position { font-weight: 850; }
-.expanded-ranking-gender { font-weight: 850; }
-.history-detail-box .detail-gender-icon { font-weight: 850 !important; }
-.history-detail-box .detail-row-gender { font-weight: 850 !important; }
-.registration-area .registration-skill-level-label { font-weight: 850; }
-.registration-area .registration-skill-btn { font-weight: 850; }
-.registration-area .registration-skill-btn.selected { font-weight: 850; }
-#queueMainArea .queue-lock-partner-heading { font-weight: 800; }
-#queueMainArea .queue-lock-partner-option { font-weight: inherit; }
-#queueMainArea .queue-lock-partner-gender { font-weight: 800; }
-#queueMainArea .queue-lock-partner-category { font-weight: 850; }
-#queueMainArea .queue-lock-partner-option-state { font-weight: 700; }
-#queueMainArea .queue-lock-partner-search { font-weight: inherit; }
-#queueMainArea .queue-modern-item .queue-locked-partner-inline { font-weight: 500 !important; }
-.court-picker .picker-player-list .picker-category { font-weight: 850 !important; }
-.court-settings-modal-box .quick-court-btn { font-weight: 750 !important; }
-.court-picker .picker-player-list .partner-inline-badge { font-weight: 500 !important; }
-.court-picker .picker-player-list .partner-inline-badge .partner-inline-lock { font-weight: inherit !important; }
-.court-picker .picker-player-list .partner-inline-badge .partner-inline-name { font-weight: inherit !important; }
-.registration-area .registration-category-save-row .register-save-btn { font-weight: 600 !important; }
-.registration-area .registration-required-star { font-weight: 850 !important; }
-.registration-area .registration-optional-label { font-weight: 600; }
-.registration-area .registration-duplicate-message { font-weight: 500 !important; }
-@media (min-width: 768px) and (max-width: 1100px) {
-  .tablet-results-open-btn { font-weight: 800; }
-}
-@media (min-width: 768px) and (max-width: 1100px) {
-  #tabletResultsModal .tablet-results-modal-header #tabletResultsCloseBtn { font-weight: 700 !important; }
-}
-#historyView .history-search-empty { font-weight: 400; }
-#historyView .history-search-empty-icon { font-weight: 400; }
-.team-win-btn { font-weight: 850; }
-.history-result-labels .history-win-label,.history-result-labels .history-loss-label { font-weight: 850; }
-.history-swap-btn { font-weight: 850; }
-.history-card-win-only .history-result-labels .history-swap-btn { font-weight: 850 !important; }
-.history-card-win-only .history-result-labels .history-result-dash { font-weight: 700 !important; }
-@media (min-width:1101px) {
-  .live-footer.win-only-footer:not(.delete-confirming) .cancel-match,
-  .live-footer.win-only-footer:not(.delete-confirming) .mix-live { font-weight: 800 !important; }
-}
-@media (min-width:1101px) {
-  .live-footer.win-only-footer.delete-confirming .cancel-match,
-  .live-footer.win-only-footer.delete-confirming .mix-live { font-weight: 800 !important; }
-}
-.topbar .event-title { font-weight: 800 !important; }
-#endSessionModal .end-session-modal-box h2 { font-weight: 800 !important; }
-#cloudRecordsModal .cloud-records-head h2 { font-weight: 800 !important; }
-#cloudRecordsModal .cloud-records-head .history-count { font-weight: 800; }
-#leftPlayersModal .left-players-head h2 { font-weight: 800 !important; }
-#courtSettingsModal .court-settings-modal-box .settings-add-btn { font-weight: 850 !important; }
-#courtSettingsModal .court-settings-modal-box .settings-modal-actions .blue { font-weight: 850 !important; }
-#queueMainArea .queue-modern-item > .queue-avatar-stack .queue-position-badge { font-weight: 800 !important; }
-#podiumExpandModal .podium-modal-head h2 { font-weight: 800 !important; }
-#leftPlayersModal .left-players-head #leftPopupCount { font-weight: 800 !important; }
-#historyDetailModal .modal-box.history-detail-box .modal-head h2 { font-weight: 850 !important; }
-#historyDetailModal .modal-box.history-detail-box .modal-actions button { font-weight: 850 !important; }
-#historyDetailModal .modal-box.history-detail-box .modal-actions button.blue { font-weight: 850 !important; }
-.live-view-qr-details label { font-weight: 800; }
-.live-view-qr-actions button { font-weight: 800; }
-#courtSettingsModal .court-settings-modal-box .settings-head h2 { font-weight: 850 !important; }
-#courtSettingsModal .court-settings-modal-box .settings-section-title { font-weight: 850 !important; }
-#courtSettingsModal .court-settings-modal-box .settings-add-btn,
-#courtSettingsModal .court-settings-modal-box .settings-modal-actions .blue { font-weight: 850 !important; }
-#courtSettingsModal .court-settings-modal-box .court-skill-name { font-weight: 850 !important; }
-html body #cloudRecordsModal .cloud-records-head h2 { font-weight: 800 !important; }
-html body #leftPlayersModal .left-players-head h2 { font-weight: 800 !important; }
-html body #historyDetailModal .modal-box.history-detail-box .modal-head h2 { font-weight: 800 !important; }
-html body #historyDetailModal .modal-box.history-detail-box .modal-actions #historySaveBtn,
-html body #historyDetailModal .modal-box.history-detail-box .modal-actions #historySaveBtn.blue { font-weight: 800 !important; }
-html body #podiumExpandModal .podium-modal-head h2 { font-weight: 800 !important; }
-html body #courtPlayersModal .court-lineup-close { font-weight: 800 !important; }
-.court-players-modal-box .court-lineup-detail-players h4 { font-weight: 850 !important; }
-.court-players-modal-box .detail-row-gender { font-weight: 850 !important; }
-html body #cloudRecordsModal .cloud-records-head #cloudRecordsCount,
-html body #leftPlayersModal .left-players-head #leftPopupCount { font-weight: 800 !important; }
-html body #endSessionModal .end-session-modal-actions button { font-weight: 800 !important; }
-html body #queueMainArea .queue-modern-item > .queue-avatar-stack > .queue-avatar { font-weight: 800 !important; }
-html body #queueMainArea .queue-modern-item > .queue-avatar-stack > .queue-position-badge { font-weight: 800 !important; }
-#courtsList .court-card.court-live-card .live-footer:not(.win-only-footer) > button { font-weight: 850 !important; }
-#courtsList .court-card.court-live-card .live-footer:not(.win-only-footer) .submit-score { font-weight: 850 !important; }
-.workspace > .queue-panel > .queue-header-modern .panel-count { font-weight: 800 !important; }
-.workspace > .courts-panel > .panel-title h2 #courtCount,
-.workspace > .courts-panel > .panel-title h2 .panel-count { font-weight: 800 !important; }
-.live-view-qr-actions > button:not(.live-view-theme-toggle) { font-weight: 850 !important; }
-.topbar .top-actions > button { font-weight: 800 !important; }
-.topbar .top-actions > .online { font-weight: 800 !important; }
-html body #courtsList .court-card.court-live-card .court-head .status.live { font-weight: 850 !important; }
-html body #courtsList .court-card.court-ready-card .court-box.ready-box .court-head.ready-head .status.ready { font-weight: 850 !important; }
-#cloudRecordsModal .cloud-category-badge,
-#leftPlayersModal .cloud-category-badge { font-weight: 850 !important; }
-html body #leftPlayersModal .left-players-modal-box .cloud-category-badge { font-weight: 850 !important; }
-html body #courtPlayersModal .modal-box.court-players-modal-box .court-lineup-detail-players h4 { font-weight: 850 !important; }
-html body #historyDetailModal .modal-box.history-detail-box .detail-players h4 { font-weight: 850 !important; }
-.search-match-highlight,
-#historyView .history-search-highlight { font-weight: 700; }
-html body #courtPlayersModal .court-players-modal-body .court-lineup-category,
-html body #courtPlayersModal .court-players-modal-body .mini-badge { font-weight: 850 !important; }
-html body #podiumExpandModal .expanded-ranking-list .ranking-name-line .playing-badge { font-weight: 800 !important; }
-@media (max-width: 767px) {
-  html body #tabletResultsModal .tablet-results-modal-header strong { font-weight: 850 !important; }
-  html body #tabletResultsModal .tablet-results-modal-header #tabletResultsCloseBtn { font-weight: 750 !important; }
-}
-.live-view-qr-actions > #liveRankingAdminToggle,
-.live-view-qr-actions > #liveMatchesAdminToggle { font-weight: 850 !important; }
-html body .live-view-qr-close { font-weight: 400 !important; }
-html body #queueMainArea #registeredPlayerSearch,
-html body #cloudRecordsModal #cloudRecordsSearch,
-html body #leftPlayersModal #leftPlayersSearch { font-weight: 500 !important; }
-html body #queueMainArea #registeredPlayerSearch::placeholder,
-html body #cloudRecordsModal #cloudRecordsSearch::placeholder,
-html body #leftPlayersModal #leftPlayersSearch::placeholder { font-weight: 500 !important; }
-@media (max-width: 1024px), (pointer: coarse), (any-pointer: coarse) {
-  html body #queueMainArea #registeredPlayerSearch::placeholder,
-  html body #queueMainArea #registeredPlayerSearch::-webkit-input-placeholder,
-  html body #queueMainArea #registeredPlayerSearch::-moz-placeholder,
-  html body #cloudRecordsModal #cloudRecordsSearch::placeholder,
-  html body #cloudRecordsModal #cloudRecordsSearch::-webkit-input-placeholder,
-  html body #cloudRecordsModal #cloudRecordsSearch::-moz-placeholder,
-  html body #leftPlayersModal #leftPlayersSearch::placeholder,
-  html body #leftPlayersModal #leftPlayersSearch::-webkit-input-placeholder,
-  html body #leftPlayersModal #leftPlayersSearch::-moz-placeholder,
-  html body #courtPickerSearch::placeholder,
-  html body #courtPickerSearch::-webkit-input-placeholder,
-  html body #courtPickerSearch::-moz-placeholder,
-  html body #queueMainArea .queue-lock-partner-search::placeholder,
-  html body #queueMainArea .queue-lock-partner-search::-webkit-input-placeholder,
-  html body #queueMainArea .queue-lock-partner-search::-moz-placeholder,
-  html body input[type="search"]::placeholder,
-  html body input[type="search"]::-webkit-input-placeholder,
-  html body input[type="search"]::-moz-placeholder,
-  html body input[id*="Search"]::placeholder,
-  html body input[id*="Search"]::-webkit-input-placeholder,
-  html body input[id*="Search"]::-moz-placeholder,
-  html body input[id*="search"]::placeholder,
-  html body input[id*="search"]::-webkit-input-placeholder,
-  html body input[id*="search"]::-moz-placeholder,
-  html body input[class*="search"]::placeholder,
-  html body input[class*="search"]::-webkit-input-placeholder,
-  html body input[class*="search"]::-moz-placeholder,
-  html body input[class*="Search"]::placeholder,
-  html body input[class*="Search"]::-webkit-input-placeholder,
-  html body input[class*="Search"]::-moz-placeholder { font-weight: 400 !important; }
-}
-@media (max-width: 1024px), (pointer: coarse), (any-pointer: coarse) {
-  html body input[type="search"],
-  html body input[id*="Search"],
-  html body input[id*="search"],
-  html body input[class*="search"],
-  html body input[class*="Search"],
-  html body #queueMainArea .queue-lock-partner-search,
-  html body #courtPickerSearch,
-  html body #registeredPlayerSearch,
-    html body #cloudRecordsSearch,
-  html body #leftPlayersSearch { font-weight: 400 !important; }
-}
-#liveViewQrModal .live-view-qr-actions > #liveViewQrCopyBtn,
-#liveViewQrModal .live-view-qr-actions > #liveViewQrCopyBtn.blue,
-#liveViewQrModal .live-view-qr-actions > #liveViewQrOpenPageBtn { font-weight: 850 !important; }
-html body[data-page="queueing"] header.topbar #eventOrganizerStat { font-weight: 800; }
-html body header.topbar .event-stats > .event-match-type-btn { font-weight: inherit !important; }
-html body #cloudRecordsModal .cloud-player-summary .cloud-dupr-badge { font-weight: 800 !important; }
-#queueMainArea .queue-dupr-badge { font-weight: 800 !important; }
-.court-dupr-badge { font-weight: 800 !important; }
-html body #endSessionModal .end-session-modal-box h2 { font-weight: 850 !important; }
-html body #endSessionModal .end-session-modal-box > .modal-note { font-weight: 450 !important; }
-html body #endSessionModal .end-session-event-header h2 { font-weight: 760 !important; }
-html body #endSessionModal .end-session-header-csv-btn { font-weight: 780 !important; }
-html body #endSessionModal .end-session-intro h3 { font-weight: 720 !important; }
-html body #endSessionModal .end-session-intro p { font-weight: 450 !important; }
-html body #endSessionModal .end-session-detail-field { font-weight: 500 !important; }
-html body #endSessionModal .end-session-detail-field > span { font-weight: 550 !important; }
-html body #endSessionModal .end-session-detail-field input { font-weight: 570 !important; }
-html body #endSessionModal .end-session-attendees-title { font-weight: 760 !important; }
-html body #endSessionModal .end-session-avatar { font-weight: 800 !important; }
-html body #endSessionModal .end-session-avatar.end-session-avatar-overflow { font-weight: 720 !important; }
-html body #endSessionModal .end-session-attendees-meta { font-weight: 500 !important; }
-html body #endSessionModal .end-session-modal-box > .end-session-modal-actions > button { font-weight: 760 !important; }
-html body #endSessionModal .end-session-attendee-panel-heading strong { font-weight: 820 !important; }
-html body #endSessionModal .end-session-attendee-panel-heading span { font-weight: 650 !important; }
-html body #endSessionModal .end-session-attendee-list-avatar { font-weight: 820 !important; }
-html body #endSessionModal .end-session-attendee-name { font-weight: 570 !important; }
-html body #endSessionModal .end-session-attendee-panel-heading #endSessionAttendeePanelCount { font-weight: 700 !important; }
-html body #endSessionModal .end-session-attendee-category { font-weight: 800 !important; }
-html body #cloudRecordsModal .cloud-player-actions .cloud-edit-btn { font-weight: 700 !important; }
-html body #cloudPlayerEditModal .cloud-player-edit-heading h2 { font-weight: 800 !important; }
-html body #cloudPlayerEditModal .cloud-player-edit-field { font-weight: 750 !important; }
-html body #cloudPlayerEditModal .cloud-player-edit-field input,
-html body #cloudPlayerEditModal .cloud-player-edit-field select { font-weight: 500 !important; }
-html body #cloudPlayerEditModal .cloud-player-edit-actions button { font-weight: 750 !important; }
-html body #leftPlayersModal .left-cloud-player-card .left-dupr-id-badge { font-weight: 800 !important; }
-html body #cloudRecordsModal #cloudPlayerEditForm.cloud-player-edit-box .cloud-player-edit-heading h2 { font-weight: 800 !important; }
-html body #cloudRecordsModal #cloudPlayerEditForm .cloud-player-edit-field { font-weight: 700 !important; }
-html body #cloudRecordsModal #cloudPlayerEditForm .cloud-player-edit-field > span:first-child { font-weight: 700 !important; }
-html body #cloudRecordsModal #cloudPlayerEditForm .cloud-player-edit-field > input:not([type="hidden"]) { font-weight: 500 !important; }
-html body #cloudRecordsModal #cloudPlayerEditForm .cloud-edit-gender-option { font-weight: inherit !important; }
-html body #cloudRecordsModal #cloudPlayerEditForm .cloud-edit-dupr-slot { font-weight: 800 !important; }
-html body #cloudRecordsModal #cloudPlayerEditForm .cloud-edit-category-buttons > .registration-skill-btn { font-weight: 850 !important; }
-html body #cloudRecordsModal #cloudPlayerEditForm .cloud-edit-dupr-slot,
-html body #cloudRecordsModal #cloudPlayerEditForm .cloud-edit-dupr-row.is-empty .cloud-edit-dupr-slot,
-html body #cloudRecordsModal #cloudPlayerEditForm .cloud-edit-dupr-slot:placeholder-shown { font-weight: 750 !important; }
-html body #cloudRecordsModal #cloudPlayerEditForm .cloud-edit-dupr-slot::placeholder { font-weight: 700 !important; }
-html body #cloudRecordsModal #cloudPlayerEditForm .cloud-player-edit-actions button { font-weight: 800 !important; }
-html body #cloudRecordsModal #cloudPlayerEditForm .cloud-edit-gender-name { font-weight: 650 !important; }
-html body #cloudRecordsModal #cloudPlayerEditForm .cloud-edit-gender-option.selected .cloud-edit-gender-name { font-weight: 750 !important; }
-html body #cloudRecordsModal #cloudPlayerEditForm .cloud-edit-gender-option[data-gender="female"].selected .cloud-edit-gender-name { font-weight: 750 !important; }
-html body #cloudRecordsModal #cloudPlayerEditForm .cloud-edit-gender-option[data-gender="male"].selected .cloud-edit-gender-name { font-weight: 750 !important; }
-html body #cloudRecordsModal .cloud-records-head #cloudRecordsDone { font-weight: 400 !important; }
-html body .slot-player-identity .court-dupr-badge,
-html body .court-dupr-badge { font-weight: 800 !important; }
-html body[data-page="queueing"] #leftPlayersModal .left-players-head .left-players-close { font-weight: 400 !important; }
-html body[data-page="queueing"] #courtSettingsModal #courtSettingsNameInput::placeholder,
-html body[data-page="queueing"] #courtSettingsModal #courtSettingsNameInput::-webkit-input-placeholder,
-html body[data-page="queueing"] #courtSettingsModal #courtSettingsNameInput::-moz-placeholder { font-weight: 400 !important; }
-html body #queueDuprEditModal .queue-dupr-modal-avatar { font-weight: 800 !important; }
-html body #queueDuprEditModal .queue-dupr-modal-name-line strong { font-weight: 800 !important; }
-html body #queueDuprEditModal .queue-dupr-modal-nickname { font-weight: 600 !important; }
-html body #queueDuprEditModal .queue-dupr-modal-category { font-weight: 800 !important; }
-html body #queueDuprEditModal .queue-dupr-modal-field { font-weight: 750 !important; }
-html body #queueDuprEditModal .queue-dupr-modal-slot { font-weight: 800 !important; }
-html body #queueDuprEditModal .queue-dupr-modal-slot::placeholder { font-weight: 700 !important; }
-html body #queueDuprEditModal .queue-dupr-modal-actions button { font-weight: 750 !important; }
-html body #cloudRecordsModal .cloud-player-ident .cloud-player-ppm-id { font-weight: 750 !important; }
-html body #queueMainArea #registeredPlayerSearch,
-html body #cloudRecordsSearch,
-html body #leftPlayersSearch { font-weight: 400 !important; }
-html body #queueMainArea #registeredPlayerSearch::placeholder,
-html body #cloudRecordsSearch::placeholder,
-html body #leftPlayersSearch::placeholder,
-html body #queueMainArea #registeredPlayerSearch::-webkit-input-placeholder,
-html body #cloudRecordsSearch::-webkit-input-placeholder,
-html body #leftPlayersSearch::-webkit-input-placeholder { font-weight: 400 !important; }
-@media (max-width: 1024px), (pointer: coarse), (any-pointer: coarse) {
-  html body #queueMainArea #registeredPlayerSearch,
-html body #cloudRecordsSearch,
-html body #leftPlayersSearch { font-weight: 400 !important; }
-  html body #queueMainArea #registeredPlayerSearch::placeholder,
-html body #cloudRecordsSearch::placeholder,
-html body #leftPlayersSearch::placeholder,
-html body #queueMainArea #registeredPlayerSearch::-webkit-input-placeholder,
-html body #cloudRecordsSearch::-webkit-input-placeholder,
-html body #leftPlayersSearch::-webkit-input-placeholder { font-weight: 400 !important; }
-}
-html body[data-page="queueing"] #queueMainArea .queue-no-dupr-id-note { font-weight: 800 !important; }
-html body[data-page="queueing"] .workspace > .queue-panel > .queue-header-modern .queue-dupr-header-toggle,
-html body[data-page="queueing"] .workspace > .queue-panel > .queue-header-modern .queue-dupr-header-toggle:hover,
-html body[data-page="queueing"] .workspace > .queue-panel > .queue-header-modern .queue-dupr-header-toggle:active,
-html body[data-page="queueing"] .workspace > .queue-panel > .queue-header-modern .queue-dupr-header-toggle.is-off { font-weight: 800 !important; }
-html body[data-page="queueing"] header.topbar .event-stats > .queue-dupr-header-toggle,
-html body[data-page="queueing"] header.topbar .event-stats > .queue-dupr-header-toggle:hover,
-html body[data-page="queueing"] header.topbar .event-stats > .queue-dupr-header-toggle:active,
-html body[data-page="queueing"] header.topbar .event-stats > .queue-dupr-header-toggle.is-off { font-weight: 800 !important; }
-html body[data-page="queueing"] header.topbar .event-stats > #eventOrganizerStat { font-weight: 850 !important; }
-html body[data-page="queueing"] #rankingView .leaderboard-heading h2 { font-weight: 800 !important; }
-html body[data-page="queueing"] #rankingView #leaderboardSearchInput,
-html body[data-page="queueing"] #historyView #historySearchInput { font-weight: 650 !important; }
-html body[data-page="queueing"] #rankingView #leaderboardSearchInput::placeholder,
-html body[data-page="queueing"] #historyView #historySearchInput::placeholder { font-weight: 500 !important; }
-html body[data-page="queueing"] #rankingView .leaderboard-filter-chip { font-weight: 750 !important; }
-html body[data-page="queueing"] #cloudRecordsModal .popup-category-filter-chip,
-html body[data-page="queueing"] #leftPlayersModal .popup-category-filter-chip,
-html body[data-page="queueing"] #cloudRecordsModal .popup-gender-filter-chip,
-html body[data-page="queueing"] #leftPlayersModal .popup-gender-filter-chip { font-weight: 750 !important; }
-html body[data-page="queueing"] #courtsList .court-card.waiting-court-card > .court-box.ready-box.waiting-box .ready-match-sheet .ready-team-players > .team-player.tap-slot.filled-slot .slot-waiting-time { font-weight: 800 !important; }
-html body[data-page="queueing"] #courtsList .court-card.waiting-court-card > .court-box.ready-box.waiting-box .ready-match-sheet .ready-team-players > .team-player.tap-slot.filled-slot .slot-waiting-line > .queue-record-badge { font-weight: 800 !important; }
-html body[data-page="queueing"] #courtsList .court-card.court-ready-card > .court-box.ready-box:not(.waiting-box) .ready-match-sheet .ready-team-players > .team-player.tap-slot.filled-slot .slot-court-record-line > .queue-record-badge { font-weight: 800 !important; }
-html body[data-page="queueing"] #queueDuprEditModal .queue-dupr-modal-copy-id { font-weight: 750 !important; }
-html body[data-page="queueing"] #queueDuprEditModal .queue-dupr-modal-category { font-weight: 850 !important; }
-html body[data-page="queueing"] #queueDuprEditModal .queue-dupr-modal-meta-line > .queue-record-badge { font-weight: 800 !important; }
-html body[data-page="queueing"] #queueDuprEditModal .queue-dupr-modal-slot { font-weight: 850 !important; }
-html body[data-page="queueing"] #queueDuprEditModal .queue-dupr-modal-actions button { font-weight: 800 !important; }
-html body[data-page="queueing"] #historyView #historySearchInput { font-weight: 400 !important; }
-html body[data-page="queueing"] #historyView #historySearchInput::placeholder,
-html body[data-page="queueing"] #historyView #historySearchInput::-webkit-input-placeholder { font-weight: 400 !important; }
-html body[data-page="queueing"] #historyView .history-matchup-search-wrap input { font-weight: 500 !important; }
-html body[data-page="queueing"] #historyView .history-matchup-search-wrap input::placeholder { font-weight: 500 !important; }
-html body[data-page="queueing"] #historyView .history-matchup-vs { font-weight: 800 !important; }
-html body[data-page="queueing"] #queueMainArea #registeredSearchArea > #registeredPlayerSearch { font-weight: 500 !important; }
-html body[data-page="queueing"] #queueMainArea #registeredSearchArea > #registeredPlayerSearch::placeholder { font-weight: 500 !important; }
-html body[data-page="queueing"] #queueMainArea .registered-cloud-result-avatar { font-weight: 800 !important; }
-html body[data-page="queueing"] #queueMainArea .registered-cloud-result-name { font-weight: 700 !important; }
-html body[data-page="queueing"] #queueMainArea .registered-cloud-checkin-btn { font-weight: 800 !important; }
-html body[data-page="queueing"] #rankingView #leaderboardSearchInput { font-weight: 400 !important; }
-html body[data-page="queueing"] #rankingView #leaderboardSearchInput::placeholder,
-html body[data-page="queueing"] #rankingView #leaderboardSearchInput::-webkit-input-placeholder { font-weight: 400 !important; }
-
-/* Queueing-wide nickname treatment: smaller and muted like the expanded podium. */
-html body[data-page="queueing"] .queue-name-nickname {
-  display: inline !important;
-  color: #60777b !important;
-  font-size: .8em !important;
-  font-weight: 600 !important;
-  line-height: inherit !important;
-  background: transparent !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  vertical-align: baseline !important;
-}
-html body[data-page="queueing"] #queueDuprEditModal .queue-dupr-modal-nickname {
-  color: #60777b !important;
-  font-size: 10px !important;
-  font-weight: 600 !important;
-}
-html body[data-page="queueing"] .queue-name-nickname .search-match-highlight {
-  color: inherit !important;
-  font-size: inherit !important;
-  font-weight: inherit !important;
-}
-
-/* Court picker: explicitly mirror expanded-podium name/nickname hierarchy.
-   The picker has its own high-specificity name rule, so give its nested nickname
-   a matching, equally specific rule instead of relying on the Queueing-wide base. */
-html body[data-page="queueing"] #courtsList .court-picker .picker-player-list .picker-player .picker-info .picker-meta > b {
-  color: #263547 !important;
-  font-size: 10px !important;
-  font-weight: 700 !important;
-  line-height: 1.1 !important;
-}
-html body[data-page="queueing"] #courtsList .court-picker .picker-player-list .picker-player .picker-info .picker-meta > b .queue-name-nickname {
-  display: inline !important;
-  color: #60777b !important;
-  font-size: 8px !important;
-  font-weight: 600 !important;
-  line-height: inherit !important;
-  font-family: inherit !important;
-  font-style: inherit !important;
-  letter-spacing: inherit !important;
-  background: transparent !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  vertical-align: baseline !important;
-}
-html body[data-page="queueing"] #courtsList .court-picker .picker-player-list .picker-player .picker-info .picker-meta > b .queue-name-nickname .search-match-highlight {
-  color: inherit !important;
-  font-size: inherit !important;
-  font-weight: inherit !important;
-}
-
-/* Compact leaderboard podium: use the same smaller nickname treatment. */
-html body[data-page="queueing"] #rankingView #podiumList .podium-player > b .queue-name-nickname {
-  display: inline !important;
-  color: #60777b !important;
-  background: transparent !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  font-family: inherit !important;
-  font-size: .8em !important;
-  font-style: inherit !important;
-  font-weight: 600 !important;
-  letter-spacing: inherit !important;
-  line-height: inherit !important;
-  text-decoration: none !important;
-  text-transform: none !important;
-  vertical-align: baseline !important;
-}
-</style>
+  <link rel="stylesheet" href="/queueing-premium-fonts.css?v=queueing-premium-fonts-20261216-v1">
 </head>
 <body data-page="queueing">
 <header class="topbar">
@@ -1914,6 +1336,9 @@ html body[data-page="queueing"] #rankingView #podiumList .podium-player > b .que
         <h2><img class="queueing-supplied-icon queueing-books-icon" data-queue-icon-src="books" alt="" aria-hidden="true"><span>Paddle Stack</span><span id="queueCountBadge" class="panel-count">(0)</span></h2>
       </div>
       <div class="queue-header-actions">
+        <button type="button" class="registered-update-btn header-registered-update-btn" id="registeredSearchUpdateBtn" title="Update queue" aria-label="Update queue">
+          <svg class="registered-update-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8.5 8.5 0 0 0-14.9-5.5L3 8"></path><path d="M3 4v4h4"></path><path d="M4 13a8.5 8.5 0 0 0 14.9 5.5L21 16"></path><path d="M21 20v-4h-4"></path></svg>
+        </button>
         <button class="import-btn" id="importPlayersBtn"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-cloud preview-icon cloud-title-icon" aria-hidden="true" focusable="false"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg> Cloud Records</button>
       </div>
     </div>
@@ -1932,11 +1357,11 @@ html body[data-page="queueing"] #rankingView #podiumList .podium-player > b .que
     <div id="queueMainArea">
       <div class="queue-add">
         <div class="registered-search" id="registeredSearchArea">
-          <button type="button" class="registered-update-btn" id="registeredSearchUpdateBtn" title="Update queue" aria-label="Update queue">
-            <svg class="registered-update-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8.5 8.5 0 0 0-14.9-5.5L3 8"></path><path d="M3 4v4h4"></path><path d="M4 13a8.5 8.5 0 0 0 14.9 5.5L21 16"></path><path d="M21 20v-4h-4"></path></svg>
-          </button>
           <span class="registered-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg></span>
-          <input id="registeredPlayerSearch" placeholder="Search player in queue..." autocomplete="off" aria-label="Search player in queue">
+          <input id="registeredPlayerSearch" type="search" placeholder="Search player in queue..." autocomplete="off" aria-label="Search player in queue">
+          <button type="button" class="registered-search-clear" id="registeredPlayerSearchClear" aria-label="Clear player search" title="Clear search" hidden>
+            <svg class="queue-close-x-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+          </button>
           <button type="button" class="registered-search-source-toggle" id="registeredSearchSourceToggle" role="switch" aria-checked="false" aria-label="Search Cloud Records" title="Switch to Cloud Records search">
             <span class="registered-search-source-track" aria-hidden="true"><span class="registered-search-source-thumb"><svg viewBox="0 0 24 24"><path d="M19 18H7a4 4 0 0 1-.5-7.97A6.5 6.5 0 0 1 19 9.5a4.25 4.25 0 0 1 0 8.5Z"></path></svg></span></span>
           </button>
@@ -2018,7 +1443,7 @@ html body[data-page="queueing"] #rankingView #podiumList .podium-player > b .que
       <div>
         <h2>🏟️ Courts <span id="courtCount" class="panel-count">(0)</span></h2>
               </div>
-      <div class="court-header-actions"><button class="settings-btn" id="courtSettingsBtn" type="button" title="Court Settings" aria-label="Court Settings"><svg class="court-settings-gear-icon" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M147,171 L137,176 L131,183 L128,191 L128,207 L123,213 L114,217 L107,217 L94,205 L84,201 L75,201 L64,206 L36,234 L31,244 L31,257 L34,264 L46,277 L47,283 L43,293 L38,298 L16,300 L9,304 L3,311 L0,319 L0,363 L2,369 L7,376 L14,381 L20,383 L36,383 L42,387 L47,402 L46,405 L36,415 L31,424 L31,438 L37,449 L62,474 L70,479 L81,481 L93,477 L106,465 L112,464 L124,469 L127,472 L128,491 L130,497 L135,504 L142,509 L148,511 L192,511 L203,506 L209,499 L212,492 L213,473 L218,468 L228,464 L232,464 L243,474 L251,479 L259,481 L268,480 L276,476 L305,447 L310,436 L310,427 L306,417 L295,406 L293,400 L298,388 L302,384 L320,383 L331,378 L337,371 L340,364 L340,318 L336,309 L330,303 L321,299 L302,298 L298,294 L294,285 L294,278 L308,261 L310,255 L309,242 L306,236 L275,205 L265,201 L256,201 L244,207 L234,217 L229,218 L217,213 L213,209 L212,190 L208,181 L202,175 L193,171 Z M151,187 L192,188 L196,193 L196,209 L200,219 L208,227 L222,233 L238,233 L244,230 L257,218 L261,217 L266,219 L292,245 L294,250 L291,257 L281,267 L277,277 L277,285 L283,301 L292,311 L298,314 L318,315 L324,321 L323,362 L316,367 L301,367 L290,372 L284,379 L278,393 L277,404 L279,411 L282,416 L292,426 L294,431 L291,438 L264,464 L256,463 L243,451 L235,448 L221,449 L208,455 L202,460 L197,469 L196,488 L191,494 L188,495 L149,494 L144,487 L144,471 L140,462 L131,454 L116,448 L105,448 L99,450 L83,464 L75,463 L47,434 L47,428 L59,415 L63,406 L63,395 L57,380 L49,371 L39,367 L21,366 L16,359 L17,320 L23,315 L38,315 L45,313 L54,306 L62,290 L62,272 L57,264 L47,253 L47,247 L73,220 L79,217 L85,219 L98,231 L107,234 L118,233 L132,227 L139,221 L143,214 L144,195 L145,192 Z M158,265 L143,269 L129,276 L122,281 L108,296 L99,312 L94,330 L94,351 L96,361 L103,378 L113,392 L124,402 L133,408 L150,415 L160,417 L180,417 L199,412 L209,407 L230,391 L239,376 L244,362 L247,342 L246,329 L242,314 L237,303 L231,294 L217,280 L206,273 L194,268 L171,264 Z M162,281 L184,282 L193,285 L208,294 L222,310 L226,318 L230,333 L230,349 L228,358 L219,376 L210,386 L202,392 L192,397 L176,401 L164,401 L154,399 L138,392 L130,386 L119,373 L113,361 L110,348 L110,333 L112,324 L117,312 L124,302 L141,288 Z M211,144 L201,154 L202,162 L205,165 L209,166 L214,164 L232,149 L248,141 L276,135 L296,136 L309,139 L326,146 L341,156 L355,170 L365,185 L370,196 L376,224 L375,244 L370,263 L362,279 L347,297 L345,302 L347,308 L350,310 L357,310 L367,300 L381,278 L390,251 L392,231 L390,209 L383,186 L375,171 L361,153 L346,140 L325,128 L302,121 L283,119 L260,121 L240,127 L229,132 Z M136,49 L97,89 L93,99 L93,108 L99,120 L131,151 L137,151 L142,146 L142,141 L139,136 L110,107 L109,103 L111,98 L150,59 L153,58 L160,60 L182,82 L193,87 L206,86 L234,74 L242,67 L246,59 L247,22 L250,18 L254,16 L308,16 L312,18 L316,25 L317,61 L321,68 L332,76 L360,87 L369,87 L379,83 L402,60 L410,58 L452,99 L453,105 L451,109 L428,132 L424,142 L424,151 L435,179 L443,190 L453,195 L486,195 L493,199 L495,203 L495,257 L493,261 L489,264 L452,265 L444,269 L437,277 L425,305 L424,318 L429,329 L451,351 L453,358 L452,361 L413,400 L408,402 L404,401 L371,369 L365,369 L360,373 L361,382 L395,415 L403,418 L412,418 L422,414 L462,375 L469,362 L469,351 L465,342 L442,319 L440,315 L441,309 L452,284 L456,281 L488,281 L496,279 L507,270 L511,260 L511,199 L507,190 L500,183 L490,179 L455,178 L450,172 L440,147 L442,141 L464,119 L468,112 L469,98 L463,86 L421,45 L413,42 L402,42 L395,45 L369,70 L366,71 L337,60 L332,54 L332,21 L330,15 L321,4 L312,0 L251,0 L241,4 L235,10 L231,18 L229,57 L223,61 L213,64 L199,71 L192,69 L169,46 L163,43 L149,42 Z"/></svg><span>Settings</span></button><button class="blue" id="addCourtBtn" type="button">＋ Add Court</button></div>
+      <div class="court-header-actions"><button class="thunder-auto-toggle is-on" id="autoPromoteWaitingCourtsBtn" type="button" aria-pressed="true" aria-label="Thunder On — automatic Up Next court promotion" title="Automatic Up Next → Ready Court: On"><span class="thunder-toggle-label">ON</span><span class="thunder-toggle-knob" aria-hidden="true"><span class="thunder-toggle-icon">⚡︎</span></span></button><button class="settings-btn" id="courtSettingsBtn" type="button" title="Court Settings" aria-label="Court Settings"><svg class="court-settings-gear-icon" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M147,171 L137,176 L131,183 L128,191 L128,207 L123,213 L114,217 L107,217 L94,205 L84,201 L75,201 L64,206 L36,234 L31,244 L31,257 L34,264 L46,277 L47,283 L43,293 L38,298 L16,300 L9,304 L3,311 L0,319 L0,363 L2,369 L7,376 L14,381 L20,383 L36,383 L42,387 L47,402 L46,405 L36,415 L31,424 L31,438 L37,449 L62,474 L70,479 L81,481 L93,477 L106,465 L112,464 L124,469 L127,472 L128,491 L130,497 L135,504 L142,509 L148,511 L192,511 L203,506 L209,499 L212,492 L213,473 L218,468 L228,464 L232,464 L243,474 L251,479 L259,481 L268,480 L276,476 L305,447 L310,436 L310,427 L306,417 L295,406 L293,400 L298,388 L302,384 L320,383 L331,378 L337,371 L340,364 L340,318 L336,309 L330,303 L321,299 L302,298 L298,294 L294,285 L294,278 L308,261 L310,255 L309,242 L306,236 L275,205 L265,201 L256,201 L244,207 L234,217 L229,218 L217,213 L213,209 L212,190 L208,181 L202,175 L193,171 Z M151,187 L192,188 L196,193 L196,209 L200,219 L208,227 L222,233 L238,233 L244,230 L257,218 L261,217 L266,219 L292,245 L294,250 L291,257 L281,267 L277,277 L277,285 L283,301 L292,311 L298,314 L318,315 L324,321 L323,362 L316,367 L301,367 L290,372 L284,379 L278,393 L277,404 L279,411 L282,416 L292,426 L294,431 L291,438 L264,464 L256,463 L243,451 L235,448 L221,449 L208,455 L202,460 L197,469 L196,488 L191,494 L188,495 L149,494 L144,487 L144,471 L140,462 L131,454 L116,448 L105,448 L99,450 L83,464 L75,463 L47,434 L47,428 L59,415 L63,406 L63,395 L57,380 L49,371 L39,367 L21,366 L16,359 L17,320 L23,315 L38,315 L45,313 L54,306 L62,290 L62,272 L57,264 L47,253 L47,247 L73,220 L79,217 L85,219 L98,231 L107,234 L118,233 L132,227 L139,221 L143,214 L144,195 L145,192 Z M158,265 L143,269 L129,276 L122,281 L108,296 L99,312 L94,330 L94,351 L96,361 L103,378 L113,392 L124,402 L133,408 L150,415 L160,417 L180,417 L199,412 L209,407 L230,391 L239,376 L244,362 L247,342 L246,329 L242,314 L237,303 L231,294 L217,280 L206,273 L194,268 L171,264 Z M162,281 L184,282 L193,285 L208,294 L222,310 L226,318 L230,333 L230,349 L228,358 L219,376 L210,386 L202,392 L192,397 L176,401 L164,401 L154,399 L138,392 L130,386 L119,373 L113,361 L110,348 L110,333 L112,324 L117,312 L124,302 L141,288 Z M211,144 L201,154 L202,162 L205,165 L209,166 L214,164 L232,149 L248,141 L276,135 L296,136 L309,139 L326,146 L341,156 L355,170 L365,185 L370,196 L376,224 L375,244 L370,263 L362,279 L347,297 L345,302 L347,308 L350,310 L357,310 L367,300 L381,278 L390,251 L392,231 L390,209 L383,186 L375,171 L361,153 L346,140 L325,128 L302,121 L283,119 L260,121 L240,127 L229,132 Z M136,49 L97,89 L93,99 L93,108 L99,120 L131,151 L137,151 L142,146 L142,141 L139,136 L110,107 L109,103 L111,98 L150,59 L153,58 L160,60 L182,82 L193,87 L206,86 L234,74 L242,67 L246,59 L247,22 L250,18 L254,16 L308,16 L312,18 L316,25 L317,61 L321,68 L332,76 L360,87 L369,87 L379,83 L402,60 L410,58 L452,99 L453,105 L451,109 L428,132 L424,142 L424,151 L435,179 L443,190 L453,195 L486,195 L493,199 L495,203 L495,257 L493,261 L489,264 L452,265 L444,269 L437,277 L425,305 L424,318 L429,329 L451,351 L453,358 L452,361 L413,400 L408,402 L404,401 L371,369 L365,369 L360,373 L361,382 L395,415 L403,418 L412,418 L422,414 L462,375 L469,362 L469,351 L465,342 L442,319 L440,315 L441,309 L452,284 L456,281 L488,281 L496,279 L507,270 L511,260 L511,199 L507,190 L500,183 L490,179 L455,178 L450,172 L440,147 L442,141 L464,119 L468,112 L469,98 L463,86 L421,45 L413,42 L402,42 L395,45 L369,70 L366,71 L337,60 L332,54 L332,21 L330,15 L321,4 L312,0 L251,0 L241,4 L235,10 L231,18 L229,57 L223,61 L213,64 L199,71 L192,69 L169,46 L163,43 L149,42 Z"/></svg><span>Settings</span></button><button class="blue" id="addCourtBtn" type="button">＋ Add Court</button></div>
     </div>
     <div id="courtsList"></div>
   </section>
@@ -2467,7 +1892,7 @@ Maria Santos,Female"></textarea>
 
 <div class="toast" id="toast"></div>
 <script src="/auth-session.js?v=queueing-auth-all-devices-20261205-v1"></script>
-<script src="/queueing-app-loader.js?v=queueing-responsive-20261205-v1&server-session-archive=20261205-v1&picker-nickname-markup=20261204-v2" defer></script>
+<script src="/queueing-app-loader.js?v=queue-thunder-switch-20261216-v5" defer></script>
 
 
 
@@ -2670,6 +2095,537 @@ html body[data-page="queueing"] textarea:not(#ppm-font-never-match-a#ppm-font-ne
 }
 </style>
 
+
+
+<style id="queueing-header-refresh-and-search-clear-20261214">
+  /* Keep the refresh action beside Cloud Records in the queue header. */
+  html body[data-page="queueing"] .workspace > .queue-panel > .queue-header-modern > .queue-header-actions > #registeredSearchUpdateBtn {
+    appearance: none !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 0 0 25px !important;
+    width: 25px !important;
+    min-width: 25px !important;
+    max-width: 25px !important;
+    height: 27px !important;
+    min-height: 27px !important;
+    max-height: 27px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: #71808c !important;
+    cursor: pointer !important;
+    -webkit-tap-highlight-color: transparent !important;
+  }
+  html body[data-page="queueing"] .workspace > .queue-panel > .queue-header-modern > .queue-header-actions > #registeredSearchUpdateBtn:hover:not(:disabled) {
+    color: #0b9f96 !important;
+    background: #eaf8f6 !important;
+  }
+  html body[data-page="queueing"] .workspace > .queue-panel > .queue-header-modern > .queue-header-actions > #registeredSearchUpdateBtn:focus-visible {
+    outline: 2px solid rgba(11, 159, 150, .35) !important;
+    outline-offset: 1px !important;
+  }
+  html body[data-page="queueing"] #registeredSearchUpdateBtn .registered-update-icon {
+    display: block !important;
+    flex: 0 0 15px !important;
+    width: 15px !important;
+    height: 15px !important;
+    fill: none !important;
+    stroke: currentColor !important;
+    stroke-width: 1.8 !important;
+    stroke-linecap: round !important;
+    stroke-linejoin: round !important;
+    transform-box: fill-box !important;
+    transform-origin: center center !important;
+    backface-visibility: hidden !important;
+  }
+  /* Smooth, constant-speed full-turn refresh animation while the update is running. */
+  html body[data-page="queueing"] #registeredSearchUpdateBtn.is-loading .registered-update-icon {
+    animation: queueingHeaderRefreshSpin20261214 .9s linear infinite !important;
+    transform-origin: center center !important;
+    will-change: transform !important;
+  }
+  @keyframes queueingHeaderRefreshSpin20261214 {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html body[data-page="queueing"] #registeredSearchUpdateBtn.is-loading .registered-update-icon {
+      animation: none !important;
+      will-change: auto !important;
+    }
+  }
+
+  /* Match the Registered Player magnifier's dimensions to the other search icons. */
+  html body[data-page="queueing"] #queueMainArea #registeredSearchArea > .registered-search-icon {
+    flex: 0 0 18px !important;
+    width: 18px !important;
+    min-width: 18px !important;
+    height: 18px !important;
+    min-height: 18px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  html body[data-page="queueing"] #queueMainArea #registeredSearchArea > .registered-search-icon svg {
+    display: block !important;
+    width: 16px !important;
+    height: 16px !important;
+    flex: 0 0 16px !important;
+  }
+
+  /* Match History uses the browser-native search-field clear icon.
+     Use that same native control for Registered Player Search. */
+  html body[data-page="queueing"] #queueMainArea #registeredSearchArea > .registered-search-clear {
+    display: none !important;
+  }
+  @media (max-width: 420px) {
+    html body[data-page="queueing"] .workspace > .queue-panel > .queue-header-modern > .queue-header-actions > #registeredSearchUpdateBtn {
+      flex-basis: 22px !important;
+      width: 22px !important;
+      min-width: 22px !important;
+      max-width: 22px !important;
+    }
+  }
+</style>
+
+
+<style id="queueing-dupr-time-inline-all-devices-20261214-v1">
+/* Queue card: keep the DUPR badge and check-in/waiting details on one shared row.
+   The middle content track is shrink-safe on phones/tablets, with optional text
+   clipped instead of colliding with the action buttons. */
+html body[data-page="queueing"] #queueMainArea .queue-modern-item {
+  grid-template-rows: auto auto minmax(19px, auto) auto !important;
+  row-gap: 3px !important;
+}
+html body[data-page="queueing"] #queueMainArea .queue-modern-item > .queue-main-info {
+  display: contents !important;
+}
+html body[data-page="queueing"] #queueMainArea .queue-modern-item > .queue-main-info > .queue-dupr-time-line {
+  grid-column: 2 !important;
+  grid-row: 3 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  flex-flow: row nowrap !important;
+  gap: 6px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  min-height: 19px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+html body[data-page="queueing"] #queueMainArea .queue-modern-item .queue-dupr-time-line > .queue-dupr-line {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 88px !important;
+  height: 19px !important;
+  min-height: 19px !important;
+  max-height: 19px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  transition: max-width 140ms ease, opacity 120ms ease, visibility 0s linear 0s !important;
+}
+html body[data-page="queueing"] #queueMainArea .queue-modern-item .queue-dupr-time-line > .queue-dupr-line > .queue-dupr-badge {
+  flex: 0 0 auto !important;
+  transform: translateX(0) !important;
+  opacity: 1 !important;
+  transition: transform 140ms ease, opacity 120ms ease !important;
+}
+html body[data-page="queueing"] #queueMainArea .queue-modern-item .queue-dupr-time-line > .queue-time-line {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  flex: 1 1 auto !important;
+  flex-flow: row nowrap !important;
+  gap: 4px !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 19px !important;
+  min-height: 19px !important;
+  max-height: 19px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+html body[data-page="queueing"] #queueMainArea .queue-modern-item .queue-dupr-time-line .queue-checkin-inline,
+html body[data-page="queueing"] #queueMainArea .queue-modern-item .queue-dupr-time-line .queue-time-separator {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
+html body[data-page="queueing"] #queueMainArea .queue-modern-item .queue-dupr-time-line .queue-waiting-line {
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+html body[data-page="queueing"] #queueMainArea .queue-modern-item .queue-dupr-time-line .queue-locked-partner-inline {
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  max-width: 58px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+/* Hiding DUPR labels collapses only the badge slot; the time/check-in stays visible. */
+html body[data-page="queueing"].dupr-labels-hidden #queueMainArea .queue-modern-item {
+  grid-template-rows: auto auto minmax(19px, auto) auto !important;
+}
+html body[data-page="queueing"].dupr-labels-hidden #queueMainArea .queue-modern-item .queue-dupr-time-line > .queue-dupr-line {
+  max-width: 0 !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: max-width 140ms ease, opacity 120ms ease, visibility 0s linear 140ms !important;
+}
+html body[data-page="queueing"].dupr-labels-hidden #queueMainArea .queue-modern-item .queue-dupr-time-line > .queue-dupr-line > .queue-dupr-badge {
+  transform: translateX(-8px) !important;
+  opacity: 0 !important;
+}
+html body[data-page="queueing"] #queueMainArea .queue-modern-item > .queue-player-details {
+  grid-column: 1 / -1 !important;
+  grid-row: 4 !important;
+}
+@media (max-width: 760px) {
+  html body[data-page="queueing"] #queueMainArea .queue-modern-item > .queue-main-info > .queue-dupr-time-line {
+    gap: 5px !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .queue-modern-item .queue-dupr-time-line > .queue-time-line {
+    gap: 3px !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .queue-modern-item .queue-dupr-time-line .queue-locked-partner-inline {
+    max-width: 42px !important;
+  }
+}
+@media (max-width: 360px) {
+  html body[data-page="queueing"] #queueMainArea .queue-modern-item .queue-dupr-time-line {
+    gap: 4px !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .queue-modern-item .queue-dupr-time-line > .queue-time-line {
+    gap: 2px !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .queue-modern-item .queue-dupr-time-line .queue-locked-partner-inline {
+    max-width: 32px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body[data-page="queueing"] #queueMainArea .queue-modern-item .queue-dupr-time-line > .queue-dupr-line,
+  html body[data-page="queueing"] #queueMainArea .queue-modern-item .queue-dupr-time-line > .queue-dupr-line > .queue-dupr-badge {
+    transition: none !important;
+  }
+}
+</style>
+
+
+<style id="queueing-registered-cloud-result-details-20261216">
+  /* Registered Player Cloud search rows: name + gender, then category + DUPR details. */
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result {
+    align-items: center !important;
+    gap: 8px !important;
+    min-height: 54px !important;
+    padding: 7px 8px !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result-info {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    min-width: 0 !important;
+    align-self: center !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result-name {
+    display: flex !important;
+    flex: 0 1 auto !important;
+    align-items: center !important;
+    gap: 4px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    color: #344457 !important;
+    font-size: 10px !important;
+    font-weight: 750 !important;
+    line-height: 1.2 !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result-name-text {
+    display: block !important;
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result-gender {
+    display: inline-flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 10px !important;
+    height: 10px !important;
+    margin-left: 1px !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result-gender.gender-male { color: #2676b7 !important; }
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result-gender.gender-female { color: #c43b7b !important; }
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result-gender svg.gender-symbol {
+    display: block !important;
+    width: 9px !important;
+    height: 9px !important;
+    min-width: 9px !important;
+    max-width: 9px !important;
+    flex: 0 0 9px !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result-meta {
+    display: flex !important;
+    flex: 0 1 auto !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 3px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    line-height: 1 !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result-category,
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result-dupr-badge {
+    display: inline-flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-height: 14px !important;
+    max-width: 100% !important;
+    padding: 1px 4px !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 9px !important;
+    font-size: 7px !important;
+    font-weight: 750 !important;
+    line-height: 1 !important;
+    letter-spacing: 0 !important;
+    white-space: nowrap !important;
+    box-sizing: border-box !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result-category.skill-beg {
+    border-color: #bce0fd !important; background: #e8f3ff !important; color: #2b6cb0 !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result-category.skill-nov {
+    border-color: #a2f0df !important; background: #e0f8f3 !important; color: #227a68 !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result-category.skill-int {
+    border-color: #fce38a !important; background: #fff6d6 !important; color: #9a6700 !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result-category.skill-adv {
+    border-color: #d9c9f5 !important; background: #f1eaff !important; color: #7250ad !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result-category.skill-exp {
+    border-color: #f2c8cd !important; background: #ffecef !important; color: #c43d4b !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result-meta-separator {
+    flex: 0 0 auto !important;
+    color: #9aa7b4 !important;
+    font-size: 8px !important;
+    font-weight: 750 !important;
+    line-height: 1 !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result-dupr-badge.has-dupr {
+    border-color: #bce0fd !important;
+    background: #e8f3ff !important;
+    color: #2b6cb0 !important;
+  }
+  html body[data-page="queueing"] #queueMainArea .registered-cloud-result-dupr-badge.is-unrated {
+    border-color: #e2e8f0 !important;
+    background: #f3f4f6 !important;
+    color: #9ca3af !important;
+  }
+  @media (max-width: 420px) {
+    html body[data-page="queueing"] #queueMainArea .registered-cloud-result {
+      gap: 6px !important;
+      padding: 6px !important;
+    }
+    html body[data-page="queueing"] #queueMainArea .registered-cloud-result-info {
+      gap: 3px !important;
+    }
+    html body[data-page="queueing"] #queueMainArea .registered-cloud-result-name {
+      font-size: 9px !important;
+    }
+    html body[data-page="queueing"] #queueMainArea .registered-cloud-result-category,
+    html body[data-page="queueing"] #queueMainArea .registered-cloud-result-dupr-badge {
+      min-height: 13px !important;
+      font-size: 6.5px !important;
+      padding: 1px 3px !important;
+    }
+  }
+  @media (max-width: 340px) {
+    html body[data-page="queueing"] #queueMainArea .registered-cloud-result-avatar {
+      flex-basis: 26px !important;
+      width: 26px !important;
+      height: 26px !important;
+    }
+    html body[data-page="queueing"] #queueMainArea .registered-cloud-checkin-btn {
+      min-width: 52px !important;
+      padding-inline: 5px !important;
+      font-size: 7px !important;
+    }
+  }
+</style>
+
+
+<style id="queueing-thunder-auto-promotion-toggle-20261216-v5">
+  /* Compact glass switch: match the soft bordered finish of Court Settings / Add Court. */
+  html body[data-page="queueing"] .workspace > .courts-panel > .panel-title .court-header-actions #autoPromoteWaitingCourtsBtn {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    position: relative !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    flex: 0 0 56px !important;
+    width: 56px !important;
+    min-width: 56px !important;
+    max-width: 56px !important;
+    height: 27px !important;
+    min-height: 27px !important;
+    max-height: 27px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    border: 1px solid #bfe6e1 !important;
+    border-radius: 9999px !important;
+    background: linear-gradient(145deg, rgba(243, 253, 249, .97) 0%, rgba(218, 246, 236, .91) 100%) !important;
+    background-color: rgba(226, 247, 239, .92) !important;
+    color: #087f70 !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.92), inset 0 -1px 0 rgba(8,127,112,.035), 0 2px 6px rgba(8,127,128,.08) !important;
+    -webkit-backdrop-filter: blur(8px) saturate(135%) !important;
+    backdrop-filter: blur(8px) saturate(135%) !important;
+    box-sizing: border-box !important;
+    cursor: pointer !important;
+    -webkit-tap-highlight-color: transparent !important;
+    transition: background 260ms ease, border-color 260ms ease, box-shadow 260ms ease, filter 160ms ease !important;
+  }
+  html body[data-page="queueing"] .workspace > .courts-panel > .panel-title .court-header-actions #autoPromoteWaitingCourtsBtn.is-off {
+    border-color: #f1d4bd !important;
+    background: linear-gradient(145deg, rgba(255, 249, 243, .97) 0%, rgba(255, 235, 218, .92) 100%) !important;
+    background-color: rgba(255, 239, 225, .93) !important;
+    color: #bd7139 !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.94), inset 0 -1px 0 rgba(189,113,57,.035), 0 2px 6px rgba(189,113,57,.075) !important;
+  }
+  html body[data-page="queueing"] #autoPromoteWaitingCourtsBtn .thunder-toggle-label {
+    position: absolute !important;
+    top: 50% !important;
+    left: 7px !important;
+    right: auto !important;
+    display: block !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #168b76 !important;
+    font-family: inherit !important;
+    font-size: 9px !important;
+    font-weight: 850 !important;
+    line-height: 1 !important;
+    letter-spacing: .15px !important;
+    text-transform: uppercase !important;
+    text-align: left !important;
+    white-space: nowrap !important;
+    transform: translateY(-50%) !important;
+    transition: left 260ms ease, right 260ms ease, color 260ms ease, opacity 160ms ease !important;
+  }
+  html body[data-page="queueing"] #autoPromoteWaitingCourtsBtn.is-off .thunder-toggle-label {
+    left: auto !important;
+    right: 6px !important;
+    color: #bd7139 !important;
+    text-align: right !important;
+  }
+  html body[data-page="queueing"] #autoPromoteWaitingCourtsBtn .thunder-toggle-knob {
+    position: absolute !important;
+    top: 2px !important;
+    left: 2px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 21px !important;
+    min-width: 21px !important;
+    max-width: 21px !important;
+    height: 21px !important;
+    min-height: 21px !important;
+    max-height: 21px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 1px solid rgba(255,255,255,.96) !important;
+    border-radius: 50% !important;
+    background: linear-gradient(155deg, rgba(255,255,255,.99) 0%, rgba(246,251,249,.92) 100%) !important;
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.98), 0 1px 4px rgba(42,83,73,.18) !important;
+    -webkit-backdrop-filter: blur(5px) !important;
+    backdrop-filter: blur(5px) !important;
+    box-sizing: border-box !important;
+    transform: translateX(0) !important;
+    transition: transform 280ms cubic-bezier(.22,.8,.25,1), box-shadow 220ms ease !important;
+    will-change: transform;
+  }
+  html body[data-page="queueing"] #autoPromoteWaitingCourtsBtn.is-on .thunder-toggle-knob {
+    transform: translateX(29px) !important;
+  }
+  html body[data-page="queueing"] #autoPromoteWaitingCourtsBtn .thunder-toggle-icon {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    color: #d69b00 !important;
+    font-family: "Arial Unicode MS", "Segoe UI Symbol", sans-serif !important;
+    font-size: 14px !important;
+    font-weight: 900 !important;
+    line-height: 1 !important;
+    text-shadow: 0 0 1px rgba(160,105,0,.30) !important;
+  }
+  html body[data-page="queueing"] .workspace > .courts-panel > .panel-title .court-header-actions #autoPromoteWaitingCourtsBtn:hover {
+    filter: brightness(.985) !important;
+  }
+  html body[data-page="queueing"] .workspace > .courts-panel > .panel-title .court-header-actions #autoPromoteWaitingCourtsBtn:active {
+    filter: brightness(.96) !important;
+  }
+  html body[data-page="queueing"] #autoPromoteWaitingCourtsBtn:focus-visible {
+    outline: 2px solid rgba(8,127,128,.42) !important;
+    outline-offset: 2px !important;
+  }
+  /* Keep the same compact header spacing on desktop, tablet, and mobile. */
+  html body[data-page="queueing"] .workspace > .courts-panel > .panel-title .court-header-actions {
+    gap: 4px !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html body[data-page="queueing"] #autoPromoteWaitingCourtsBtn,
+    html body[data-page="queueing"] #autoPromoteWaitingCourtsBtn .thunder-toggle-label,
+    html body[data-page="queueing"] #autoPromoteWaitingCourtsBtn .thunder-toggle-knob {
+      transition: none !important;
+    }
+  }
+</style>
 
 </body>
 </html>

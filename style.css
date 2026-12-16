@@ -4545,7 +4545,7 @@ no surrounding edge or box. */
   display:flex!important;align-items:center!important;justify-content:flex-start!important;
   gap:10px!important;width:100%!important;min-width:0!important;min-height:50px!important;
   box-sizing:border-box!important;margin:0!important;padding:8px!important;
-  border:1px dashed #dce4ee!important;border-radius:8px!important;
+  border:2px dashed #dce4ee!important;border-radius:8px!important;
   background:transparent!important;color:#8797aa!important;
   font-size:10px!important;font-weight:500!important;text-align:left!important;
 }
@@ -6879,7 +6879,7 @@ the 🔓 action button alone controls this picker. */
 #queueMainArea .queue-lock-partner{display:flex;flex-direction:column;gap:5px;flex:1 1 100%;min-width:0;margin:2px 0 6px;padding:8px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;}
 #queueMainArea .queue-lock-partner-heading{font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#475569;}
 #queueMainArea .queue-lock-partner-divider{display:block;width:100%;height:1px;background:repeating-linear-gradient(90deg,#cbd5e1 0 5px,transparent 5px 9px);margin:1px 0 3px;}
-#queueMainArea .queue-lock-partner-option{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;padding:7px 9px;border:1px dashed #e5eaf0;border-radius:6px;background:#f8fafc;color:#334155;text-align:left;font:inherit;font-size:11px;cursor:pointer;}
+#queueMainArea .queue-lock-partner-option{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;padding:7px 9px;border:2px dashed #e5eaf0;border-radius:6px;background:#f8fafc;color:#334155;text-align:left;font:inherit;font-size:11px;cursor:pointer;}
 #queueMainArea .queue-lock-partner-option:hover:not(:disabled){background:#f1f5f9;}
 #queueMainArea .queue-lock-partner-option.is-locked{border-color:#86c99a;border-style:dashed;background:#f0fdf4;color:#166534;}
 #queueMainArea .queue-lock-partner-option:disabled{opacity:.55;cursor:not-allowed;}
@@ -22334,4 +22334,337 @@ html body[data-page="queueing"] #endSessionModal #endSessionConfirm .end-session
   opacity:.58!important;
   cursor:not-allowed!important;
   transform:none!important;
+}
+
+
+/* Queueing — compact sliding mode selector, based on the supplied segmented-control reference.
+   The final queue-only rules below own the selector's active colors and alignment. */
+html body[data-page="queueing"] #queueModeButtons.queue-mode-buttons.mode-buttons-shared {
+  position:relative!important;
+  isolation:isolate!important;
+  border:1px solid #e1e4e8!important;
+  border-radius:99px!important;
+  background:#f1f2f4!important;
+  overflow:hidden!important;
+}
+html body[data-page="queueing"] #queueModeButtons.queue-mode-buttons.mode-buttons-shared::before {
+  content:""!important;
+  position:absolute!important;
+  z-index:0!important;
+  pointer-events:none!important;
+  left:1px!important;
+  top:1px!important;
+  bottom:1px!important;
+  width:calc(50% - 3px)!important;
+  box-sizing:border-box!important;
+  border:1px solid #e5e8ec!important;
+  border-radius:99px!important;
+  background:#fff!important;
+  box-shadow:0 1px 3px rgba(25,45,65,.10)!important;
+  transform:translateX(0)!important;
+  transition:transform .24s cubic-bezier(.2,.75,.25,1)!important;
+}
+html body[data-page="queueing"] #queueModeButtons.queue-mode-buttons.mode-buttons-shared.is-walkin::before {
+  transform:translateX(calc(100% + 4px))!important;
+}
+html body[data-page="queueing"] #queueModeButtons.queue-mode-buttons.mode-buttons-shared > .queue-mode-btn {
+  position:relative!important;
+  z-index:1!important;
+  min-width:0!important;
+  border:1px solid transparent!important;
+  border-radius:999px!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:#737d88!important;
+  transition:color .16s ease .12s!important;
+}
+html body[data-page="queueing"] #queueModeButtons.queue-mode-buttons.mode-buttons-shared > .queue-mode-btn.active,
+html body[data-page="queueing"] #queueModeButtons.queue-mode-buttons.mode-buttons-shared > .queue-mode-btn.walkin.active {
+  border-color:transparent!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:#243449!important;
+}
+html body[data-page="queueing"] #queueModeButtons.queue-mode-buttons.mode-buttons-shared > .queue-mode-btn > .queue-mode-icon {
+  color:inherit!important;
+  stroke:currentColor!important;
+}
+@media (prefers-reduced-motion:reduce) {
+  html body[data-page="queueing"] #queueModeButtons.queue-mode-buttons.mode-buttons-shared::before,
+  html body[data-page="queueing"] #queueModeButtons.queue-mode-buttons.mode-buttons-shared > .queue-mode-btn {
+    transition:none!important;
+  }
+}
+
+/* Queue mode selector — one consistent icon/text row on desktop, tablet, and phones.
+   Both active labels and icons use neutral dark ink; the white sliding pill indicates selection. */
+html body[data-page="queueing"] #queueModeButtons.queue-mode-buttons.mode-buttons-shared > .queue-mode-btn {
+  display:flex!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:7px!important;
+  line-height:1!important;
+  text-align:center!important;
+  white-space:nowrap!important;
+}
+html body[data-page="queueing"] #queueModeButtons.queue-mode-buttons.mode-buttons-shared > .queue-mode-btn > .queue-mode-icon {
+  position:static!important;
+  inset:auto!important;
+  display:block!important;
+  flex:0 0 15px!important;
+  width:15px!important;
+  height:15px!important;
+  min-width:15px!important;
+  min-height:15px!important;
+  max-width:15px!important;
+  max-height:15px!important;
+  margin:0!important;
+  padding:0!important;
+  align-self:center!important;
+  vertical-align:middle!important;
+  transform:none!important;
+  color:inherit!important;
+  stroke:currentColor!important;
+  box-sizing:border-box!important;
+}
+html body[data-page="queueing"] #queueModeButtons.queue-mode-buttons.mode-buttons-shared > .queue-mode-btn > span {
+  display:block!important;
+  flex:0 1 auto!important;
+  align-self:center!important;
+  min-width:0!important;
+  margin:0!important;
+  padding:0!important;
+  line-height:1.1!important;
+  vertical-align:middle!important;
+  transform:none!important;
+  color:inherit!important;
+}
+@media(max-width:760px) {
+  html body[data-page="queueing"] #queueModeButtons.queue-mode-buttons.mode-buttons-shared > .queue-mode-btn {
+    gap:6px!important;
+  }
+}
+@media(max-width:380px) {
+  html body[data-page="queueing"] #queueModeButtons.queue-mode-buttons.mode-buttons-shared > .queue-mode-btn {
+    gap:5px!important;
+  }
+  html body[data-page="queueing"] #queueModeButtons.queue-mode-buttons.mode-buttons-shared > .queue-mode-btn > .queue-mode-icon {
+    flex-basis:14px!important;
+    width:14px!important;
+    height:14px!important;
+    min-width:14px!important;
+    min-height:14px!important;
+    max-width:14px!important;
+    max-height:14px!important;
+  }
+}
+
+/* Queueing page: compact, responsive Male/Female selector for each queue-row gender icon. */
+html body[data-page="queueing"] #queueMainArea .gender-menu.gender-menu-pending {
+  display: none !important;
+}
+html body[data-page="queueing"] #queueGenderPopup.gender-menu,
+html body[data-page="queueing"] .gender-menu.gender-menu-portal {
+  position: fixed !important;
+  z-index: 2147483647 !important;
+  width: 140px !important;
+  min-width: 140px !important;
+  max-width: calc(100vw - 16px) !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 5px !important;
+  margin: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 4px !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  background: #fff !important;
+  border: 1px solid #dfe5eb !important;
+  border-radius: 9px !important;
+  box-shadow: 0 5px 16px rgba(31,48,61,.16) !important;
+  pointer-events: auto !important;
+}
+html body[data-page="queueing"] .gender-menu.gender-menu-portal button {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 29px !important;
+  min-height: 29px !important;
+  max-height: 29px !important;
+  flex: 0 0 29px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  margin: 0 !important;
+  padding: 0 9px !important;
+  border: 1px solid transparent !important;
+  border-radius: 7px !important;
+  box-sizing: border-box !important;
+  font: 700 11px/1.2 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  text-align: left !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease !important;
+}
+html body[data-page="queueing"] .gender-menu.gender-menu-portal button.gender-menu-male {
+  color: #2b6cb0 !important;
+  background: #e8f3ff !important;
+  border-color: #bce0fd !important;
+}
+html body[data-page="queueing"] .gender-menu.gender-menu-portal button.gender-menu-female {
+  color: #b83275 !important;
+  background: #fff0f6 !important;
+  border-color: #f5c5dc !important;
+}
+html body[data-page="queueing"] .gender-menu.gender-menu-portal button.gender-menu-male:hover,
+html body[data-page="queueing"] .gender-menu.gender-menu-portal button.gender-menu-male.selected {
+  background: #dceeff !important;
+  border-color: #9dcef8 !important;
+}
+html body[data-page="queueing"] .gender-menu.gender-menu-portal button.gender-menu-female:hover,
+html body[data-page="queueing"] .gender-menu.gender-menu-portal button.gender-menu-female.selected {
+  background: #ffe5f0 !important;
+  border-color: #eda9ca !important;
+}
+html body[data-page="queueing"] .gender-menu.gender-menu-portal .gender-menu-icon {
+  display: inline-flex !important;
+  flex: 0 0 14px !important;
+  width: 14px !important;
+  height: 14px !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+html body[data-page="queueing"] .gender-menu.gender-menu-portal .gender-menu-icon .gender-symbol {
+  display: block !important;
+  width: 13px !important;
+  min-width: 13px !important;
+  height: 13px !important;
+  flex: 0 0 13px !important;
+}
+@media (max-width: 480px) {
+  html body[data-page="queueing"] .gender-menu.gender-menu-portal {
+    width: 132px !important;
+    min-width: 132px !important;
+  }
+  html body[data-page="queueing"] .gender-menu.gender-menu-portal button {
+    height: 28px !important;
+    min-height: 28px !important;
+    max-height: 28px !important;
+    flex-basis: 28px !important;
+    font-size: 10px !important;
+  }
+}
+
+
+/* Queue gender selector fix v2: restore click/touch on the gender control.
+   An older queue rule disabled pointer events on this exact button. */
+html body[data-page="queueing"] #queueMainArea .queue-modern-item .queue-gender-inline .gender-inline {
+  pointer-events: auto !important;
+  cursor: pointer !important;
+}
+
+
+/* V35 — compact gender selector, aligned to the right of the queue gender icon. */
+html body[data-page="queueing"] .gender-menu.gender-menu-portal {
+  width: 88px !important;
+  min-width: 88px !important;
+  max-width: 88px !important;
+  padding: 4px !important;
+  gap: 3px !important;
+  border: 1px solid #e1e7ec !important;
+  border-radius: 8px !important;
+  background: #fff !important;
+  box-shadow: 0 4px 12px rgba(31,48,61,.12) !important;
+  overflow: hidden !important;
+}
+html body[data-page="queueing"] .gender-menu.gender-menu-portal button {
+  height: 24px !important;
+  min-height: 24px !important;
+  max-height: 24px !important;
+  flex: 0 0 24px !important;
+  gap: 5px !important;
+  padding: 0 6px !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+}
+html body[data-page="queueing"] .gender-menu.gender-menu-portal button.gender-menu-male {
+  color: #2b6cb0 !important;
+  background: #f0f6fc !important;
+  border-color: #e0ebf7 !important;
+}
+html body[data-page="queueing"] .gender-menu.gender-menu-portal button.gender-menu-female {
+  color: #b83275 !important;
+  background: #fcf1f6 !important;
+  border-color: #f4e0e9 !important;
+}
+html body[data-page="queueing"] .gender-menu.gender-menu-portal button.gender-menu-male:hover,
+html body[data-page="queueing"] .gender-menu.gender-menu-portal button.gender-menu-male.selected {
+  background: #e5f0fb !important;
+  border-color: #cfe0f1 !important;
+}
+html body[data-page="queueing"] .gender-menu.gender-menu-portal button.gender-menu-female:hover,
+html body[data-page="queueing"] .gender-menu.gender-menu-portal button.gender-menu-female.selected {
+  background: #f9e7ef !important;
+  border-color: #eccbda !important;
+}
+html body[data-page="queueing"] .gender-menu.gender-menu-portal .gender-menu-icon {
+  flex: 0 0 12px !important;
+  width: 12px !important;
+  height: 12px !important;
+}
+html body[data-page="queueing"] .gender-menu.gender-menu-portal .gender-menu-icon .gender-symbol {
+  width: 12px !important;
+  min-width: 12px !important;
+  height: 12px !important;
+  flex: 0 0 12px !important;
+}
+
+
+/* V36 — enforce the truly narrow gender menu width, including its legacy ID selector.
+   The earlier 88px rule lost to #queueGenderPopup's older 140px min-width. */
+html body[data-page="queueing"] #queueGenderPopup.gender-menu.gender-menu-portal,
+html body[data-page="queueing"] .gender-menu.gender-menu-portal {
+  width: 72px !important;
+  min-width: 72px !important;
+  max-width: 72px !important;
+  padding: 3px !important;
+  gap: 2px !important;
+  box-sizing: border-box !important;
+}
+html body[data-page="queueing"] #queueGenderPopup.gender-menu.gender-menu-portal button,
+html body[data-page="queueing"] .gender-menu.gender-menu-portal button {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  flex: 0 0 22px !important;
+  gap: 3px !important;
+  padding: 0 4px !important;
+  font-size: 9px !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
+}
+html body[data-page="queueing"] #queueGenderPopup.gender-menu.gender-menu-portal .gender-menu-icon,
+html body[data-page="queueing"] .gender-menu.gender-menu-portal .gender-menu-icon {
+  flex: 0 0 11px !important;
+  width: 11px !important;
+  height: 11px !important;
+}
+html body[data-page="queueing"] #queueGenderPopup.gender-menu.gender-menu-portal .gender-menu-icon .gender-symbol,
+html body[data-page="queueing"] .gender-menu.gender-menu-portal .gender-menu-icon .gender-symbol {
+  width: 11px !important;
+  min-width: 11px !important;
+  height: 11px !important;
+  flex: 0 0 11px !important;
 }

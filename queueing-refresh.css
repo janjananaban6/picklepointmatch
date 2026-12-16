@@ -1848,3 +1848,309 @@ html body[data-page="queueing"] #queueDuprEditModal {
                 transform .34s cubic-bezier(.4, 0, .2, 1) !important;
   }
 }
+
+
+/* QUEUEING LIVE COURT SCORE CONTROL — reference-matched soft stepper UI.
+   Scoped to live score inputs on queueing.html; scoring/long-press behavior stays intact. */
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control {
+  --score-control-button-size: clamp(30px, 2.25vw, 34px);
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 2px !important;
+  width: clamp(104px, 11vw, 116px) !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  min-height: calc(var(--score-control-button-size) + 6px) !important;
+  padding: 3px !important;
+  border: 1px solid #edf0ed !important;
+  border-radius: 12px !important;
+  background: #fff !important;
+  box-shadow: 0 3px 9px rgba(30, 43, 34, .14), 0 1px 2px rgba(30, 43, 34, .06) !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control > button.score-long-press,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control > button.score-long-press:hover,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control > button.score-long-press:active,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control > button.score-long-press:focus,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control > button.score-long-press.is-long-pressing {
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  flex: 0 0 var(--score-control-button-size) !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: var(--score-control-button-size) !important;
+  min-width: var(--score-control-button-size) !important;
+  max-width: var(--score-control-button-size) !important;
+  height: var(--score-control-button-size) !important;
+  min-height: var(--score-control-button-size) !important;
+  max-height: var(--score-control-button-size) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 9px !important;
+  font-size: clamp(21px, 1.8vw, 24px) !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  text-align: center !important;
+  touch-action: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+  filter: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+  cursor: pointer !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control > button.score-minus,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control > button.score-minus:hover,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control > button.score-minus:active,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control > button.score-minus:focus {
+  background: #fbe9e9 !important;
+  color: #861f1f !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control > button.score-plus,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control > button.score-plus:hover,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control > button.score-plus:active,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control > button.score-plus:focus {
+  background: #e5f8e8 !important;
+  color: #17652e !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control > button.score-long-press:focus-visible {
+  outline: 2px solid #9dded8 !important;
+  outline-offset: 1px !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control > input.score-input {
+  box-sizing: border-box !important;
+  display: block !important;
+  flex: 1 1 auto !important;
+  width: auto !important;
+  min-width: 24px !important;
+  max-width: none !important;
+  height: var(--score-control-button-size) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #333638 !important;
+  font-size: clamp(18px, 1.7vw, 21px) !important;
+  font-weight: 650 !important;
+  line-height: 1 !important;
+  text-align: center !important;
+  font-variant-numeric: tabular-nums !important;
+  box-shadow: none !important;
+  outline: none !important;
+  appearance: textfield !important;
+  -webkit-appearance: none !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control > input.score-input:focus {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+/* Keep the compact stepper easy to use across tablet and phone widths. */
+@media (max-width: 760px) {
+  html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control {
+    --score-control-button-size: clamp(29px, 7.5vw, 32px);
+    width: clamp(100px, 31vw, 110px) !important;
+    gap: 2px !important;
+    padding: 2px !important;
+    border-radius: 11px !important;
+  }
+  html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control > button.score-long-press {
+    border-radius: 8px !important;
+    font-size: clamp(20px, 5.5vw, 23px) !important;
+  }
+  html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control > input.score-input {
+    min-width: 22px !important;
+    font-size: clamp(17px, 4.8vw, 19px) !important;
+  }
+}
+
+@media (max-width: 360px) {
+  html body[data-page="queueing"] #courtsList .court-card.court-live-card .score-control {
+    --score-control-button-size: 28px;
+    width: 96px !important;
+  }
+}
+
+/* The Announce action is a compact pill using the same pink-to-purple live Mix gradient. */
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .court-head.live-head .court-head-right > .court-announce-icon {
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 104px !important;
+  height: 25px !important;
+  min-height: 25px !important;
+  max-height: 25px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  margin: 0 !important;
+  padding: 0 8px !important;
+  border: 1px solid rgba(190,53,238,.72) !important;
+  border-radius: 99px !important;
+  background: linear-gradient(90deg, #f12c9b, #bd35ef) !important;
+  color: #fff !important;
+  font-size: 8px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  letter-spacing: .35px !important;
+  white-space: nowrap !important;
+  box-shadow: 0 1px 3px rgba(189,53,239,.16) !important;
+  cursor: pointer !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .court-head.live-head .court-head-right > .court-announce-icon .court-announce-svg {
+  display: block !important;
+  flex: 0 0 13px !important;
+  width: 13px !important;
+  min-width: 13px !important;
+  height: 13px !important;
+  min-height: 13px !important;
+  max-width: 13px !important;
+  max-height: 13px !important;
+  color: currentColor !important;
+  stroke: currentColor !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .court-head.live-head .court-head-right > .court-announce-icon .court-announce-label {
+  display: inline-block !important;
+  flex: 0 0 auto !important;
+  color: inherit !important;
+  font-size: 8px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  letter-spacing: .35px !important;
+  white-space: nowrap !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .court-head.live-head .court-head-right > .court-announce-icon.court-announce-icon:hover {
+  filter: brightness(1.07) !important;
+  border-color: rgba(189,53,239,.9) !important;
+  background: linear-gradient(90deg, #f12c9b, #bd35ef) !important;
+  color: #fff !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .court-head.live-head .court-head-right > .court-announce-icon.court-announce-icon:focus-visible {
+  outline: 2px solid rgba(189,53,239,.35) !important;
+  outline-offset: 2px !important;
+}
+
+/* Active-match player records mirror the second-line layout used on Ready courts. */
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .match-player-line .slot-court-record-line {
+  display: flex !important;
+  flex-flow: row nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 4px !important;
+  width: max-content !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  min-height: 16px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .match-player-line .slot-court-record-line > .court-dupr-badge {
+  position: static !important;
+  flex: 0 0 auto !important;
+  align-self: center !important;
+  width: max-content !important;
+  max-width: none !important;
+  margin: 0 !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .match-player-line .slot-court-record-line > .queue-record-badge {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  width: max-content !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 16px !important;
+  min-height: 16px !important;
+  max-height: 16px !important;
+  margin: 0 !important;
+  padding: 0 1px !important;
+  overflow: visible !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #15945f !important;
+  font-family: inherit !important;
+  font-size: 7px !important;
+  font-weight: 800 !important;
+  line-height: 16px !important;
+  letter-spacing: 0 !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+  pointer-events: none !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .match-player-line .slot-court-record-line .queue-record-count {
+  display: inline-flex !important;
+  align-items: center !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+  white-space: nowrap !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .match-player-line .slot-court-record-line .queue-record-icon {
+  display: block !important;
+  flex: 0 0 9px !important;
+  width: 9px !important;
+  min-width: 9px !important;
+  max-width: 9px !important;
+  height: 9px !important;
+  min-height: 9px !important;
+  max-height: 9px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+
+/* Picker player metadata: show the same DUPR ID and match record used by court slots. */
+html body[data-page="queueing"] .court-picker .picker-player .picker-info{
+  display:flex!important;flex-direction:column!important;align-items:flex-start!important;
+  justify-content:center!important;gap:2px!important;min-width:0!important;
+}
+html body[data-page="queueing"] .court-picker .picker-player .picker-meta{min-height:16px!important;}
+html body[data-page="queueing"] .court-picker .picker-player .picker-record-line{
+  display:flex!important;align-items:center!important;flex-wrap:wrap!important;
+  gap:4px!important;min-width:0!important;line-height:1!important;
+}
+html body[data-page="queueing"] .court-picker .picker-player .picker-record-line > .court-dupr-badge{
+  min-height:16px!important;height:16px!important;padding:0 6px!important;
+  font-family:inherit!important;font-size:7px!important;font-weight:850!important;
+  letter-spacing:0!important;line-height:14px!important;white-space:nowrap!important;
+  color:#245f9b!important;background:#e8f3ff!important;border-color:#b9d9f5!important;
+}
+html body[data-page="queueing"] .court-picker .picker-player .picker-record-line > .court-dupr-badge.is-unrated{
+  color:#7b8794!important;background:#f1f4f7!important;border-color:#dce3e9!important;
+}
+html body[data-page="queueing"] .court-picker .picker-player .picker-record-line > .queue-record-badge{
+  min-height:16px!important;height:16px!important;padding:0 5px!important;
+  gap:3px!important;font-family:inherit!important;font-size:7px!important;
+  font-weight:850!important;line-height:14px!important;white-space:nowrap!important;
+  color:#168052!important;
+}
+html body[data-page="queueing"] .court-picker .picker-player .picker-record-line .queue-record-count{
+  color:#168052!important;font-weight:900!important;
+}
+html body[data-page="queueing"] .court-picker .picker-player .picker-record-line .queue-record-winloss{
+  color:#26734f!important;font-weight:800!important;
+}
+html body[data-page="queueing"] .court-picker .picker-player .picker-record-line .queue-record-icon{width:9px!important;height:9px!important;}
+html body[data-page="queueing"] .court-picker .picker-player .picker-record-line .queue-record-count-full{display:inline!important;}
+html body[data-page="queueing"] .court-picker .picker-player .picker-record-line .queue-record-count-compact{display:none!important;}
+@media(max-width:767px){
+  html body[data-page="queueing"] .court-picker .picker-player .picker-record-line .queue-record-count-full{display:none!important;}
+  html body[data-page="queueing"] .court-picker .picker-player .picker-record-line .queue-record-count-compact{display:inline!important;}
+}
