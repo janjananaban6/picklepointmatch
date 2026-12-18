@@ -148,7 +148,7 @@ button { font-weight: 700; }
 #cloudRecordsModal .cloud-gender { font-weight: 700; }
 #cloudRecordsModal .cloud-player-ident .cloud-player-registered-on { font-weight: 400 !important; }
 #cloudRecordsModal .cloud-category-badge { font-weight: 800; }
-#cloudRecordsModal .cloud-checkin-btn,#cloudRecordsModal .cloud-delete-btn { font-weight: 700; }
+#cloudRecordsModal .cloud-checkin-btn { font-weight: 700; }
 #leftPlayersModal .cloud-avatar { font-weight: 800; }
 #leftPlayersModal .cloud-avatar-number { font-weight: 800; }
 #leftPlayersModal .cloud-gender { font-weight: 700; }

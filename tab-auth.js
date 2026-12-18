@@ -20,7 +20,9 @@
   // The server sends an HttpOnly, role-specific cookie after sign-in. Cookies
   // are automatically shared by same-origin pages in this browser profile.
   // A separate device/browser has no such cookie and is redirected to login.
-  fetch('/api/auth-status', {
+  // Expose the validated status promise so pages that also need organizer
+  // details can reuse this request instead of checking the same cookie twice.
+  window.PPM_TAB_AUTH_READY = fetch('/api/auth-status', {
     method: 'GET',
     cache: 'no-store',
     credentials: 'same-origin',
@@ -29,10 +31,14 @@
     const status = await response.json().catch(() => null);
     if (!response.ok || !status || status.authenticated !== true || status.role !== role) {
       returnToLogin();
-      return;
+      return null;
     }
     window.PPM_TAB_AUTH = {role, sessionType: 'http-only-cookie'};
     document.getElementById('ppm-tab-auth-curtain')?.remove();
     root.style.removeProperty('visibility');
-  }).catch(returnToLogin);
+    return status;
+  }).catch(() => {
+    returnToLogin();
+    return null;
+  });
 })();

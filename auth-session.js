@@ -37,8 +37,14 @@
     }
   }
 
-  window.PPM_AUTH_READY = fetch('/api/auth-status', {cache:'no-store',credentials:'same-origin',headers:{'X-PPM-Auth-Role':'organizer'}}).then(response => response.json()).then(status => {
-    if (!status.authenticated || status.role !== 'organizer') {
+  // Queueing already validates the same organizer cookie before the page
+  // becomes visible. Reuse that result; the Session page still checks directly.
+  const authStatusRequest = window.PPM_TAB_AUTH_READY && typeof window.PPM_TAB_AUTH_READY.then === 'function'
+    ? window.PPM_TAB_AUTH_READY
+    : fetch('/api/auth-status', {cache:'no-store',credentials:'same-origin',headers:{'X-PPM-Auth-Role':'organizer'}}).then(response => response.json());
+
+  window.PPM_AUTH_READY = Promise.resolve(authStatusRequest).then(status => {
+    if (!status || !status.authenticated || status.role !== 'organizer') {
       const cleanPath = window.location.pathname.replace(/\.html$/i, '').replace(/^\//, '');
       const next = encodeURIComponent(cleanPath + window.location.search);
       window.location.replace(`/?next=${next}`);

@@ -724,42 +724,6 @@ body{overflow-y:auto;}
 /* Expanded court player strip */
 /* Refined ready court layout */
 @media(max-width:760px) {.court-head{padding:10px!important;}}
-/* V19 — court expand empty-state modal + picker behavior */
-.no-players-court-box{
-  width:330px!important;
-  max-width:calc(100vw - 32px)!important;
-  padding:22px 20px 18px!important;
-  text-align:center!important;
-  border-radius:14px!important;
-}
-.no-players-icon{
-  width:42px!important;
-  height:42px!important;
-  margin:0 auto 10px!important;
-  display:flex!important;
-  align-items:center!important;
-  justify-content:center!important;
-  border-radius:12px!important;
-  background:#eef7f7!important;
-  font-size:20px!important;
-}
-.no-players-court-box h2{
-  margin:0 0 6px!important;
-  font-size:15px!important;
-  color:#263443!important;
-}
-.no-players-court-box .modal-note{
-  font-size:10px!important;
-  line-height:1.5!important;
-}
-.no-players-actions{
-  justify-content:center!important;
-  margin-top:14px!important;
-}
-.no-players-actions .blue{
-  min-width:88px!important;
-  text-align:center!important;
-}
 /* V20 — picker action state: CANCEL | AUTO-MATCH VARIETY | START MATCHMAKING */
 .ready-actions .auto-match-ready{
   min-width:0!important;
@@ -4305,11 +4269,8 @@ light-gray background. */
 #cloudRecordsModal .cloud-category-badge.skill-adv{background:#FFF0E1;color:#C05621;border:1px solid #FCD6B4;}
 #cloudRecordsModal .cloud-category-badge.skill-exp{background:#FDE8E8;color:#9B1C1C;border:1px solid #F8B4B4;}
 #cloudRecordsModal .cloud-player-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;max-width:none;}
-#cloudRecordsModal .cloud-checkin-btn,#cloudRecordsModal .cloud-delete-btn{min-height:29px;padding:7px 10px;border-radius:7px;font:700 10px/1 inherit;white-space:nowrap;cursor:pointer;}
+#cloudRecordsModal .cloud-checkin-btn{min-height:29px;padding:7px 10px;border-radius:7px;font:700 10px/1 inherit;white-space:nowrap;cursor:pointer;}
 #cloudRecordsModal .cloud-checkin-btn{border:1px solid #bce9df;background:#effbf7;color:#087f73;}
-#cloudRecordsModal .cloud-delete-btn{border:1px solid #f0c9cd;background:#fff5f5;color:#be3e4b;}
-#cloudRecordsModal .cloud-delete-warning{margin:8px 0 0 52px;font-size:10px;color:#ad3944;display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
-#cloudRecordsModal .cloud-delete-warning button{border:1px solid #e7c4c7;background:#fff5f5;color:#b23b46;border-radius:6px;padding:5px 8px;font-size:9px;cursor:pointer;}
 #cloudRecordsModal .cloud-empty{padding:25px;font-size:11px;}
 @media(max-width:620px) {#cloudRecordsModal .cloud-records-modal-box{width:95vw!important;}
 #cloudRecordsModal .cloud-search-summary{grid-template-columns:1fr;gap:7px;}
@@ -4317,7 +4278,7 @@ light-gray background. */
 #cloudRecordsModal .cloud-player-main{grid-template-columns:36px minmax(0,1fr);gap:8px;}
 #cloudRecordsModal .cloud-avatar{width:36px;height:36px;min-width:36px;flex-basis:36px;}
 #cloudRecordsModal .cloud-player-actions{grid-column:2;justify-content:flex-start;}
-#cloudRecordsModal .cloud-delete-warning{margin-left:44px;}}
+}
 /* Cloud modal typography correction: compact/minimal font sizing only. */
 #cloudRecordsModal .cloud-records-head h2{font-size:13px!important;line-height:1.2!important;}
 #cloudRecordsModal .cloud-search-wrap span{font-size:14px!important;}
@@ -4325,9 +4286,7 @@ light-gray background. */
 #cloudRecordsModal .cloud-player-ident>b{font-size:11px!important;line-height:1.2!important;}
 #cloudRecordsModal .cloud-player-ident small{font-size:10px!important;line-height:1.2!important;}
 #cloudRecordsModal .cloud-category-badge{font-size:9px!important;padding:2px 5px!important;line-height:1.1!important;}
-#cloudRecordsModal .cloud-checkin-btn,#cloudRecordsModal .cloud-delete-btn{font-size:9px!important;min-height:25px!important;padding:5px 7px!important;}
-#cloudRecordsModal .cloud-delete-warning{font-size:9px!important;}
-#cloudRecordsModal .cloud-delete-warning button{font-size:8px!important;}
+#cloudRecordsModal .cloud-checkin-btn{font-size:9px!important;min-height:25px!important;padding:5px 7px!important;}
 /* Registered Player Cloud modal: balanced desktop dimensions and responsive scrolling */
 #cloudRecordsModal .cloud-records-modal-box{
   width:min(660px,94vw)!important;
@@ -11407,14 +11366,6 @@ html body #cloudRecordsModal .cloud-checkin-btn:focus-visible:not(:disabled) {
   box-shadow: none !important;
   transform: none !important;
 }
-html body #cloudRecordsModal .cloud-delete-btn {
-  box-shadow: none !important;
-  transform: none !important;
-  transition: background-color .16s ease, border-color .16s ease, color .16s ease !important;
-}
-html body #cloudRecordsModal .cloud-delete-btn:hover:not(:disabled) {
-  transform: none !important;
-}
 html body #cloudRecordsModal .cloud-empty { color: #60777b !important; }
 html body #cloudRecordsModal button:hover,
 html body #cloudRecordsModal button:active,
@@ -14412,7 +14363,6 @@ html body #podiumExpandModal.modal:not(.hidden) > .modal-box.podium-expand-modal
 html body #courtPlayersModal.modal:not(.hidden) > .modal-box.court-players-modal-box,
 html body #endSessionModal.modal:not(.hidden) > .modal-box.end-session-modal-box,
 html body #liveViewQrModal.modal:not(.hidden) > .modal-box.live-view-qr-modal-box,
-html body #noPlayersCourtModal.modal:not(.hidden) > .modal-box.no-players-court-box,
 html body #courtModal.modal:not(.hidden) > .modal-box,
 html body #importModal.modal:not(.hidden) > .modal-box {
   padding-top: 16px !important;
@@ -20429,18 +20379,6 @@ html body #cloudRecordsModal .cloud-player-actions .cloud-checkin-btn:disabled {
   color: #2d7a38 !important;
   cursor: default !important;
 }
-html body #cloudRecordsModal .cloud-player-actions .cloud-delete-btn {
-  border: 1px solid #f0c5c9 !important;
-  background: #fff5f5 !important;
-  color: #bd3446 !important;
-}
-html body #cloudRecordsModal .cloud-player-actions .cloud-delete-btn:hover:not(:disabled),
-html body #cloudRecordsModal .cloud-player-actions .cloud-delete-btn:focus-visible:not(:disabled) {
-  border-color: #e99aa4 !important;
-  background: #ffe9eb !important;
-  transform: none !important;
-  translate: none !important;
-}
 html body #cloudRecordsModal .cloud-player-actions .cloud-icon-action:disabled {
   transform: none !important;
   cursor: not-allowed !important;
@@ -20510,24 +20448,6 @@ html body #cloudRecordsModal .cloud-player-actions .cloud-checkin-btn:disabled:a
   border-color: #b4ddab !important;
   background: #eef9e9 !important;
   color: #2d7a38 !important;
-  box-shadow: none !important;
-  outline: none !important;
-  transform: none !important;
-  translate: none !important;
-  transition: none !important;
-  cursor: not-allowed !important;
-}
-html body #cloudRecordsModal .cloud-player-actions .cloud-delete-btn:disabled,
-html body #cloudRecordsModal .cloud-player-actions .cloud-delete-btn:disabled:hover,
-html body #cloudRecordsModal .cloud-player-actions .cloud-delete-btn:disabled:focus,
-html body #cloudRecordsModal .cloud-player-actions .cloud-delete-btn:disabled:focus-visible,
-html body #cloudRecordsModal .cloud-player-actions .cloud-delete-btn:disabled:active {
-  opacity: .58 !important;
-  filter: none !important;
-  -webkit-filter: none !important;
-  border-color: #f0c5c9 !important;
-  background: #fff5f5 !important;
-  color: #bd3446 !important;
   box-shadow: none !important;
   outline: none !important;
   transform: none !important;
@@ -22667,4 +22587,39 @@ html body[data-page="queueing"] .gender-menu.gender-menu-portal .gender-menu-ico
   min-width: 11px !important;
   height: 11px !important;
   flex: 0 0 11px !important;
+}
+
+/* Queueing-only finishing touches: history visibility, round remove controls, and matching ready dots. */
+html body[data-page="queueing"] #historyView #historySearchWrap[hidden] {
+  display: none !important;
+}
+html body[data-page="queueing"] .team-player.tap-slot .slot-remove {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 22px !important;
+  min-width: 22px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  flex: 0 0 22px !important;
+  padding: 0 !important;
+  border-radius: 99px !important;
+  font-size: 12px !important;
+  line-height: 1 !important;
+}
+html body[data-page="queueing"] #queueMainArea .queue-modern-item .queue-row-actions .player-x {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 99px !important;
+  font-size: 13px !important;
+  line-height: 1 !important;
+}
+html body[data-page="queueing"] .ready-match-sheet .ready-team-heading::before {
+  width: 5px !important;
+  min-width: 5px !important;
+  height: 5px !important;
+  min-height: 5px !important;
+  flex: 0 0 5px !important;
+  border-radius: 50% !important;
 }
