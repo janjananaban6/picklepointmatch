@@ -3869,4 +3869,72 @@ html body[data-page="queueing"] #registrationQrModal #registrationQrOpenPageBtn:
 }
 </style>
 
+
+<style id="queueing-ipad-landscape-live-view-modal-fix-20261222-v1">
+/* iPad/tablet landscape: keep Share Live View centered and use the available
+   horizontal space instead of making the QR card a tall, phone-style column.
+   This is intentionally scoped to Share Live View; Register Players and
+   portrait/phone layouts retain their existing appearance. */
+@media screen and (orientation: landscape) and (min-width: 560px) and (min-height: 600px) {
+  html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden) {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: max(20px, env(safe-area-inset-top))
+             max(20px, env(safe-area-inset-right))
+             max(20px, env(safe-area-inset-bottom))
+             max(20px, env(safe-area-inset-left)) !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+
+  html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden) > .live-view-qr-modal-box {
+    display: flex !important;
+    flex-direction: column !important;
+    width: min(760px, calc(100vw - 48px)) !important;
+    max-width: 760px !important;
+    max-height: min(520px, calc(100dvh - 48px)) !important;
+    margin: auto !important;
+    padding: 22px 28px 24px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    box-sizing: border-box !important;
+  }
+
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading {
+    margin: 0 0 16px !important;
+    padding: 0 24px !important;
+  }
+
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-content {
+    display: grid !important;
+    grid-template-columns: minmax(170px, 248px) minmax(0, 1fr) !important;
+    align-items: center !important;
+    gap: clamp(18px, 3vw, 28px) !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap {
+    width: min(100%, 248px) !important;
+    margin: 0 auto !important;
+    padding: 12px !important;
+  }
+
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-details {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-manual-divider {
+    margin: 0 0 13px !important;
+  }
+
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions {
+    margin-top: 12px !important;
+  }
+}
+</style>
+
 </html>
