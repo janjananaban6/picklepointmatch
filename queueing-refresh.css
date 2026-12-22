@@ -2497,76 +2497,53 @@ html body[data-page="queueing"] #rankingView #podiumList .podium-player .queue-c
   background: #ffecef !important; border-color: #f2c8cd !important; color: #c43d4b !important;
 }
 
-/* Thin animated rank-colored edge on the three Open Play Podium cards.
-   Uses the same rotating conic-gradient border treatment as Live Page Match History.
-   The previous full-card background shimmer has been removed. */
-@property --ppm-queueing-podium-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
+/* Open Play Podium — use the same soft fade-and-glow edge animation as
+   Playing courts. Each podium position keeps its own medal-inspired color.
+   This affects only the Top 1, Top 2, and Top 3 podium card edges. */
 html body[data-page="queueing"] #rankingView #podiumList .podium-card.podium-1 {
-  --ppm-queueing-podium-glow: #d6a329;
-  --ppm-queueing-podium-glow-bright: #fff0a2;
+  --ppm-podium-edge-base: #f1d66b;
+  --ppm-podium-edge-bright: #d6a329;
+  --ppm-podium-glow-soft: rgba(214, 163, 41, .18);
+  --ppm-podium-glow-strong: rgba(214, 163, 41, .28);
 }
 html body[data-page="queueing"] #rankingView #podiumList .podium-card.podium-2 {
-  --ppm-queueing-podium-glow: #9eafbd;
-  --ppm-queueing-podium-glow-bright: #f4fbff;
+  --ppm-podium-edge-base: #dce7f1;
+  --ppm-podium-edge-bright: #9eafbd;
+  --ppm-podium-glow-soft: rgba(158, 175, 189, .18);
+  --ppm-podium-glow-strong: rgba(158, 175, 189, .28);
 }
 html body[data-page="queueing"] #rankingView #podiumList .podium-card.podium-3 {
-  --ppm-queueing-podium-glow: #c47b43;
-  --ppm-queueing-podium-glow-bright: #ffdbb4;
+  --ppm-podium-edge-base: #ffd5a8;
+  --ppm-podium-edge-bright: #c47b43;
+  --ppm-podium-glow-soft: rgba(196, 123, 67, .18);
+  --ppm-podium-glow-strong: rgba(196, 123, 67, .28);
 }
 html body[data-page="queueing"] #rankingView #podiumList .podium-card.podium-1,
 html body[data-page="queueing"] #rankingView #podiumList .podium-card.podium-2,
 html body[data-page="queueing"] #rankingView #podiumList .podium-card.podium-3 {
-  position: relative !important;
-  isolation: isolate !important;
+  animation: ppm-queueing-podium-edge-fade-glow 3.2s ease-in-out infinite !important;
+  will-change: border-color, box-shadow !important;
 }
+/* Remove the former rotating conic-gradient pseudo-border; the card's own
+   border now fades and glows just like the Playing court edge. */
 html body[data-page="queueing"] #rankingView #podiumList .podium-card.podium-1::after,
 html body[data-page="queueing"] #rankingView #podiumList .podium-card.podium-2::after,
-html body[data-page="queueing"] #rankingView #podiumList .podium-card.podium-3::after {
-  content: "" !important;
-  position: absolute !important;
-  inset: 0 !important;
-  z-index: 0 !important;
-  box-sizing: border-box !important;
-  padding: 0.5px !important;
-  border-radius: inherit !important;
-  pointer-events: none !important;
-  opacity: .96 !important;
-  background: conic-gradient(
-    from var(--ppm-queueing-podium-angle),
-    transparent 0deg 258deg,
-    var(--ppm-queueing-podium-glow) 292deg,
-    var(--ppm-queueing-podium-glow-bright) 320deg,
-    var(--ppm-queueing-podium-glow) 344deg,
-    transparent 360deg
-  ) !important;
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0) !important;
-  -webkit-mask-composite: xor !important;
-  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0) !important;
-  mask-composite: exclude !important;
-  filter: drop-shadow(0 0 1px var(--ppm-queueing-podium-glow)) !important;
-  animation: ppm-queueing-podium-border-glow 3s linear infinite !important;
-  will-change: --ppm-queueing-podium-angle !important;
+html body[data-page="queueing"] #podiumList .podium-card.podium-3::after {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
 }
-html body[data-page="queueing"] #rankingView #podiumList .podium-card.podium-1 > *,
-html body[data-page="queueing"] #rankingView #podiumList .podium-card.podium-2 > *,
-html body[data-page="queueing"] #rankingView #podiumList .podium-card.podium-3 > * {
-  position: relative !important;
-  z-index: 1 !important;
-}
-@keyframes ppm-queueing-podium-border-glow {
-  to { --ppm-queueing-podium-angle: 1turn; }
-}
-/* Keep this explicitly requested podium edge animation active on devices that
-   request reduced motion; no other queueing-page animations are changed. */
-@media (prefers-reduced-motion: reduce) {
-  html body[data-page="queueing"] #rankingView #podiumList .podium-card.podium-1::after,
-  html body[data-page="queueing"] #rankingView #podiumList .podium-card.podium-2::after,
-  html body[data-page="queueing"] #rankingView #podiumList .podium-card.podium-3::after {
-    animation: ppm-queueing-podium-border-glow 3s linear infinite !important;
+@keyframes ppm-queueing-podium-edge-fade-glow {
+  0%, 100% {
+    border-color: var(--ppm-podium-edge-base);
+    box-shadow: 0 2px 8px rgba(28, 47, 66, .035),
+                0 0 0 0 rgba(0, 0, 0, 0);
+  }
+  50% {
+    border-color: var(--ppm-podium-edge-bright);
+    box-shadow: 0 2px 8px rgba(28, 47, 66, .035),
+                0 0 0 1px var(--ppm-podium-glow-soft),
+                0 0 14px 3px var(--ppm-podium-glow-strong);
   }
 }
 
@@ -2621,3 +2598,283 @@ html body[data-page="queueing"] #rankingView #podiumList .podium-player > b .que
     animation: ppm-queueing-podium-player-name-shimmer 7s ease-in-out infinite !important;
   }
 }
+
+/* Ready match sheet: filled player slots use a solid border; only empty slots stay dashed.
+   This rule is device-independent and applies to desktop, tablet, and touch screens. */
+html body[data-page="queueing"] #courtsList .ready-match-sheet .ready-team-players > .team-player.tap-slot.filled-slot {
+  border-width: 1px !important;
+  border-style: solid !important;
+}
+
+
+/* Court picker category filters — consistent hover/press feedback for every category.
+   Active filters keep their selected color; inactive filters highlight using their
+   own category palette. The same feedback is available on touch devices via :active. */
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter {
+  transition: background-color .14s ease, border-color .14s ease, color .14s ease !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter:not(.active):not([data-filter-value="BEG"]):not([data-filter-value="NOV"]):not([data-filter-value="INT"]):not([data-filter-value="ADV"]):not([data-filter-value="EXP"]):hover,
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter:not(.active):not([data-filter-value="BEG"]):not([data-filter-value="NOV"]):not([data-filter-value="INT"]):not([data-filter-value="ADV"]):not([data-filter-value="EXP"]):focus-visible,
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter:not(.active):not([data-filter-value="BEG"]):not([data-filter-value="NOV"]):not([data-filter-value="INT"]):not([data-filter-value="ADV"]):not([data-filter-value="EXP"]):active {
+  background: #eef4f8 !important;
+  border-color: #c8d5df !important;
+  color: #334155 !important;
+}
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter.skill-beg:not(.active):hover,
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter.skill-beg:not(.active):focus-visible,
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter.skill-beg:not(.active):active {
+  background: #e5f1ff !important; border-color: #a9ccef !important; color: #21679f !important;
+}
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter.skill-nov:not(.active):hover,
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter.skill-nov:not(.active):focus-visible,
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter.skill-nov:not(.active):active {
+  background: #e2f6ed !important; border-color: #a8ddca !important; color: #126b50 !important;
+}
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter.skill-int:not(.active):hover,
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter.skill-int:not(.active):focus-visible,
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter.skill-int:not(.active):active {
+  background: #fff0cc !important; border-color: #e7ca84 !important; color: #895a00 !important;
+}
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter.skill-adv:not(.active):hover,
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter.skill-adv:not(.active):focus-visible,
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter.skill-adv:not(.active):active {
+  background: #ffe5cf !important; border-color: #f7c29a !important; color: #a84b1d !important;
+}
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter.skill-exp:not(.active):hover,
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter.skill-exp:not(.active):focus-visible,
+html body[data-page="queueing"] .court-picker .picker-filter-row.category-filters .picker-filter.skill-exp:not(.active):active {
+  background: #ffe5e8 !important; border-color: #e9aab2 !important; color: #a52e3a !important;
+}
+
+/* PLAYING COURT BORDER — fade-and-glow animation on the OUTER EDGE of
+   .court-box.live-box only. Ready/empty courts and inner court content stay unchanged.
+   Applies equally to desktop, tablet, and touch devices. */
+html body[data-page="queueing"] #courtsList .court-card.court-live-card > .court-box.live-box {
+  animation: ppm-playing-court-box-edge-fade-glow 3.2s ease-in-out infinite !important;
+  will-change: border-color, box-shadow;
+}
+@keyframes ppm-playing-court-box-edge-fade-glow {
+  0%, 100% {
+    border-color: #8ce0d5;
+    box-shadow: 0 2px 8px rgba(31, 52, 72, .06), 0 0 0 0 rgba(38, 190, 164, 0);
+  }
+  50% {
+    border-color: #42c9b2;
+    box-shadow: 0 2px 8px rgba(31, 52, 72, .06), 0 0 0 1px rgba(38, 190, 164, .18), 0 0 14px 3px rgba(38, 190, 164, .28);
+  }
+}
+
+/* Queueing page — live-court elapsed timer badges on desktop, tablet, and mobile. */
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  min-width: 52px !important;
+  padding: 4px 9px !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 99px !important;
+  background: #f3f4f6 !important;
+  color: #6b7280 !important;
+  box-shadow: none !important;
+  outline: none !important;
+  animation: none !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+  line-height: 1.15 !important;
+  white-space: nowrap !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer.timer-normal {
+  border-color: #e5e7eb !important;
+  background: #f3f4f6 !important;
+  color: #6b7280 !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer.timer-yellow,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer.timer-amber {
+  border-color: #f6dfad !important;
+  background: #fff7e6 !important;
+  color: #a16207 !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer.timer-red {
+  border-color: #fecdd3 !important;
+  background: #fff1f2 !important;
+  color: #b42332 !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer::before {
+  flex: 0 0 6px !important;
+  width: 6px !important;
+  height: 6px !important;
+  min-width: 6px !important;
+  min-height: 6px !important;
+  margin-right: 5px !important;
+  border-radius: 50% !important;
+  box-shadow: none !important;
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer.timer-normal::before {
+  background: #9ca3af !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer.timer-yellow::before,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer.timer-amber::before {
+  background: #d97706 !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer.timer-red::before {
+  background: #ef4444 !important;
+}
+
+/* Queueing page — align every court indicator dot to one shared 6px size.
+   Covers the live timer (normal/amber/red), Playing/Ready/Up Next, and Team 1/2.
+   Dot colors and all surrounding badge/card styling remain unchanged. */
+html body[data-page="queueing"] #courtsList .court-card .court-head-right > .status {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+}
+html body[data-page="queueing"] #courtsList .court-card .court-head-right > .status .status-dot,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer.timer-normal::before,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer.timer-yellow::before,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer.timer-amber::before,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer.timer-red::before,
+html body[data-page="queueing"] #courtsList .ready-match-sheet .ready-team-heading::before {
+  box-sizing: border-box !important;
+  display: inline-block !important;
+  width: 6px !important;
+  height: 6px !important;
+  min-width: 6px !important;
+  min-height: 6px !important;
+  max-width: 6px !important;
+  max-height: 6px !important;
+  flex: 0 0 6px !important;
+  border-radius: 50% !important;
+  align-self: center !important;
+  vertical-align: middle !important;
+  padding: 0 !important;
+  transform: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer.timer-normal::before,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer.timer-yellow::before,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer.timer-amber::before,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer.timer-red::before {
+  content: "" !important;
+  line-height: 0 !important;
+  margin: 0 5px 0 0 !important;
+  animation: none !important;
+  opacity: 1 !important;
+}
+html body[data-page="queueing"] #courtsList .ready-match-sheet .ready-team-heading::before {
+  line-height: 0 !important;
+  margin: 0 !important;
+}
+
+
+/* Court 1-safe fallback: normalize every Queueing live-timer dot, even if its
+   card uses a different wrapper. Preserve each timer state's existing dot color.
+   This is queueing-page-only and applies across desktop, tablet, and mobile. */
+html body[data-page="queueing"] #courtsList .live-timer {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  vertical-align: middle !important;
+  border: 0 !important;
+  border-width: 0 !important;
+  border-style: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+html body[data-page="queueing"] #courtsList .live-timer::before {
+  content: "" !important;
+  position: static !important;
+  inset: auto !important;
+  box-sizing: border-box !important;
+  display: inline-block !important;
+  width: 6px !important;
+  height: 6px !important;
+  min-width: 6px !important;
+  min-height: 6px !important;
+  max-width: 6px !important;
+  max-height: 6px !important;
+  flex: 0 0 6px !important;
+  align-self: center !important;
+  margin: 0 5px 0 0 !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  vertical-align: middle !important;
+  line-height: 0 !important;
+  transform: none !important;
+  opacity: 1 !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+html body[data-page="queueing"] #courtsList .live-timer.timer-normal::before {
+  background: #9ca3af !important;
+}
+html body[data-page="queueing"] #courtsList .live-timer.timer-yellow::before,
+html body[data-page="queueing"] #courtsList .live-timer.timer-amber::before {
+  background: #d97706 !important;
+}
+html body[data-page="queueing"] #courtsList .live-timer.timer-red::before {
+  background: #ef4444 !important;
+}
+
+
+/* Final queueing live-timer badge edge removal.
+   Keep the pill badge and its light state backgrounds; remove only the outline edge.
+   Use the full court-card selector specificity so earlier timer border declarations
+   cannot reintroduce a line. Covers direct and nested timer wrappers on all devices. */
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer:hover,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer:focus,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer:focus-visible,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta > .live-timer:active,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta .live-timer,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta .live-timer:hover,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta .live-timer:focus,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta .live-timer:focus-visible,
+html body[data-page="queueing"] #courtsList .court-card.court-live-card .live-meta .live-timer:active,
+html body[data-page="queueing"] #courtsList .court-card .live-timer,
+html body[data-page="queueing"] #courtsList .court-card .live-timer:hover,
+html body[data-page="queueing"] #courtsList .court-card .live-timer:focus,
+html body[data-page="queueing"] #courtsList .court-card .live-timer:focus-visible,
+html body[data-page="queueing"] #courtsList .court-card .live-timer:active,
+html body[data-page="queueing"] #courtsList .live-timer {
+  border: 0 none transparent !important;
+  border-width: 0 !important;
+  border-style: none !important;
+  border-color: transparent !important;
+  outline: 0 none transparent !important;
+  box-shadow: none !important;
+}
+
+/* Queueing leaderboard win-rate progress colors — shared across desktop, tablet, and mobile. */
+html body[data-page="queueing"] .ranking-progress .progress-track > span.ranking-progress-fill--normal,
+html body[data-page="queueing"] #podiumExpandModal .expanded-ranking-secondary .ranking-progress .progress-track > span.ranking-progress-fill--normal {
+  background: #10b8a9 !important;
+}
+html body[data-page="queueing"] .ranking-progress .progress-track > span.ranking-progress-fill--red,
+html body[data-page="queueing"] #podiumExpandModal .expanded-ranking-secondary .ranking-progress .progress-track > span.ranking-progress-fill--red {
+  background: #dc4444 !important;
+}
+html body[data-page="queueing"] .ranking-progress .progress-track > span.ranking-progress-fill--amber,
+html body[data-page="queueing"] #podiumExpandModal .expanded-ranking-secondary .ranking-progress .progress-track > span.ranking-progress-fill--amber {
+  background: #f59e0b !important;
+}
+html body[data-page="queueing"] .ranking-progress .progress-track > span.ranking-progress-fill--yellow,
+html body[data-page="queueing"] #podiumExpandModal .expanded-ranking-secondary .ranking-progress .progress-track > span.ranking-progress-fill--yellow {
+  background: #eab308 !important;
+}
+html body[data-page="queueing"] .ranking-progress .progress-track > span.ranking-progress-fill--light-green,
+html body[data-page="queueing"] #podiumExpandModal .expanded-ranking-secondary .ranking-progress .progress-track > span.ranking-progress-fill--light-green {
+  background: #8bcf70 !important;
+}
+html body[data-page="queueing"] .ranking-progress .progress-track > span.ranking-progress-fill--green,
+html body[data-page="queueing"] #podiumExpandModal .expanded-ranking-secondary .ranking-progress .progress-track > span.ranking-progress-fill--green {
+  background: #22a06b !important;
+}
+

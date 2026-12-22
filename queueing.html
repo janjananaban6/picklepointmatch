@@ -51,7 +51,7 @@
   <link rel="stylesheet" href="/style.css?v=queueing-locked-partner-court-badges-20261218-v1">
   <link rel="stylesheet" href="/searchbar-device-fix.css?v=searchbar-device-fix-20261022-1&mzoom=20261024-1&history-search-parity=20261104-2-clean">
   <link rel="stylesheet" href="/network-skeleton.css?v=network-skeleton-20261024-1">
-  <link rel="stylesheet" href="/queueing-refresh.css?v=queueing-podium-name-readable-shimmer-20261218-v3">
+  <link rel="stylesheet" href="/queueing-refresh.css?v=queueing-ranking-progress-colors-20261221-v1">
   <script src="/network-skeleton.js?v=network-skeleton-20261026-3"></script>
   <style>
     html.queueing-settings-shortcut body[data-page="queueing"] { overflow: hidden !important; }
@@ -1308,6 +1308,528 @@ html body[data-page="queueing"] .playing-badge::after {
 }
 </style>
   <link rel="stylesheet" href="/queueing-premium-fonts.css?v=queueing-premium-fonts-20261216-v1">
+
+<style id="queueing-premium-qr-modals-20261222-v1">
+/* Queueing only — premium, minimal QR experience shared by Share and Register.
+   All QR generation, session checks and button handlers remain in script.js. */
+html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden),
+html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 1250 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: clamp(12px, 3vw, 34px) !important;
+  box-sizing: border-box !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  isolation: isolate !important;
+  background:
+    radial-gradient(circle at 26% 3%, rgba(255, 231, 183, .82) 0, rgba(255, 231, 183, .50) 7%, transparent 15%),
+    radial-gradient(circle at 69% 24%, rgba(231, 179, 239, .74) 0, rgba(231, 179, 239, .36) 17%, transparent 28%),
+    radial-gradient(circle at 22% 77%, rgba(121, 239, 239, .76) 0, rgba(121, 239, 239, .34) 17%, transparent 29%),
+    radial-gradient(circle at 75% 94%, rgba(239, 192, 242, .68) 0, rgba(239, 192, 242, .28) 8%, transparent 17%),
+    linear-gradient(135deg, #c9d8e8 0%, #bbcede 52%, #d2deeb 100%) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden) > .live-view-qr-modal-box,
+html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) > .live-view-qr-modal-box {
+  position: relative !important;
+  z-index: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  width: min(492px, calc(100vw - 28px)) !important;
+  max-width: 492px !important;
+  max-height: calc(100dvh - 32px) !important;
+  margin: auto !important;
+  padding: 29px clamp(20px, 4vw, 34px) 22px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  box-sizing: border-box !important;
+  border: 1px solid rgba(255, 255, 255, .72) !important;
+  border-radius: 24px !important;
+  background: linear-gradient(145deg, rgba(245, 249, 252, .76) 0%, rgba(225, 235, 245, .63) 100%) !important;
+  box-shadow: 0 26px 74px rgba(43, 68, 94, .20), inset 0 1px 0 rgba(255,255,255,.58) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(125%) !important;
+  backdrop-filter: blur(24px) saturate(125%) !important;
+  overscroll-behavior: contain !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading {
+  position: relative !important;
+  display: block !important;
+  margin: 0 0 19px !important;
+  padding: 0 30px !important;
+  text-align: center !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading > div,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading > div {
+  min-width: 0 !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading h2,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading h2 {
+  display: block !important;
+  margin: 0 0 7px !important;
+  color: #152a3a !important;
+  font-size: clamp(21px, 4vw, 25px) !important;
+  font-weight: 750 !important;
+  line-height: 1.2 !important;
+  letter-spacing: -.045em !important;
+  text-align: center !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading h2 .qr-title-icon,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading h2 .qr-title-icon {
+  display: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading p,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading p {
+  max-width: 340px !important;
+  margin: 0 auto !important;
+  color: #536678 !important;
+  font-size: 12px !important;
+  font-weight: 450 !important;
+  line-height: 1.55 !important;
+  text-align: center !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-close,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-close {
+  position: absolute !important;
+  top: -9px !important;
+  right: -13px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  border: 1px solid rgba(255,255,255,.74) !important;
+  border-radius: 50% !important;
+  background: rgba(255,255,255,.44) !important;
+  color: #627181 !important;
+  box-shadow: 0 2px 8px rgba(50,72,94,.06) !important;
+  cursor: pointer !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-content,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-content {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 0 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: min(100%, 278px) !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  aspect-ratio: 1 / 1 !important;
+  margin: 0 auto 17px !important;
+  padding: 15px !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  border: 1px solid rgba(255,255,255,.92) !important;
+  border-radius: 19px !important;
+  background: rgba(255,255,255,.90) !important;
+  box-shadow: 0 9px 26px rgba(65, 91, 118, .11), inset 0 1px 0 #fff !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap > img:not(.live-view-qr-center-logo),
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap > img:not(.live-view-qr-center-logo) {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  aspect-ratio: 1 / 1 !important;
+  object-fit: contain !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap .live-view-qr-center-logo,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap .live-view-qr-center-logo {
+  width: 42px !important;
+  height: 42px !important;
+  padding: 4px !important;
+  border: 2px solid #fff !important;
+  border-radius: 11px !important;
+  background: #fff !important;
+  box-shadow: 0 2px 8px rgba(22,44,66,.14) !important;
+  object-fit: contain !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-details,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-details {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-details > strong,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-details > strong {
+  display: block !important;
+  margin: 0 0 4px !important;
+  color: #25475c !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  line-height: 1.3 !important;
+  text-align: center !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-details > p,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-details > p {
+  max-width: 370px !important;
+  margin: 0 auto 2px !important;
+  color: #5c7080 !important;
+  font-size: 11px !important;
+  font-weight: 450 !important;
+  line-height: 1.5 !important;
+  text-align: center !important;
+  overflow-wrap: anywhere !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-manual-divider,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-manual-divider {
+  display: flex !important;
+  align-items: center !important;
+  gap: 11px !important;
+  width: 100% !important;
+  margin: 16px 0 12px !important;
+  color: #5c7080 !important;
+  font-size: 11px !important;
+  font-weight: 550 !important;
+  line-height: 1.2 !important;
+  text-align: center !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-manual-divider::before,
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-manual-divider::after,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-manual-divider::before,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-manual-divider::after {
+  content: "" !important;
+  flex: 1 1 auto !important;
+  height: 1px !important;
+  background: rgba(104, 128, 148, .25) !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-details label,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-details label {
+  display: block !important;
+  margin: 0 0 6px !important;
+  color: #536c7d !important;
+  font-size: 9px !important;
+  font-weight: 850 !important;
+  letter-spacing: .10em !important;
+  line-height: 1.2 !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-link-row,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-link-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-link-row input,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-link-row input {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 44px !important;
+  margin: 0 !important;
+  padding: 0 13px !important;
+  box-sizing: border-box !important;
+  border: 1px solid rgba(170, 190, 207, .72) !important;
+  border-radius: 11px !important;
+  outline: none !important;
+  background: rgba(255,255,255,.92) !important;
+  color: #263c4f !important;
+  box-shadow: inset 0 1px 2px rgba(30,54,75,.035) !important;
+  font-size: 11px !important;
+  line-height: 1 !important;
+  text-overflow: ellipsis !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-link-row input:focus,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-link-row input:focus {
+  border-color: rgba(48, 94, 230, .55) !important;
+  box-shadow: 0 0 0 3px rgba(48, 94, 230, .10) !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  min-width: 83px !important;
+  height: 44px !important;
+  margin: 0 !important;
+  padding: 0 13px !important;
+  border: 1px solid rgba(34, 83, 231, .95) !important;
+  border-radius: 11px !important;
+  background: linear-gradient(180deg, #3265f5 0%, #214ee3 100%) !important;
+  color: #fff !important;
+  box-shadow: 0 4px 10px rgba(41, 83, 226, .16) !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  cursor: pointer !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn svg,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn svg {
+  display: block !important;
+  width: 15px !important;
+  height: 15px !important;
+  flex: 0 0 15px !important;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 1.8 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-actions {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  width: 100% !important;
+  margin: 13px 0 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions > #liveRankingAdminToggle,
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions > #liveMatchesAdminToggle {
+  grid-row: 1 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 36px !important;
+  height: 36px !important;
+  border: 1px solid rgba(168, 190, 205, .62) !important;
+  border-radius: 10px !important;
+  background: rgba(255,255,255,.42) !important;
+  color: #3d596b !important;
+  box-shadow: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions > #liveRankingAdminToggle { grid-column: 1 !important; }
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions > #liveMatchesAdminToggle { grid-column: 2 !important; }
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions > #liveViewQrOpenPageBtn,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-actions > #registrationQrOpenPageBtn {
+  grid-column: 1 / -1 !important;
+  grid-row: 2 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 46px !important;
+  height: 46px !important;
+  margin: 0 !important;
+  padding: 0 16px !important;
+  border: 1px solid #244fe0 !important;
+  border-radius: 11px !important;
+  background: linear-gradient(180deg, #3265f5 0%, #214ee3 100%) !important;
+  color: #fff !important;
+  box-shadow: 0 5px 14px rgba(41, 83, 226, .18) !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  letter-spacing: .01em !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions > #liveViewQrOpenPageBtn:hover,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-actions > #registrationQrOpenPageBtn:hover,
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn:hover,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn:hover {
+  filter: brightness(1.04) !important;
+  box-shadow: 0 6px 16px rgba(41, 83, 226, .22) !important;
+  transform: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions button:disabled,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-actions button:disabled,
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn:disabled,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn:disabled {
+  opacity: .48 !important;
+  cursor: not-allowed !important;
+  filter: grayscale(.12) !important;
+  box-shadow: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-footer,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-footer {
+  margin: 15px 0 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  color: #617687 !important;
+  font-size: 10px !important;
+  font-weight: 450 !important;
+  line-height: 1.5 !important;
+  text-align: center !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-footer strong,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-footer strong {
+  color: #435c70 !important;
+  font-weight: 750 !important;
+}
+@media (max-width: 560px) {
+  html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden),
+  html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) {
+    padding: 10px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden) > .live-view-qr-modal-box,
+  html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) > .live-view-qr-modal-box {
+    width: min(100%, 460px) !important;
+    max-height: calc(100dvh - 20px) !important;
+    padding: 23px 18px 18px !important;
+    border-radius: 20px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading {
+    margin-bottom: 15px !important;
+    padding: 0 26px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap {
+    width: min(100%, 232px) !important;
+    margin-bottom: 14px !important;
+    padding: 12px !important;
+    border-radius: 16px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-details > p,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-details > p {
+    font-size: 10px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-manual-divider,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-manual-divider {
+    margin: 13px 0 10px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-footer,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-footer {
+    margin-top: 12px !important;
+    font-size: 9px !important;
+  }
+}
+@media (max-width: 360px) {
+  html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden) > .live-view-qr-modal-box,
+  html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) > .live-view-qr-modal-box {
+    padding: 20px 14px 15px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn {
+    min-width: 72px !important;
+    padding: 0 9px !important;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap {
+    width: min(100%, 178px) !important;
+    margin-bottom: 10px !important;
+    padding: 9px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden) > .live-view-qr-modal-box,
+  html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) > .live-view-qr-modal-box {
+    padding-top: 16px !important;
+    padding-bottom: 14px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading {
+    margin-bottom: 10px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn,
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions button,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-actions button {
+    transition: none !important;
+  }
+}
+</style>
+
+
+<style id="queueing-premium-qr-refinements-20261222-v2">
+/* QR cards only: balanced dimensions and consistent pointer/focus feedback. */
+html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden) > .live-view-qr-modal-box,
+html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) > .live-view-qr-modal-box {
+  width: min(452px, calc(100vw - 32px)) !important;
+  max-width: 452px !important;
+  min-height: 0 !important;
+  max-height: min(760px, calc(100dvh - 32px)) !important;
+  padding: clamp(22px, 3.2vw, 28px) clamp(18px, 4vw, 30px) 22px !important;
+  border-radius: 22px !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading {
+  padding: 0 !important;
+  margin-bottom: 17px !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap {
+  width: min(100%, 258px) !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn {
+  min-width: 82px !important;
+  height: 44px !important;
+  transition: background .18s ease, border-color .18s ease, box-shadow .18s ease, filter .18s ease !important;
+  transform: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn:hover,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn:hover {
+  background: linear-gradient(180deg, #2859ed 0%, #1944d2 100%) !important;
+  border-color: #1944d2 !important;
+  filter: none !important;
+  box-shadow: 0 7px 17px rgba(33, 78, 227, .25) !important;
+  transform: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn:active,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn:active {
+  background: #1944d2 !important;
+  box-shadow: 0 2px 6px rgba(33, 78, 227, .18) !important;
+  transform: scale(.98) !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn:focus-visible,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn:focus-visible {
+  outline: 3px solid rgba(39, 91, 235, .25) !important;
+  outline-offset: 3px !important;
+}
+@media (max-width: 520px) {
+  html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden) > .live-view-qr-modal-box,
+  html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) > .live-view-qr-modal-box {
+    width: min(420px, calc(100vw - 24px)) !important;
+    max-width: 420px !important;
+    max-height: calc(100dvh - 24px) !important;
+    padding: 21px 17px 18px !important;
+    border-radius: 19px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap {
+    width: min(100%, 238px) !important;
+  }
+}
+@media (max-width: 360px) {
+  html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden) > .live-view-qr-modal-box,
+  html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) > .live-view-qr-modal-box {
+    width: calc(100vw - 20px) !important;
+    padding: 18px 13px 15px !important;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden) > .live-view-qr-modal-box,
+  html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) > .live-view-qr-modal-box {
+    width: min(520px, calc(100vw - 28px)) !important;
+    max-height: calc(100dvh - 20px) !important;
+    padding: 14px 20px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn {
+    transition: none !important;
+  }
+}
+</style>
+
 </head>
 <body data-page="queueing">
 <header class="topbar">
@@ -1809,24 +2331,23 @@ Maria Santos,Female"></textarea>
   <div class="modal-box live-view-qr-modal-box" role="dialog" aria-modal="true" aria-labelledby="liveViewQrTitle">
     <div class="live-view-qr-heading">
       <div><h2 id="liveViewQrTitle"><svg class="qr-title-icon" xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 12v4a1 1 0 0 1-1 1h-4"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M17 8V7"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M7 17h.01"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="5" height="5" rx="1"/></svg><span>Share Live View</span></h2><p>Players can scan this QR code to watch the live queue on their phones.</p></div>
-      <button type="button" class="live-view-qr-close" onclick="closeLiveViewQrModal()" aria-label="Close QR code" title="Close"><svg class="queue-close-x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 4.5 19.5 19.5M19.5 4.5 4.5 19.5" /></svg></button>
     </div>
     <div class="live-view-qr-content">
       <div class="live-view-qr-image-wrap" id="liveViewQrImageWrap"><img id="liveViewQrImage" alt="QR code for Pickle Point Match Live View"><img id="liveViewOrganizerQrLogo" class="live-view-qr-center-logo" alt="Organizer logo" hidden><span id="liveViewQrUnavailable" hidden>QR code will appear when opened through a web server.</span><div id="liveViewQrOfflineLoader" class="live-view-qr-offline-loader" hidden role="status" aria-label="Live View QR unavailable while offline"><img src="pickleball-p-emblem.png" alt="" aria-hidden="true"></div></div>
       <div class="live-view-qr-details">
-        <strong id="liveViewQrStatusTitle">Ready to share</strong>
-        <p id="liveViewQrStatusNote">Anyone with this link can watch the live queue from a phone or browser.</p>
+        <div class="live-view-qr-manual-divider"><span>Or enter the link manually</span></div>
         <label for="liveViewQrUrl">LIVE VIEW LINK</label>
-        <input id="liveViewQrUrl" type="text" readonly spellcheck="false">
+        <div class="live-view-qr-link-row">
+          <input id="liveViewQrUrl" type="text" readonly spellcheck="false">
+          <button type="button" id="liveViewQrCopyBtn" class="live-view-qr-copy-btn" aria-label="Copy Live View link" title="Copy Live View link"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.8A1.8 1.8 0 0 0 14.2 4H5.8A1.8 1.8 0 0 0 4 5.8v8.4A1.8 1.8 0 0 0 5.8 16H8"/></svg><span>Copy</span></button>
+        </div>
         <div class="live-view-qr-actions">
           <button type="button" id="liveRankingAdminToggle" class="live-ranking-admin-toggle is-disabled" aria-pressed="false" aria-label="Turn Live Standing on" title="Turn Live Standing on"><span class="live-ranking-admin-switch" aria-hidden="true"><span class="live-ranking-admin-switch-thumb"></span></span><span class="live-ranking-admin-label">Live Standing: Off</span></button>
           <button type="button" id="liveMatchesAdminToggle" class="live-ranking-admin-toggle is-disabled" aria-pressed="false" aria-label="Turn Live Matches on" title="Turn Live Matches on"><span class="live-ranking-admin-switch" aria-hidden="true"><span class="live-ranking-admin-switch-thumb"></span></span><span class="live-ranking-admin-label">Live Matches: Off</span></button>
-          <button type="button" id="liveViewQrCopyBtn" class="blue">Copy Link</button>
           <button type="button" id="liveViewQrOpenPageBtn">Open Live View</button>
         </div>
       </div>
     </div>
-    <p class="live-view-qr-footer">Share the QR code or copy the link for players to watch the live queue. Use <strong>Open Live View</strong> to preview it. For access outside your local network, host Pickle Point Match on a public HTTPS address.</p>
   </div>
 </div>
 
@@ -1835,22 +2356,21 @@ Maria Santos,Female"></textarea>
   <div class="modal-box live-view-qr-modal-box registration-qr-modal-box" role="dialog" aria-modal="true" aria-labelledby="registrationQrTitle">
     <div class="live-view-qr-heading">
       <div><h2 id="registrationQrTitle"><svg class="qr-title-icon" xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 12v4a1 1 0 0 1-1 1h-4"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M17 8V7"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M7 17h.01"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="5" height="5" rx="1"/></svg><span>Register Players by Phone</span></h2><p>Scan this QR code to open the registration form on a phone.</p></div>
-      <button type="button" class="live-view-qr-close" onclick="closeRegistrationQrModal()" aria-label="Close registration QR code" title="Close"><svg class="queue-close-x-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 4.5 19.5 19.5M19.5 4.5 4.5 19.5" /></svg></button>
     </div>
     <div class="live-view-qr-content">
       <div class="live-view-qr-image-wrap" id="registrationQrImageWrap"><img id="registrationQrImage" alt="QR code for player registration"><img id="registrationQrBrandLogo" class="live-view-qr-center-logo" alt="Organizer logo" hidden><span id="registrationQrUnavailable" hidden>QR code will appear when opened through a web server.</span><div id="registrationQrLoader" class="live-view-qr-offline-loader" hidden role="status" aria-label="Registration QR unavailable while offline"><img src="pickleball-p-emblem.png" alt="" aria-hidden="true"></div></div>
       <div class="live-view-qr-details">
-        <strong id="registrationQrStatusTitle">Ready to register</strong>
-        <p id="registrationQrStatusNote">Players can complete their details to save a profile to Registered Player Cloud. New registrations are added automatically to this organizer’s Queue List.</p>
+        <div class="live-view-qr-manual-divider"><span>Or enter the link manually</span></div>
         <label for="registrationQrUrl">PLAYER REGISTRATION LINK</label>
-        <input id="registrationQrUrl" type="text" readonly spellcheck="false">
+        <div class="live-view-qr-link-row">
+          <input id="registrationQrUrl" type="text" readonly spellcheck="false">
+          <button type="button" id="registrationQrCopyBtn" class="live-view-qr-copy-btn" aria-label="Copy registration link" title="Copy registration link"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.8A1.8 1.8 0 0 0 14.2 4H5.8A1.8 1.8 0 0 0 4 5.8v8.4A1.8 1.8 0 0 0 5.8 16H8"/></svg><span>Copy</span></button>
+        </div>
         <div class="live-view-qr-actions">
-          <button type="button" id="registrationQrCopyBtn" class="blue">Copy Registration Link</button>
           <button type="button" id="registrationQrOpenPageBtn">Open Registration Page</button>
         </div>
       </div>
     </div>
-    <p class="live-view-qr-footer">For phone registration, open this link on the phone or scan the QR code. The phone must be able to reach this same hosted server or local network address.</p>
   </div>
 </div>
 
@@ -1880,7 +2400,7 @@ Maria Santos,Female"></textarea>
 
 <div class="toast" id="toast"></div>
 <script src="/auth-session.js?v=auth-session-shared-status-20261217-v1"></script>
-<script src="/queueing-app-loader.js?v=queueing-skill-badge-shimmer-20261218-v1" defer></script>
+<script src="/queueing-app-loader.js?v=queueing-connection-recovery-20261222-v1" defer></script>
 
 
 
@@ -2615,5 +3135,738 @@ html body[data-page="queueing"] #queueMainArea .queue-modern-item > .queue-playe
   }
 </style>
 
+
+<style id="queueing-minimal-qr-no-background-20261222-v2">
+/* Queueing only — minimal QR dialogs: no decorative page backdrop or glass/gradient surfaces. */
+html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden),
+html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) {
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden) > .live-view-qr-modal-box,
+html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) > .live-view-qr-modal-box {
+  width: min(448px, calc(100vw - 28px)) !important;
+  max-width: 448px !important;
+  padding: 24px clamp(18px, 4vw, 26px) 20px !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 16px !important;
+  background: #fff !important;
+  box-shadow: 0 12px 34px rgba(15, 23, 42, .12) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading {
+  margin: 0 0 16px !important;
+  padding: 0 28px !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading h2,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading h2 {
+  color: #111827 !important;
+  font-size: 21px !important;
+  font-weight: 700 !important;
+  letter-spacing: -.025em !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading p,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading p {
+  color: #6b7280 !important;
+  font-size: 12px !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-close,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-close {
+  top: -5px !important;
+  right: -8px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #6b7280 !important;
+  box-shadow: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap {
+  width: min(100%, 244px) !important;
+  margin: 0 auto 14px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap > img:not(.live-view-qr-center-logo),
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap > img:not(.live-view-qr-center-logo) {
+  max-width: 244px !important;
+  max-height: 244px !important;
+  object-fit: contain !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap .live-view-qr-center-logo,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap .live-view-qr-center-logo {
+  width: 38px !important;
+  height: 38px !important;
+  border: 2px solid #fff !important;
+  border-radius: 9px !important;
+  background: #fff !important;
+  box-shadow: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-details > strong,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-details > strong {
+  color: #374151 !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-details > p,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-details > p {
+  color: #6b7280 !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-manual-divider,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-manual-divider {
+  color: #6b7280 !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-link-row input,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-link-row input {
+  border: 1px solid #d1d5db !important;
+  border-radius: 8px !important;
+  background: #fff !important;
+  color: #374151 !important;
+  box-shadow: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn,
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions > #liveViewQrOpenPageBtn,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-actions > #registrationQrOpenPageBtn {
+  border: 1px solid #2454e8 !important;
+  border-radius: 8px !important;
+  background: #2454e8 !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions > #liveRankingAdminToggle,
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions > #liveMatchesAdminToggle {
+  border: 1px solid #e5e7eb !important;
+  border-radius: 8px !important;
+  background: #fff !important;
+  color: #4b5563 !important;
+  box-shadow: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-footer,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-footer {
+  color: #9ca3af !important;
+}
+@media (max-width: 560px) {
+  html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden) > .live-view-qr-modal-box,
+  html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) > .live-view-qr-modal-box {
+    width: min(100%, 420px) !important;
+    padding: 20px 16px 17px !important;
+    border-radius: 14px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap {
+    width: min(100%, 218px) !important;
+  }
+}
+</style>
+
+<style id="queueing-qr-focus-backdrop-cleanup-20261222-v3">
+/* Queueing QR dialogs: dim and softly blur the page behind the dialog only.
+   The QR dialog itself stays plain white with no decorative background. */
+html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden),
+html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) {
+  background: rgba(15, 23, 42, .42) !important;
+  -webkit-backdrop-filter: blur(3px) !important;
+  backdrop-filter: blur(3px) !important;
+}
+</style>
+
+
+<style id="queueing-extra-minimal-qr-20261222-v4">
+/* Queueing only — simplify Share and Registration QR dialogs on every device.
+   Keep the requested focus backdrop; the dialog itself stays plain white. */
+html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden),
+html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) {
+  background: rgba(15, 23, 42, .42) !important;
+  -webkit-backdrop-filter: blur(2px) !important;
+  backdrop-filter: blur(2px) !important;
+}
+html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden) > .live-view-qr-modal-box,
+html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) > .live-view-qr-modal-box {
+  width: min(390px, calc(100vw - 28px)) !important;
+  max-width: 390px !important;
+  max-height: calc(100dvh - 24px) !important;
+  padding: 20px 20px 18px !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 12px !important;
+  background: #fff !important;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, .12) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading {
+  margin: 0 0 12px !important;
+  padding: 0 26px !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading h2,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading h2 {
+  margin: 0 !important;
+  color: #111827 !important;
+  font-size: 18px !important;
+  font-weight: 650 !important;
+  line-height: 1.3 !important;
+  letter-spacing: -.02em !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading p,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading p,
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-manual-divider,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-manual-divider,
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-details label,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-details label,
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-footer,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-footer {
+  display: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-close,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-close {
+  top: -4px !important;
+  right: -7px !important;
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  color: #6b7280 !important;
+  box-shadow: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap {
+  width: min(100%, 210px) !important;
+  min-height: 0 !important;
+  margin: 0 auto 14px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap > img:not(.live-view-qr-center-logo),
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap > img:not(.live-view-qr-center-logo) {
+  width: 100% !important;
+  max-width: 210px !important;
+  max-height: 210px !important;
+  height: auto !important;
+  object-fit: contain !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap .live-view-qr-center-logo,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap .live-view-qr-center-logo {
+  width: 34px !important;
+  height: 34px !important;
+  padding: 3px !important;
+  border: 1px solid #fff !important;
+  border-radius: 7px !important;
+  background: #fff !important;
+  box-shadow: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-details,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-details {
+  width: 100% !important;
+  gap: 0 !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-link-row,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-link-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  gap: 6px !important;
+  margin: 0 !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-link-row input,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-link-row input {
+  height: 40px !important;
+  padding: 0 10px !important;
+  border: 1px solid #d1d5db !important;
+  border-radius: 7px !important;
+  background: #fff !important;
+  color: #374151 !important;
+  box-shadow: none !important;
+  font-size: 11px !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn {
+  min-width: 70px !important;
+  height: 40px !important;
+  padding: 0 10px !important;
+  border: 1px solid #d1d5db !important;
+  border-radius: 7px !important;
+  background: #f9fafb !important;
+  color: #374151 !important;
+  box-shadow: none !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-actions {
+  gap: 6px !important;
+  margin-top: 10px !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions > #liveRankingAdminToggle,
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions > #liveMatchesAdminToggle {
+  min-height: 33px !important;
+  height: 33px !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 7px !important;
+  background: #fff !important;
+  color: #4b5563 !important;
+  box-shadow: none !important;
+  font-size: 10px !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions > #liveViewQrOpenPageBtn,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-actions > #registrationQrOpenPageBtn {
+  min-height: 40px !important;
+  height: 40px !important;
+  border: 1px solid #2454e8 !important;
+  border-radius: 7px !important;
+  background: #2454e8 !important;
+  color: #fff !important;
+  box-shadow: none !important;
+  font-size: 11px !important;
+  font-weight: 650 !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn:hover,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn:hover {
+  background: #f3f4f6 !important;
+  box-shadow: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions button:hover,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-actions button:hover {
+  filter: none !important;
+  transform: none !important;
+}
+@media (max-width: 560px) {
+  html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden) > .live-view-qr-modal-box,
+  html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) > .live-view-qr-modal-box {
+    width: min(100%, 370px) !important;
+    max-height: calc(100dvh - 20px) !important;
+    padding: 18px 15px 15px !important;
+    border-radius: 11px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap {
+    width: min(100%, 190px) !important;
+    margin-bottom: 12px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap > img:not(.live-view-qr-center-logo),
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap > img:not(.live-view-qr-center-logo) {
+    max-width: 190px !important;
+    max-height: 190px !important;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap {
+    width: min(100%, 148px) !important;
+    margin-bottom: 8px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap > img:not(.live-view-qr-center-logo),
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap > img:not(.live-view-qr-center-logo) {
+    max-width: 148px !important;
+    max-height: 148px !important;
+  }
+}
+</style>
+
+<style id="queueing-frosted-qr-cards-20261222-v5">
+/* Queueing only — frosted, minimal QR cards for Share Live View + Register Players.
+   Modal behavior, QR generation, copy actions, and all other page UI stay unchanged. */
+html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden) > .live-view-qr-modal-box,
+html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) > .live-view-qr-modal-box {
+  width: min(430px, calc(100vw - 28px)) !important;
+  max-width: 430px !important;
+  max-height: calc(100vh - 24px) !important;
+  max-height: calc(100dvh - 24px) !important;
+  margin: auto !important;
+  padding: 27px 25px 23px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  box-sizing: border-box !important;
+  border: 1px solid rgba(255, 255, 255, .84) !important;
+  border-radius: 23px !important;
+  background: linear-gradient(145deg, rgba(250, 253, 255, .78) 0%, rgba(228, 239, 250, .68) 100%) !important;
+  box-shadow: 0 24px 64px rgba(21, 42, 67, .20), inset 0 1px 0 rgba(255,255,255,.82) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(150%) !important;
+  backdrop-filter: blur(28px) saturate(150%) !important;
+  overscroll-behavior: contain !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading {
+  display: block !important;
+  margin: 0 0 18px !important;
+  padding: 0 27px !important;
+  text-align: center !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading h2,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading h2 {
+  margin: 0 0 6px !important;
+  color: #101e2d !important;
+  font-size: clamp(20px, 3.4vw, 23px) !important;
+  font-weight: 720 !important;
+  line-height: 1.22 !important;
+  letter-spacing: -.035em !important;
+  text-align: center !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading p,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading p {
+  display: block !important;
+  max-width: 330px !important;
+  margin: 0 auto !important;
+  color: #586b7d !important;
+  font-size: 11.5px !important;
+  font-weight: 450 !important;
+  line-height: 1.5 !important;
+  text-align: center !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-close,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-close {
+  top: -7px !important;
+  right: -9px !important;
+  width: 29px !important;
+  height: 29px !important;
+  min-width: 29px !important;
+  border: 1px solid rgba(255,255,255,.76) !important;
+  border-radius: 50% !important;
+  background: rgba(255,255,255,.48) !important;
+  color: #617386 !important;
+  box-shadow: 0 3px 10px rgba(31, 53, 76, .07) !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-content,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-content {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  gap: 0 !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  position: relative !important;
+  width: min(100%, 252px) !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1 !important;
+  margin: 0 auto 16px !important;
+  padding: 13px !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  border: 1px solid rgba(255,255,255,.96) !important;
+  border-radius: 18px !important;
+  background: rgba(255,255,255,.94) !important;
+  box-shadow: 0 9px 26px rgba(48, 73, 101, .10), inset 0 1px 0 #fff !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap > img:not(.live-view-qr-center-logo),
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap > img:not(.live-view-qr-center-logo) {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap .live-view-qr-center-logo,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap .live-view-qr-center-logo {
+  width: 38px !important;
+  height: 38px !important;
+  padding: 3px !important;
+  border: 2px solid #fff !important;
+  border-radius: 9px !important;
+  background: #fff !important;
+  box-shadow: 0 2px 8px rgba(22,44,66,.12) !important;
+  object-fit: contain !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-details,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-details {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  gap: 0 !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-manual-divider,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-manual-divider {
+  display: flex !important;
+  align-items: center !important;
+  gap: 11px !important;
+  width: 100% !important;
+  margin: 2px 0 13px !important;
+  color: #526678 !important;
+  font-size: 11px !important;
+  font-weight: 520 !important;
+  line-height: 1.25 !important;
+  text-align: center !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-manual-divider::before,
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-manual-divider::after,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-manual-divider::before,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-manual-divider::after {
+  content: "" !important;
+  flex: 1 1 auto !important;
+  height: 1px !important;
+  background: rgba(91, 116, 140, .25) !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-details label,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-details label {
+  display: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-link-row,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-link-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 44px !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-link-row input,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-link-row input {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 44px !important;
+  margin: 0 !important;
+  padding: 0 13px !important;
+  box-sizing: border-box !important;
+  border: 1px solid rgba(164, 184, 202, .66) !important;
+  border-radius: 10px !important;
+  outline: none !important;
+  background: rgba(255,255,255,.88) !important;
+  color: #263b50 !important;
+  box-shadow: inset 0 1px 2px rgba(30, 54, 77, .035) !important;
+  font-size: 11px !important;
+  line-height: 1.2 !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-link-row input:focus,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-link-row input:focus {
+  border-color: rgba(47, 91, 231, .56) !important;
+  box-shadow: 0 0 0 3px rgba(47, 91, 231, .10) !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 44px !important;
+  min-width: 44px !important;
+  height: 44px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 1px solid #2454ed !important;
+  border-radius: 10px !important;
+  background: linear-gradient(180deg, #3266f8 0%, #2451e8 100%) !important;
+  color: #fff !important;
+  box-shadow: 0 5px 13px rgba(43, 86, 226, .19) !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn svg,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn svg {
+  display: block !important;
+  width: 18px !important;
+  height: 18px !important;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 2 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn span,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn span {
+  display: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-actions {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  width: 100% !important;
+  margin: 13px 0 0 !important;
+  padding: 0 !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions > #liveRankingAdminToggle,
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions > #liveMatchesAdminToggle {
+  grid-row: 1 !important;
+  min-width: 0 !important;
+  min-height: 36px !important;
+  height: 36px !important;
+  border: 1px solid rgba(174, 193, 210, .66) !important;
+  border-radius: 10px !important;
+  background: rgba(255,255,255,.42) !important;
+  color: #3e586d !important;
+  box-shadow: none !important;
+  font-size: 10px !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions > #liveRankingAdminToggle { grid-column: 1 !important; }
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions > #liveMatchesAdminToggle { grid-column: 2 !important; }
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions > #liveViewQrOpenPageBtn,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-actions > #registrationQrOpenPageBtn {
+  grid-column: 1 / -1 !important;
+  grid-row: 2 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 46px !important;
+  height: 46px !important;
+  margin: 0 !important;
+  padding: 0 16px !important;
+  border: 1px solid #214ce0 !important;
+  border-radius: 11px !important;
+  background: linear-gradient(180deg, #3265f5 0%, #214ee3 100%) !important;
+  color: #fff !important;
+  box-shadow: 0 6px 16px rgba(41, 83, 226, .20) !important;
+  font-size: 12px !important;
+  font-weight: 750 !important;
+  letter-spacing: .005em !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn:hover,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn:hover,
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions button:hover,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-actions button:hover {
+  filter: brightness(1.035) !important;
+  transform: none !important;
+}
+html body[data-page="queueing"] #liveViewQrModal .live-view-qr-footer,
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-footer {
+  margin-top: 13px !important;
+  color: #65798c !important;
+  font-size: 10px !important;
+  text-align: center !important;
+}
+
+/* Compact widths and reduced-height devices (phones, tablets, landscape). */
+@media (max-width: 560px) {
+  html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden),
+  html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) {
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)) !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden) > .live-view-qr-modal-box,
+  html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) > .live-view-qr-modal-box {
+    width: min(100%, 410px) !important;
+    max-height: calc(100vh - 20px) !important;
+    max-height: calc(100dvh - 20px) !important;
+    padding: 22px 18px 18px !important;
+    border-radius: 20px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading {
+    margin-bottom: 15px !important;
+    padding: 0 25px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap {
+    width: min(100%, 224px) !important;
+    margin-bottom: 14px !important;
+    padding: 11px !important;
+    border-radius: 16px !important;
+  }
+}
+@media (max-width: 360px) {
+  html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden) > .live-view-qr-modal-box,
+  html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) > .live-view-qr-modal-box {
+    padding: 19px 14px 15px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap {
+    width: min(100%, 194px) !important;
+    margin-bottom: 12px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading h2,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading h2 {
+    font-size: 19px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-link-row input,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-link-row input {
+    padding: 0 9px !important;
+    font-size: 10px !important;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  html body[data-page="queueing"] #liveViewQrModal.modal:not(.hidden) > .live-view-qr-modal-box,
+  html body[data-page="queueing"] #registrationQrModal.modal:not(.hidden) > .live-view-qr-modal-box {
+    padding-top: 14px !important;
+    padding-bottom: 13px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-heading,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-heading {
+    margin-bottom: 9px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-image-wrap,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-image-wrap {
+    width: min(100%, 172px) !important;
+    margin-bottom: 9px !important;
+    padding: 8px !important;
+  }
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-actions {
+    margin-top: 9px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-copy-btn,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-copy-btn,
+  html body[data-page="queueing"] #liveViewQrModal .live-view-qr-actions button,
+  html body[data-page="queueing"] #registrationQrModal .live-view-qr-actions button {
+    transition: none !important;
+  }
+}
+
+
+/* Registration modal has one primary action, so do not leave an empty first grid row. */
+html body[data-page="queueing"] #registrationQrModal .live-view-qr-actions > #registrationQrOpenPageBtn { grid-row: 1 !important; }
+</style>
+
 </body>
+
+
+<style id="queueing-qr-actions-no-hover-20261222-v1">
+/* Queueing only: keep QR Share / QR Register controls visually steady on hover.
+   The same static appearance is used on desktop, tablet, and mobile devices.
+   Click, keyboard focus, and pressed states are intentionally left unchanged. */
+html body[data-page="queueing"] header.topbar div.top-actions > button#liveViewQrOpenBtn#liveViewQrOpenBtn#liveViewQrOpenBtn:hover,
+html body[data-page="queueing"] header.topbar div.top-actions > button#liveViewRegisterBtn#liveViewRegisterBtn#liveViewRegisterBtn:hover {
+  border-color: rgba(113, 231, 224, .48) !important;
+  background: linear-gradient(135deg,
+    rgba(255, 255, 255, .19) 0%,
+    rgba(255, 255, 255, .075) 46%,
+    rgba(39, 211, 197, .14) 100%) !important;
+  background-color: rgba(9, 50, 59, .42) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25),
+              inset 0 -1px 0 rgba(5, 32, 40, .20),
+              0 4px 12px rgba(0, 0, 0, .18) !important;
+  filter: none !important;
+  transform: none !important;
+}
+
+html body[data-page="queueing"] #liveViewQrModal #liveViewQrCopyBtn:hover,
+html body[data-page="queueing"] #registrationQrModal #registrationQrCopyBtn:hover {
+  border-color: #2454ed !important;
+  background: linear-gradient(180deg, #3266f8 0%, #2451e8 100%) !important;
+  color: #fff !important;
+  box-shadow: 0 5px 13px rgba(43, 86, 226, .19) !important;
+  filter: none !important;
+  transform: none !important;
+}
+
+html body[data-page="queueing"] #liveViewQrModal #liveViewQrOpenPageBtn:hover,
+html body[data-page="queueing"] #registrationQrModal #registrationQrOpenPageBtn:hover {
+  border-color: #214ce0 !important;
+  background: linear-gradient(180deg, #3265f5 0%, #214ee3 100%) !important;
+  color: #fff !important;
+  box-shadow: 0 6px 16px rgba(41, 83, 226, .20) !important;
+  filter: none !important;
+  transform: none !important;
+}
+</style>
+
 </html>

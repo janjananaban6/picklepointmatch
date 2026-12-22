@@ -90,7 +90,7 @@
     }
 
     const app = document.createElement('script');
-    app.src = '/script.js?v=queueing-skill-badge-shimmer-20261218-v1';
+    app.src = '/script.js?v=queueing-connection-recovery-20261222-v1';
     app.onerror = () => {
       console.error('Pickle Point Match could not load script.js.');
       window.__PPM_RELEASE_QUEUEING_STARTUP?.();

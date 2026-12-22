@@ -22623,3 +22623,67 @@ html body[data-page="queueing"] .ready-match-sheet .ready-team-heading::before {
   flex: 0 0 5px !important;
   border-radius: 50% !important;
 }
+
+/* Queueing page touch support: let the player list handle native finger scrolling.
+   A long press remains available for drag-and-drop, while a moving finger scrolls. */
+html body[data-page="queueing"] .court-picker .picker-player-list {
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior-y: contain !important;
+  touch-action: pan-y !important;
+  overflow-y: auto !important;
+  max-height: 185px !important;
+}
+html body[data-page="queueing"] .court-picker .picker-player {
+  touch-action: pan-y !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+/* ADVANCED skill uses the orange palette consistently inside the court picker. */
+html body[data-page="queueing"] .court-picker .picker-player-list .picker-category.skill-adv {
+  background: #FFF0E1 !important;
+  border-color: #FCD6B4 !important;
+  color: #C05621 !important;
+}
+html body[data-page="queueing"] .court-picker .picker-filter.skill-adv:not(.active) {
+  background: #FFF0E1 !important;
+  border-color: #FCD6B4 !important;
+  color: #C05621 !important;
+}
+html body[data-page="queueing"] .court-picker .picker-filter.skill-adv:not(.active):hover {
+  background: #FFE5CF !important;
+  border-color: #F7C29A !important;
+  color: #A84B1D !important;
+}
+
+/* Queueing page touch support: let the player list handle native finger scrolling.
+   A long press remains available for drag-and-drop, while a moving finger scrolls. */
+html body[data-page="queueing"] .court-picker .picker-player-list {
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior-y: contain !important;
+  touch-action: pan-y !important;
+  overflow-y: auto !important;
+  max-height: 185px !important;
+}
+html body[data-page="queueing"] .court-picker .picker-player {
+  touch-action: pan-y !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+/* ADVANCED skill uses the orange palette consistently inside the court picker. */
+html body[data-page="queueing"] .court-picker .picker-player-list .picker-category.skill-adv {
+  background: #FFF0E1 !important;
+  border-color: #FCD6B4 !important;
+  color: #C05621 !important;
+}
+html body[data-page="queueing"] .court-picker .picker-filter.skill-adv:not(.active) {
+  background: #FFF0E1 !important;
+  border-color: #FCD6B4 !important;
+  color: #C05621 !important;
+}
+html body[data-page="queueing"] .court-picker .picker-filter.skill-adv:not(.active):hover {
+  background: #FFE5CF !important;
+  border-color: #F7C29A !important;
+  color: #A84B1D !important;
+}

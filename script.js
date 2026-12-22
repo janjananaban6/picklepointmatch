@@ -94,6 +94,7 @@ let cloudRecords={players:[],logs:[],sessions:[]};let cloudRecordsHydratedFromSe
 const sharedClientId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():`pp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 let sharedSyncReady=false,sharedSyncAvailable=false,sharedSyncInitializing=false,sharedSyncRetryTimer=null;
 let sharedAppRevision=0,sharedCloudRevision=0,appSyncInFlight=false,appSyncPending=null,cloudSyncInFlight=false,cloudSyncPending=null,applyingRemoteAppState=false,sharedEvents=null,sharedSyncStartedAt=0;
+let sharedSyncRefreshPromise=null,sharedSyncLastRefreshAt=0,sharedEventStreamEverOpened=false,sharedEventStreamRetryTimer=null;
 let remoteSessionEndRedirectInProgress=false;
 function isHttpApp(){return location.protocol==='http:'||location.protocol==='https:';}
 function cloneSharedData(value){try{return JSON.parse(JSON.stringify(value));}catch(e){return value;}}
@@ -166,7 +167,7 @@ function playerAvatarMarkup(p,imageClass='profile-avatar-image'){
   return avatarId?`<img class="${imageClass}" src="/registration-${avatarId}.png" alt="" aria-hidden="true" loading="lazy" draggable="false">`:initial(p?.name);
 }
 function loadCloudRecords(){if(cloudRecordsHydratedFromServer||cloudRecordsHydratedFromLocal)return;cloudRecordsHydratedFromLocal=true;try{const d=JSON.parse(localStorage.getItem(CLOUD_RECORDS_KEY)||'null');if(d)cloudRecords={players:Array.isArray(d.players)?d.players.map(removeOpgFields):[],logs:Array.isArray(d.logs)?d.logs:[],sessions:Array.isArray(d.sessions)?d.sessions:[]};}catch(e){}}
-function queueCloudRecordsSync(){if(applyingRemoteAppState)return;cloudSyncPending=cloneSharedData(cloudRecords);flushCloudRecordsSync();}
+function queueCloudRecordsSync(){if(applyingRemoteAppState)return;cloudSyncPending=cloneSharedData(cloudRecords);refreshQueueNetworkStatus();flushCloudRecordsSync();}
 function saveCloudRecords(){cloudRecordsHydratedFromLocal=true;cloudRecords.players=(Array.isArray(cloudRecords.players)?cloudRecords.players:[]).map(removeOpgFields);const savedAt=Date.now();try{localStorage.setItem(CLOUD_RECORDS_KEY,JSON.stringify(cloudRecords));localStorage.setItem(CLOUD_RECORDS_SAVED_AT_KEY,String(savedAt));if(isHttpApp())localStorage.setItem(CLOUD_RECORDS_PENDING_SYNC_KEY,String(savedAt));else localStorage.removeItem(CLOUD_RECORDS_PENDING_SYNC_KEY);}catch(e){}queueCloudRecordsSync();}
 function applyServerPlayerIds(playerIds){
   if(!Array.isArray(playerIds)||!playerIds.length)return false;
@@ -222,7 +223,7 @@ function flushCloudRecordsSync(){
       if(savedAt&&JSON.stringify(cloudRecords)===JSON.stringify(records))clearLocalPendingSync(CLOUD_RECORDS_PENDING_SYNC_KEY,CLOUD_RECORDS_SAVED_AT_KEY,savedAt);
     })
     .catch(()=>{failed=true;cloudSyncPending=cloneSharedData(cloudRecords);scheduleSharedSyncRetry();})
-    .finally(()=>{cloudSyncInFlight=false;if(cloudSyncPending&&!failed)flushCloudRecordsSync();});
+    .finally(()=>{cloudSyncInFlight=false;refreshQueueNetworkStatus();if(cloudSyncPending&&!failed)flushCloudRecordsSync();});
 }
 function syncQueuePlayerProfilesFromCloudRecords(){
   if(!IS_QUEUEING_PAGE||!state||!Array.isArray(cloudRecords?.players)||!cloudRecords.players.length)return false;
@@ -337,7 +338,7 @@ function applySharedCloudRecords(payload,force=false){
   if(document.body?.dataset.page==='queueing'&&sharedSyncReady)publishLiveViewState();
 }
 function getSharedAppStateSnapshot(){return {schemaVersion:14,sessionId:state.sessionId||null,players:state.players,left:state.left,queue:state.queue,lockedPartners:state.lockedPartners,courts:state.courts,logs:state.logs,nextPlayer:state.nextPlayer,nextCourt:state.nextCourt,nextWaitingCourt:state.nextWaitingCourt,nextLog:state.nextLog,sessionMetrics:state.sessionMetrics,sessionActive:state.sessionActive,sessionEndedAt:state.sessionEndedAt||null,sessionName:state.sessionName,duprMatch:state.duprMatch,duprLocation:state.duprLocation||'',duprLocationCoordinates:state.duprLocationCoordinates||null,duprLabelsEnabled:state.duprLabelsEnabled!==false,recordScores:state.recordScores,liveRankingEnabled:state.liveRankingEnabled!==false,liveMatchesEnabled:state.liveMatchesEnabled!==false,autoPromoteWaitingCourts:state.autoPromoteWaitingCourts!==false,eventRules:state.eventRules,matchingMode:state.matchingMode,winnersLosersNextGroup:state.winnersLosersNextGroup};}
-function queueSharedAppStateSync(snapshot){if(applyingRemoteAppState)return;appSyncPending=cloneSharedData(snapshot);flushSharedAppStateSync();}
+function queueSharedAppStateSync(snapshot){if(applyingRemoteAppState)return;appSyncPending=cloneSharedData(snapshot);refreshQueueNetworkStatus();flushSharedAppStateSync();}
 function flushSharedAppStateSync(){
   if(!sharedSyncAvailable||!sharedSyncReady||appSyncInFlight||!appSyncPending||!isHttpApp())return;
   const snapshot=appSyncPending;appSyncPending=null;appSyncInFlight=true;
@@ -369,7 +370,7 @@ function flushSharedAppStateSync(){
       if(savedAt&&JSON.stringify(getSharedAppStateSnapshot())===JSON.stringify(snapshot))clearLocalPendingSync(LOCAL_STATE_PENDING_SYNC_KEY,LOCAL_STATE_SAVED_AT_KEY,savedAt);
     })
     .catch(()=>{failed=true;appSyncPending=getSharedAppStateSnapshot();scheduleSharedSyncRetry();})
-    .finally(()=>{appSyncInFlight=false;if(appSyncPending&&!failed)flushSharedAppStateSync();});
+    .finally(()=>{appSyncInFlight=false;refreshQueueNetworkStatus();if(appSyncPending&&!failed)flushSharedAppStateSync();});
 }
 function isExplicitSessionEndState(incomingState){
   // sessionEndedAt is the terminal marker. Trust it even if an older client
@@ -668,12 +669,93 @@ function applySharedAppState(payload,force=false){
   if(IS_QUEUEING_PAGE&&cloudModal&&!cloudModal.classList.contains('hidden'))renderCloudRecords();
   syncOrganizerQrSessionStatus();
 }
-function scheduleSharedSyncRetry(){if(sharedSyncRetryTimer!==null||!isHttpApp())return;sharedSyncRetryTimer=setTimeout(()=>{sharedSyncRetryTimer=null;if(!sharedSyncAvailable){initializeSharedDataSync();return;}flushSharedAppStateSync();flushCloudRecordsSync();},5000);}
-async function initializeSharedDataSync(){if(!isHttpApp()){sharedSyncReady=true;return;}if(sharedSyncInitializing||sharedSyncAvailable)return;sharedSyncInitializing=true;if(!sharedSyncStartedAt)sharedSyncStartedAt=Date.now();try{const responses=await Promise.all([fetch(queueScopedApiUrl(`/api/app-state?_=${Date.now()}`),{cache:'no-store'}),fetch(`/api/cloud-records?_=${Date.now()}`,{cache:'no-store'})]);if(responses.some(response=>!response.ok))throw new Error('Shared data API is not available');const [remoteApp,remoteCloud]=await Promise.all(responses.map(response=>response.json()));
-  if(remoteApp.state&&typeof remoteApp.state==='object'){applySharedAppState({revision:remoteApp.revision,updatedAt:remoteApp.updatedAt,clientId:remoteApp.clientId||null,state:remoteApp.state},true);}else{const response=await fetch(queueScopedApiUrl('/api/app-state'),{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({state:getSharedAppStateSnapshot(),clientId:sharedClientId,onlyIfEmpty:true})});if(!response.ok)throw new Error('Unable to initialize shared queue state');const seeded=await response.json();sharedAppRevision=Number(seeded.revision)||0;if(seeded.accepted===false&&seeded.state)applySharedAppState({revision:seeded.revision,updatedAt:seeded.updatedAt,clientId:null,state:seeded.state},true);}
-  if(remoteCloud.records&&typeof remoteCloud.records==='object'){applySharedCloudRecords({revision:remoteCloud.revision,updatedAt:remoteCloud.updatedAt,clientId:null,records:remoteCloud.records},true);}else{const response=await fetch('/api/cloud-records',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({records:cloneSharedData(cloudRecords),clientId:sharedClientId,onlyIfEmpty:true})});if(!response.ok)throw new Error('Unable to initialize Registered Player Cloud');const seeded=await response.json();sharedCloudRevision=Number(seeded.revision)||0;if(seeded.accepted===false&&seeded.records)applySharedCloudRecords({revision:seeded.revision,updatedAt:seeded.updatedAt,clientId:null,records:seeded.records},true);}
-  sharedSyncAvailable=true;sharedSyncReady=true;sharedEvents=new EventSource(queueScopedApiUrl('/api/shared-events'));sharedEvents.addEventListener('app-state',event=>{try{applySharedAppState(JSON.parse(event.data));}catch(e){}});sharedEvents.addEventListener('cloud-records',event=>{try{applySharedCloudRecords(JSON.parse(event.data));}catch(e){}});publishLiveViewState();flushSharedAppStateSync();flushCloudRecordsSync();
- }catch(error){sharedSyncReady=true;console.warn('Shared device sync is temporarily unavailable:',error);scheduleSharedSyncRetry();}finally{sharedSyncInitializing=false;}}
+function redirectExpiredQueueSession(){
+  const cleanPath=window.location.pathname.replace(/\.html$/i,'').replace(/^\//,'');
+  const next=encodeURIComponent(cleanPath+window.location.search);
+  window.location.replace(`/?next=${next}`);
+}
+function openSharedEventStream(){
+  if(!isHttpApp()||!sharedSyncAvailable||typeof EventSource==='undefined')return;
+  if(sharedEventStreamRetryTimer!==null){clearTimeout(sharedEventStreamRetryTimer);sharedEventStreamRetryTimer=null;}
+  if(sharedEvents&&sharedEvents.readyState!==EventSource.CLOSED)return;
+  let stream;
+  try{stream=new EventSource(queueScopedApiUrl('/api/shared-events'));}
+  catch(error){
+    console.warn('Could not open the live shared-queue connection:',error);
+    refreshQueueNetworkStatus();
+    if(sharedEventStreamRetryTimer===null)sharedEventStreamRetryTimer=setTimeout(()=>{sharedEventStreamRetryTimer=null;openSharedEventStream();},5000);
+    return;
+  }
+  sharedEvents=stream;
+  stream.addEventListener('app-state',event=>{if(sharedEvents!==stream)return;try{applySharedAppState(JSON.parse(event.data));}catch(error){console.warn('Ignored an invalid shared queue event.',error);}});
+  stream.addEventListener('cloud-records',event=>{if(sharedEvents!==stream)return;try{applySharedCloudRecords(JSON.parse(event.data));}catch(error){console.warn('Ignored an invalid Registered Player Cloud event.',error);}});
+  stream.addEventListener('open',()=>{
+    if(sharedEvents!==stream)return;
+    const isReconnect=sharedEventStreamEverOpened;
+    sharedEventStreamEverOpened=true;
+    refreshQueueNetworkStatus();
+    // Each new SSE connection receives a server snapshot. Reconcile once more
+    // after a reconnect to cover events missed while this device was asleep.
+    if(isReconnect)refreshSharedDataFromServer(true);
+  });
+  stream.addEventListener('error',()=>{
+    if(sharedEvents!==stream)return;
+    refreshQueueNetworkStatus();
+    if(stream.readyState===EventSource.CLOSED&&sharedEventStreamRetryTimer===null){
+      refreshSharedDataFromServer(true).then(()=>{
+        if(sharedEvents!==stream||stream.readyState!==EventSource.CLOSED||sharedEventStreamRetryTimer!==null)return;
+        // Back off permanent stream failures (for example, a temporary 429)
+        // instead of creating a rapid reconnect loop on a busy network.
+        sharedEventStreamRetryTimer=setTimeout(()=>{sharedEventStreamRetryTimer=null;openSharedEventStream();},5000);
+      });
+    }
+  });
+}
+async function refreshSharedDataFromServer(force=false){
+  if(!isHttpApp()||!sharedSyncAvailable)return false;
+  if(sharedSyncRefreshPromise)return sharedSyncRefreshPromise;
+  const now=Date.now();
+  if(!force&&now-sharedSyncLastRefreshAt<2500)return false;
+  sharedSyncLastRefreshAt=now;
+  sharedSyncRefreshPromise=(async()=>{
+    const responses=await Promise.all([
+      fetch(queueScopedApiUrl(`/api/app-state?_=${Date.now()}`),{cache:'no-store',credentials:'same-origin'}),
+      fetch(`/api/cloud-records?_=${Date.now()}`,{cache:'no-store',credentials:'same-origin'})
+    ]);
+    if(responses.some(response=>response.status===401)){
+      redirectExpiredQueueSession();
+      return false;
+    }
+    if(responses.some(response=>!response.ok))throw new Error('Shared data refresh failed');
+    const [remoteApp,remoteCloud]=await Promise.all(responses.map(response=>response.json()));
+    if(remoteApp.state&&typeof remoteApp.state==='object')applySharedAppState({revision:remoteApp.revision,updatedAt:remoteApp.updatedAt,clientId:remoteApp.clientId||null,state:remoteApp.state});
+    if(remoteCloud.records&&typeof remoteCloud.records==='object')applySharedCloudRecords({revision:remoteCloud.revision,updatedAt:remoteCloud.updatedAt,clientId:null,records:remoteCloud.records});
+    flushSharedAppStateSync();
+    flushCloudRecordsSync();
+    return true;
+  })().catch(error=>{
+    console.warn('Shared device sync refresh will retry:',error);
+    return false;
+  }).finally(()=>{
+    sharedSyncRefreshPromise=null;
+    refreshQueueNetworkStatus();
+  });
+  return sharedSyncRefreshPromise;
+}
+function resumeSharedSync(){
+  if(!isHttpApp()||navigator.onLine===false)return;
+  if(!sharedSyncAvailable){initializeSharedDataSync();return;}
+  openSharedEventStream();
+  refreshSharedDataFromServer();
+  flushSharedAppStateSync();
+  flushCloudRecordsSync();
+}
+function scheduleSharedSyncRetry(){if(sharedSyncRetryTimer!==null||!isHttpApp())return;sharedSyncRetryTimer=setTimeout(()=>{sharedSyncRetryTimer=null;if(!sharedSyncAvailable){initializeSharedDataSync();return;}flushSharedAppStateSync();flushCloudRecordsSync();refreshSharedDataFromServer();},5000);}
+async function initializeSharedDataSync(){if(!isHttpApp()){sharedSyncReady=true;return;}if(sharedSyncInitializing||sharedSyncAvailable)return;sharedSyncInitializing=true;if(!sharedSyncStartedAt)sharedSyncStartedAt=Date.now();try{const responses=await Promise.all([fetch(queueScopedApiUrl(`/api/app-state?_=${Date.now()}`),{cache:'no-store',credentials:'same-origin'}),fetch(`/api/cloud-records?_=${Date.now()}`,{cache:'no-store',credentials:'same-origin'})]);if(responses.some(response=>response.status===401)){redirectExpiredQueueSession();return;}if(responses.some(response=>!response.ok))throw new Error('Shared data API is not available');const [remoteApp,remoteCloud]=await Promise.all(responses.map(response=>response.json()));
+  if(remoteApp.state&&typeof remoteApp.state==='object'){applySharedAppState({revision:remoteApp.revision,updatedAt:remoteApp.updatedAt,clientId:remoteApp.clientId||null,state:remoteApp.state},true);}else{const response=await fetch(queueScopedApiUrl('/api/app-state'),{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'same-origin',body:JSON.stringify({state:getSharedAppStateSnapshot(),clientId:sharedClientId,onlyIfEmpty:true})});if(response.status===401){redirectExpiredQueueSession();return;}if(!response.ok)throw new Error('Unable to initialize shared queue state');const seeded=await response.json();sharedAppRevision=Number(seeded.revision)||0;if(seeded.accepted===false&&seeded.state)applySharedAppState({revision:seeded.revision,updatedAt:seeded.updatedAt,clientId:null,state:seeded.state},true);}
+  if(remoteCloud.records&&typeof remoteCloud.records==='object'){applySharedCloudRecords({revision:remoteCloud.revision,updatedAt:remoteCloud.updatedAt,clientId:null,records:remoteCloud.records},true);}else{const response=await fetch('/api/cloud-records',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'same-origin',body:JSON.stringify({records:cloneSharedData(cloudRecords),clientId:sharedClientId,onlyIfEmpty:true})});if(response.status===401){redirectExpiredQueueSession();return;}if(!response.ok)throw new Error('Unable to initialize Registered Player Cloud');const seeded=await response.json();sharedCloudRevision=Number(seeded.revision)||0;if(seeded.accepted===false&&seeded.records)applySharedCloudRecords({revision:seeded.revision,updatedAt:seeded.updatedAt,clientId:null,records:seeded.records},true);}
+  sharedSyncAvailable=true;sharedSyncReady=true;openSharedEventStream();publishLiveViewState();flushSharedAppStateSync();flushCloudRecordsSync();refreshQueueNetworkStatus();
+ }catch(error){sharedSyncReady=true;console.warn('Shared device sync is temporarily unavailable:',error);refreshQueueNetworkStatus();scheduleSharedSyncRetry();}finally{sharedSyncInitializing=false;}}
 function upsertCloudPlayer(p){if(!p||!p.name)return;loadCloudRecords();let a=cloudRecords.players.find(x=>cloudPlayerNameMatches(x,p.name));if(!a){a={cloudId:Date.now()+Math.floor(Math.random()*100000),registeredAt:new Date().toISOString(),name:p.name,matches:0,wins:0,losses:0};cloudRecords.players.push(a);}const canonicalName=a&&cloudPlayerNameKeys(a).includes(normalizeCloudPlayerName(p.name))?a.name:p.name;Object.assign(a,{name:canonicalName,nickname:p.nickname||a.nickname||'',gender:p.gender||a.gender||'',category:p.category||a.category||'',duprId:p.duprId||p.duprID||p.dupr_id||p.dupr||a.duprId||a.duprID||a.dupr_id||a.dupr||'',selfRating:p.selfRating||p.self_rating||a.selfRating||a.self_rating||''});const avatarId=getPlayerAvatarId(p);if(avatarId)a.avatarId=avatarId;saveCloudRecords();}
 function archiveLiveSession(){
   loadCloudRecords();
@@ -1266,24 +1348,45 @@ function genderSvgIcon(gender){
     : '<svg class="gender-symbol gender-symbol-male" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="15" r="5.5"/><path d="m13 11 7-7m-5 0h5v5"/></svg>';
 }
 
-// Main queue workspace network indicator. Queueing remains local-first, so it
-// can continue working when the device loses its network connection.
-function initQueueNetworkStatus(){
+// The Queueing badge reports the actual shared connection, not only the
+// browser's navigator.onLine hint. Queue operations remain local-first.
+function refreshQueueNetworkStatus(){
   const badge=document.querySelector('.topbar .top-actions .online');
   if(!badge)return;
-  const sync=()=>{
-    const isOnline=navigator.onLine!==false;
-    badge.classList.toggle('offline',!isOnline);
-    badge.innerHTML=`<i aria-hidden="true"></i> ${isOnline?'Online Queueing':'Offline Queueing'}`;
-    badge.setAttribute('role','status');
-    badge.setAttribute('aria-live','polite');
-    badge.setAttribute('aria-label',isOnline?'Online Queueing: network detected':'Offline Queueing: no network detected');
-    badge.title=isOnline?'Network detected. Queueing can continue.':'No network detected. Queueing can continue offline.';
-  };
-  window.addEventListener('online',sync);
-  window.addEventListener('offline',sync);
-  window.addEventListener('focus',sync);
-  sync();
+  const isOnline=navigator.onLine!==false;
+  const streamOpen=!!(sharedEvents&&typeof EventSource!=='undefined'&&sharedEvents.readyState===EventSource.OPEN);
+  const hasPending=!!(appSyncInFlight||appSyncPending||cloudSyncInFlight||cloudSyncPending);
+  let label='Connecting…';
+  let detail='Connecting to shared queue data. Local queue actions remain available.';
+  if(!isOnline){
+    label='Offline Queueing';
+    detail='No network detected. Queue actions are saved on this device and will sync when the connection returns.';
+  }else if(sharedSyncAvailable&&streamOpen&&hasPending){
+    label='Syncing…';
+    detail='The live connection is active. Pending queue or player changes are syncing.';
+  }else if(sharedSyncAvailable&&streamOpen){
+    label='Live Sync';
+    detail='Connected to the shared queue. Updates are being received from the server.';
+  }else if(sharedSyncAvailable){
+    label='Reconnecting…';
+    detail='The shared live connection is reconnecting. Local queue actions remain available.';
+  }
+  const connected=isOnline&&streamOpen;
+  badge.classList.toggle('offline',!connected);
+  badge.innerHTML=`<i aria-hidden="true"></i> ${label}`;
+  badge.setAttribute('role','status');
+  badge.setAttribute('aria-live','polite');
+  badge.setAttribute('aria-label',detail);
+  badge.title=detail;
+  badge.dataset.connectionState=!isOnline?'offline':(streamOpen?(hasPending?'syncing':'connected'):(sharedSyncAvailable?'reconnecting':'connecting'));
+}
+function initQueueNetworkStatus(){
+  window.addEventListener('online',()=>{refreshQueueNetworkStatus();resumeSharedSync();});
+  window.addEventListener('offline',refreshQueueNetworkStatus);
+  window.addEventListener('focus',()=>{refreshQueueNetworkStatus();resumeSharedSync();});
+  window.addEventListener('pageshow',()=>{refreshQueueNetworkStatus();resumeSharedSync();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshQueueNetworkStatus();resumeSharedSync();}});
+  refreshQueueNetworkStatus();
 }
 
 let endSessionAttendeePeople=[];
@@ -3559,11 +3662,31 @@ function autoMatchEmptySlot(courtId,slotIndex){
   render();
 }
 
-let courtPickerFilters={category:'ALL',gender:'ALL',wait:0};
+// Keep the court-picker filters/search as UI state across queue renders.
+// The court card is reconciled after each player assignment, so this state must
+// live outside the rebuilt picker markup.
+let courtPickerFilters=window.PPM_COURT_PICKER_FILTERS&&typeof window.PPM_COURT_PICKER_FILTERS==='object'
+  ? window.PPM_COURT_PICKER_FILTERS
+  : {category:'ALL',gender:'ALL',wait:0};
+window.PPM_COURT_PICKER_FILTERS=courtPickerFilters;
+let courtPickerSearchTerm=String(window.PPM_COURT_PICKER_SEARCH_TERM||'');
+
+function resetCourtPickerFilters(){
+  courtPickerFilters.category='ALL';
+  courtPickerFilters.gender='ALL';
+  courtPickerFilters.wait=0;
+  courtPickerSearchTerm='';
+  window.PPM_COURT_PICKER_FILTERS=courtPickerFilters;
+  window.PPM_COURT_PICKER_SEARCH_TERM='';
+}
 
 function filterCourtPicker(){
   const input=$('courtPickerSearch');
-  const term=(input?.value||'').trim().toLowerCase();
+  if(input){
+    courtPickerSearchTerm=String(input.value||'');
+    window.PPM_COURT_PICKER_SEARCH_TERM=courtPickerSearchTerm;
+  }
+  const term=courtPickerSearchTerm.trim().toLowerCase();
   let visibleCount=0;
 
   document.querySelectorAll('.picker-player').forEach(btn=>{
@@ -3697,7 +3820,7 @@ function choosePlayerForCourt(playerId,courtId,targetSlotIndex=null){
     if(slot>=playerLimit){toast(`Maximum ${playerLimit} players on a court.`);return;}
     c.players[slot]=playerId; p.court=c.id;
     state.queue=state.queue.filter(x=>Number(x)!==Number(playerId));
-    if(c.players.filter(Boolean).length===playerLimit&&state.selectedCourt===c.id)state.selectedCourt=null;
+    state.selectedCourt=c.players.filter(Boolean).length<playerLimit?c.id:null;
     saveState(); render(); toast(`${p.name} added to ${courtDisplayName(c)}.`); return;
   }
   const partnerId=getLockedPartnerId(playerId);
@@ -3722,7 +3845,7 @@ function choosePlayerForCourt(playerId,courtId,targetSlotIndex=null){
     state.queue=state.queue.filter(x=>x!==playerId);
     toast(`${p.name} added to Court ${c.name}.`);
   }
-  if(c.players.filter(Boolean).length===playerLimit&&state.selectedCourt===c.id)state.selectedCourt=null;
+  state.selectedCourt=c.players.filter(Boolean).length<playerLimit?c.id:null;
   saveState(); render();
 }
 
@@ -3835,7 +3958,8 @@ function installQueuePickerDragDrop(){
       moved:false,
       dropTarget:null,
       preview:null,
-      holdTimer:null
+      holdTimer:null,
+      scrolling:false
     };
     queuePickerDragState=drag;
     if(drag.pointerType==='touch'){
@@ -3844,7 +3968,7 @@ function installQueuePickerDragDrop(){
         drag.holdTimer=null;
         queuePickerStartDragPreview(drag);
         queuePickerUpdateDragPreview(drag,drag.startX,drag.startY);
-      },220);
+      },420);
     }
   },{passive:true});
 
@@ -3854,8 +3978,14 @@ function installQueuePickerDragDrop(){
     const dx=event.clientX-drag.startX,dy=event.clientY-drag.startY;
     const distance=Math.hypot(dx,dy);
     const threshold=drag.pointerType==='touch'?8:5;
+    if(!drag.dragging&&drag.pointerType==='touch'&&distance>=threshold){
+      // A moving finger is scrolling the list, not starting a drag.
+      if(drag.holdTimer)clearTimeout(drag.holdTimer);
+      drag.holdTimer=null;
+      drag.scrolling=true;
+      return;
+    }
     if(!drag.dragging&&distance>=threshold){
-      if(drag.pointerType==='touch'&&drag.holdTimer)return;
       queuePickerStartDragPreview(drag);
     }
     if(drag.dragging&&distance>=threshold){
@@ -3869,14 +3999,14 @@ function installQueuePickerDragDrop(){
     const drag=queuePickerDragState;
     if(!drag||event.pointerId!==drag.pointerId)return;
     const completedDrag=drag.dragging&&drag.moved;
+    const suppressTouchScrollClick=drag.scrolling;
     if(completedDrag)queuePickerUpdateDragPreview(drag,event.clientX,event.clientY);
     const target=drag.dropTarget;
     const playerId=drag.playerId;
     const courtId=target?Number(target.dataset.dropCourt):null;
     const slotIndex=target?Number(target.dataset.dropSlot):null;
-    if(completedDrag){
-      event.preventDefault();
-      event.stopPropagation();
+    if(completedDrag||suppressTouchScrollClick){
+      if(completedDrag){event.preventDefault();event.stopPropagation();}
       queuePickerDragClickSuppressedUntil=Date.now()+700;
       if(queuePickerDragClickTimer)clearTimeout(queuePickerDragClickTimer);
       queuePickerDragClickTimer=setTimeout(()=>{queuePickerDragClickSuppressedUntil=0;},750);
@@ -5498,7 +5628,7 @@ function normalizePairName(value){
 
 function readySlot(p,courtId,slotIndex,showWaitingBadge=false,rankingStats=null){
   if(!p){
-    return `<div class="team-player tap-slot empty-slot" data-drop-court="${Number(courtId)}" data-drop-slot="${Number(slotIndex)}" onclick="autoMatchEmptySlot(${courtId},${slotIndex})">Tap a player below</div>`;
+    return `<div class="team-player tap-slot empty-slot" data-drop-court="${Number(courtId)}" data-drop-slot="${Number(slotIndex)}" onclick="autoMatchEmptySlot(${courtId},${slotIndex})">Tap and select player below</div>`;
   }
   const genderClass=p.gender==='Female'?'female':'male';
   const category=p.category||'CAT';
@@ -5566,6 +5696,15 @@ function queueingExpandIconMarkup(){
 }
 
 function renderCourts(){
+  // Reset picker filters only when the picker is actually closed. Re-renders
+  // after adding a player keep the active filters while the picker stays open.
+  const courtsListForPicker=$('courtsList');
+  const pickerWasOpen=!!courtsListForPicker?.querySelector('.court-picker');
+  const nextSelectedCourt=state.selectedCourt!==null?court(state.selectedCourt):null;
+  const pickerWillBeOpen=!!(nextSelectedCourt&&!nextSelectedCourt.playing&&
+    (Array.isArray(nextSelectedCourt.players)?nextSelectedCourt.players.filter(Boolean).length:0)<courtPlayerLimit(nextSelectedCourt));
+  if(pickerWasOpen&&!pickerWillBeOpen)resetCourtPickerFilters();
+
   loadCloudRecords();
   const realCourts=state.courts.filter(c=>!c.waitingOnly);
   const waitingCourts=state.courts.filter(c=>c.waitingOnly).sort((a,b)=>(Number(a.waitingOrder)||9999)-(Number(b.waitingOrder)||9999));
@@ -5643,7 +5782,7 @@ function renderCourts(){
           </div>
         </div>
       </div>
-      ${selected && ps.length<playerLimit ? `<div class="court-picker"><div class="picker-title"><div class="picker-search-wrap"><span class="picker-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg></span><input id="courtPickerSearch" class="picker-search" type="search" placeholder="Search player..." autocomplete="off" oninput="filterCourtPicker()"></div><div class="picker-filter-row category-filters"><button type="button" class="picker-filter ${courtPickerFilters.category==='ALL'?'active':''}" data-filter-type="category" data-filter-value="ALL" onclick="setCourtPickerFilter('category','ALL',this)">All (${state.queue.length})</button>${['BEG','NOV','INT','ADV','EXP'].map(cat=>{const n=state.queue.filter(pid=>player(pid)?.category===cat).length;return `<button type="button" class="picker-filter skill-${cat.toLowerCase()} ${courtPickerFilters.category===cat?'active':''}" data-filter-type="category" data-filter-value="${cat}" onclick="setCourtPickerFilter('category','${cat}',this)">${cat} (${n})</button>`}).join('')}</div><div class="picker-filter-row gender-filters"><button type="button" class="picker-filter ${courtPickerFilters.gender==='ALL'?'active':''}" data-filter-type="gender" data-filter-value="ALL" onclick="setCourtPickerFilter('gender','ALL',this)">All (${state.queue.length})</button><button type="button" class="picker-filter gender-male ${courtPickerFilters.gender==='Male'?'active':''}" data-filter-type="gender" data-filter-value="Male" onclick="setCourtPickerFilter('gender','Male',this)">${genderSvgIcon('Male')} M (${state.queue.filter(pid=>player(pid)?.gender==='Male').length})</button><button type="button" class="picker-filter gender-female ${courtPickerFilters.gender==='Female'?'active':''}" data-filter-type="gender" data-filter-value="Female" onclick="setCourtPickerFilter('gender','Female',this)">${genderSvgIcon('Female')} F (${state.queue.filter(pid=>player(pid)?.gender==='Female').length})</button></div><div class="picker-filter-row wait-filters"><button type="button" class="picker-filter ${courtPickerFilters.wait===0?'active':''}" data-filter-type="wait" data-filter-value="0" onclick="setCourtPickerFilter('wait',0,this)">${QUEUEING_CLOCK_ICON_MARKUP}All (${state.queue.length})</button><button type="button" class="picker-filter ${courtPickerFilters.wait===5?'active':''}" data-filter-type="wait" data-filter-value="5" onclick="setCourtPickerFilter('wait',5,this)">${QUEUEING_CLOCK_ICON_MARKUP}5m+ (${state.queue.filter(pid=>{const q=player(pid);return q&&(Date.now()-(q.waitingSince||q.queuedAt||Date.now()))>=300000}).length})</button><button type="button" class="picker-filter ${courtPickerFilters.wait===10?'active':''}" data-filter-type="wait" data-filter-value="10" onclick="setCourtPickerFilter('wait',10,this)">${QUEUEING_CLOCK_ICON_MARKUP}10m+ (${state.queue.filter(pid=>{const q=player(pid);return q&&(Date.now()-(q.waitingSince||q.queuedAt||Date.now()))>=600000}).length})</button><button type="button" class="picker-filter ${courtPickerFilters.wait===15?'active':''}" data-filter-type="wait" data-filter-value="15" onclick="setCourtPickerFilter('wait',15,this)">${QUEUEING_CLOCK_ICON_MARKUP}15m+ (${state.queue.filter(pid=>{const q=player(pid);return q&&(Date.now()-(q.waitingSince||q.queuedAt||Date.now()))>=900000}).length})</button></div></div><div class="picker-player-list">${state.queue.slice().sort((a,b)=>{const pa=player(a),pb=player(b);return (Number(pa?.waitingSince||pa?.queuedAt||Date.now())-Number(pb?.waitingSince||pb?.queuedAt||Date.now()))||(Number(a)-Number(b));}).map(pid=>{const qp=player(pid);if(!qp)return '';const wait=Math.max(0,Math.floor((Date.now()-(qp.waitingSince||qp.queuedAt||Date.now()))/60000));return `<button class="picker-player ${pickerCandidatePairedBefore(c.id,qp.id)?'paired-before-player':''}" data-player-id="${Number(qp.id)}" data-player-name="${esc(`${displayPlayerName(qp)} ${qp.nickname||''}`).toLowerCase()}" data-category="${esc(qp.category||'')}" data-gender="${esc(qp.gender||'')}" data-queued-at="${Number(qp.waitingSince||qp.queuedAt||Date.now())}" data-wait="${wait}" onclick="choosePlayerForCourt(${pid},${c.id})"><span class="picker-info"><span class="picker-meta"><b>${displayPlayerNameMarkup(qp, $('courtPickerSearch')?.value||'')}</b><span class="picker-gender ${qp.gender==='Female'?'female':'male'}">${genderSvgIcon(qp.gender)}</span><span class="picker-category ${qp.category?'skill-'+qp.category.toLowerCase():''}">${esc(qp.category||'CAT')}</span>${getLockedPartnerId(qp.id)!=null?`<span class="partner-inline-badge" title="Locked-in partner"><span class="partner-inline-lock" aria-hidden="true">${queueLockSvgMarkup(true, `court-picker-ready-${c.id}-${qp.id}`)}</span><span class="partner-inline-name">${esc(String(player(getLockedPartnerId(qp.id))?.name||'').trim().split(/\s+/)[0]||displayPlayerName(player(getLockedPartnerId(qp.id))))}</span></span>`:''}${pickerCandidatePairedBefore(c.id,qp.id)?'<span class="paired-before-label picker-paired-before">(Paired Before)</span>':''}</span>${renderPickerRecordLine(qp,courtRankingStats)}</span><span class="picker-wait ${wait>=15?'wait-red':wait>=10?'wait-yellow':''}">${QUEUEING_CLOCK_ICON_MARKUP}${formatWaitingDuration(wait)}</span></button>`}).join('')||'<div class="picker-empty">No players waiting in Queue.</div>'}</div></div>` : ''}
+      ${selected && ps.length<playerLimit ? `<div class="court-picker"><div class="picker-title"><div class="picker-search-wrap"><span class="picker-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg></span><input id="courtPickerSearch" class="picker-search" type="search" placeholder="Search player..." autocomplete="off" value="${esc(courtPickerSearchTerm)}" oninput="filterCourtPicker()"></div><div class="picker-filter-row category-filters"><button type="button" class="picker-filter ${courtPickerFilters.category==='ALL'?'active':''}" data-filter-type="category" data-filter-value="ALL" onclick="setCourtPickerFilter('category','ALL',this)">All (${state.queue.length})</button>${['BEG','NOV','INT','ADV','EXP'].map(cat=>{const n=state.queue.filter(pid=>player(pid)?.category===cat).length;return `<button type="button" class="picker-filter skill-${cat.toLowerCase()} ${courtPickerFilters.category===cat?'active':''}" data-filter-type="category" data-filter-value="${cat}" onclick="setCourtPickerFilter('category','${cat}',this)">${cat} (${n})</button>`}).join('')}</div><div class="picker-filter-row gender-filters"><button type="button" class="picker-filter ${courtPickerFilters.gender==='ALL'?'active':''}" data-filter-type="gender" data-filter-value="ALL" onclick="setCourtPickerFilter('gender','ALL',this)">All (${state.queue.length})</button><button type="button" class="picker-filter gender-male ${courtPickerFilters.gender==='Male'?'active':''}" data-filter-type="gender" data-filter-value="Male" onclick="setCourtPickerFilter('gender','Male',this)">${genderSvgIcon('Male')} M (${state.queue.filter(pid=>player(pid)?.gender==='Male').length})</button><button type="button" class="picker-filter gender-female ${courtPickerFilters.gender==='Female'?'active':''}" data-filter-type="gender" data-filter-value="Female" onclick="setCourtPickerFilter('gender','Female',this)">${genderSvgIcon('Female')} F (${state.queue.filter(pid=>player(pid)?.gender==='Female').length})</button></div><div class="picker-filter-row wait-filters"><button type="button" class="picker-filter ${courtPickerFilters.wait===0?'active':''}" data-filter-type="wait" data-filter-value="0" onclick="setCourtPickerFilter('wait',0,this)">${QUEUEING_CLOCK_ICON_MARKUP}All (${state.queue.length})</button><button type="button" class="picker-filter ${courtPickerFilters.wait===5?'active':''}" data-filter-type="wait" data-filter-value="5" onclick="setCourtPickerFilter('wait',5,this)">${QUEUEING_CLOCK_ICON_MARKUP}5m+ (${state.queue.filter(pid=>{const q=player(pid);return q&&(Date.now()-(q.waitingSince||q.queuedAt||Date.now()))>=300000}).length})</button><button type="button" class="picker-filter ${courtPickerFilters.wait===10?'active':''}" data-filter-type="wait" data-filter-value="10" onclick="setCourtPickerFilter('wait',10,this)">${QUEUEING_CLOCK_ICON_MARKUP}10m+ (${state.queue.filter(pid=>{const q=player(pid);return q&&(Date.now()-(q.waitingSince||q.queuedAt||Date.now()))>=600000}).length})</button><button type="button" class="picker-filter ${courtPickerFilters.wait===15?'active':''}" data-filter-type="wait" data-filter-value="15" onclick="setCourtPickerFilter('wait',15,this)">${QUEUEING_CLOCK_ICON_MARKUP}15m+ (${state.queue.filter(pid=>{const q=player(pid);return q&&(Date.now()-(q.waitingSince||q.queuedAt||Date.now()))>=900000}).length})</button></div></div><div class="picker-player-list">${state.queue.slice().sort((a,b)=>{const pa=player(a),pb=player(b);return (Number(pa?.waitingSince||pa?.queuedAt||Date.now())-Number(pb?.waitingSince||pb?.queuedAt||Date.now()))||(Number(a)-Number(b));}).map(pid=>{const qp=player(pid);if(!qp)return '';const wait=Math.max(0,Math.floor((Date.now()-(qp.waitingSince||qp.queuedAt||Date.now()))/60000));return `<button class="picker-player ${pickerCandidatePairedBefore(c.id,qp.id)?'paired-before-player':''}" data-player-id="${Number(qp.id)}" data-player-name="${esc(`${displayPlayerName(qp)} ${qp.nickname||''}`).toLowerCase()}" data-category="${esc(qp.category||'')}" data-gender="${esc(qp.gender||'')}" data-queued-at="${Number(qp.waitingSince||qp.queuedAt||Date.now())}" data-wait="${wait}" onclick="choosePlayerForCourt(${pid},${c.id})"><span class="picker-info"><span class="picker-meta"><b>${displayPlayerNameMarkup(qp, $('courtPickerSearch')?.value||'')}</b><span class="picker-gender ${qp.gender==='Female'?'female':'male'}">${genderSvgIcon(qp.gender)}</span><span class="picker-category ${qp.category?'skill-'+qp.category.toLowerCase():''}">${esc(qp.category||'CAT')}</span>${getLockedPartnerId(qp.id)!=null?`<span class="partner-inline-badge" title="Locked-in partner"><span class="partner-inline-lock" aria-hidden="true">${queueLockSvgMarkup(true, `court-picker-ready-${c.id}-${qp.id}`)}</span><span class="partner-inline-name">${esc(String(player(getLockedPartnerId(qp.id))?.name||'').trim().split(/\s+/)[0]||displayPlayerName(player(getLockedPartnerId(qp.id))))}</span></span>`:''}${pickerCandidatePairedBefore(c.id,qp.id)?'<span class="paired-before-label picker-paired-before">(Paired Before)</span>':''}</span>${renderPickerRecordLine(qp,courtRankingStats)}</span><span class="picker-wait ${wait>=15?'wait-red':wait>=10?'wait-yellow':''}">${QUEUEING_CLOCK_ICON_MARKUP}${formatWaitingDuration(wait)}</span></button>`}).join('')||'<div class="picker-empty">No players waiting in Queue.</div>'}</div></div>` : ''}
       <div class="ready-actions ready-actions-v2">
         ${selected && ps.length<playerLimit
           ? `<button class="ready-cancel active picker-cancel" onclick="cancelCourtPicker(${c.id})">CANCEL</button>
@@ -5669,7 +5808,7 @@ function renderCourts(){
         <div class="ready-match-vs">VS</div>
         <div class="ready-match-team ready-team-two ${!singlesMode && !!team2[0] && !!team2[1] && werePairedBefore(team2[0].id,team2[1].id)?'has-paired-before':''}"><div class="ready-team-heading">${singlesMode?'PLAYER 2':'TEAM 2'}${!singlesMode && !!team2[0] && !!team2[1] && werePairedBefore(team2[0].id,team2[1].id)?' <span class="paired-before-label">(Paired Before)</span>':''}</div><div class="ready-team-players">${readySlot(team2[0],c.id,singlesMode?1:2,true,courtRankingStats)}${singlesMode?'':readySlot(team2[1],c.id,3,true,courtRankingStats)}</div></div>
       </div>
-      ${selected && ps.length<playerLimit ? `<div class="court-picker"><div class="picker-title"><div class="picker-search-wrap"><span class="picker-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg></span><input id="courtPickerSearch" class="picker-search" type="search" placeholder="Search player..." autocomplete="off" oninput="filterCourtPicker()"></div><div class="picker-filter-row category-filters"><button type="button" class="picker-filter ${courtPickerFilters.category==='ALL'?'active':''}" data-filter-type="category" data-filter-value="ALL" onclick="setCourtPickerFilter('category','ALL',this)">All (${state.queue.length})</button>${['BEG','NOV','INT','ADV','EXP'].map(cat=>{const n=state.queue.filter(pid=>player(pid)?.category===cat).length;return `<button type="button" class="picker-filter skill-${cat.toLowerCase()} ${courtPickerFilters.category===cat?'active':''}" data-filter-type="category" data-filter-value="${cat}" onclick="setCourtPickerFilter('category','${cat}',this)">${cat} (${n})</button>`}).join('')}</div><div class="picker-filter-row gender-filters"><button type="button" class="picker-filter ${courtPickerFilters.gender==='ALL'?'active':''}" data-filter-type="gender" data-filter-value="ALL" onclick="setCourtPickerFilter('gender','ALL',this)">All (${state.queue.length})</button><button type="button" class="picker-filter gender-male ${courtPickerFilters.gender==='Male'?'active':''}" data-filter-type="gender" data-filter-value="Male" onclick="setCourtPickerFilter('gender','Male',this)">${genderSvgIcon('Male')} M (${state.queue.filter(pid=>player(pid)?.gender==='Male').length})</button><button type="button" class="picker-filter gender-female ${courtPickerFilters.gender==='Female'?'active':''}" data-filter-type="gender" data-filter-value="Female" onclick="setCourtPickerFilter('gender','Female',this)">${genderSvgIcon('Female')} F (${state.queue.filter(pid=>player(pid)?.gender==='Female').length})</button></div><div class="picker-filter-row wait-filters"><button type="button" class="picker-filter ${courtPickerFilters.wait===0?'active':''}" data-filter-type="wait" data-filter-value="0" onclick="setCourtPickerFilter('wait',0,this)">${QUEUEING_CLOCK_ICON_MARKUP}All (${state.queue.length})</button><button type="button" class="picker-filter ${courtPickerFilters.wait===5?'active':''}" data-filter-type="wait" data-filter-value="5" onclick="setCourtPickerFilter('wait',5,this)">${QUEUEING_CLOCK_ICON_MARKUP}5m+</button><button type="button" class="picker-filter ${courtPickerFilters.wait===10?'active':''}" data-filter-type="wait" data-filter-value="10" onclick="setCourtPickerFilter('wait',10,this)">${QUEUEING_CLOCK_ICON_MARKUP}10m+</button><button type="button" class="picker-filter ${courtPickerFilters.wait===15?'active':''}" data-filter-type="wait" data-filter-value="15" onclick="setCourtPickerFilter('wait',15,this)">${QUEUEING_CLOCK_ICON_MARKUP}15m+</button></div></div><div class="picker-player-list">${state.queue.slice().sort((a,b)=>{const pa=player(a),pb=player(b);return (Number(pa?.waitingSince||pa?.queuedAt||Date.now())-Number(pb?.waitingSince||pb?.queuedAt||Date.now()))||(Number(a)-Number(b));}).map(pid=>{const qp=player(pid);if(!qp)return '';const wait=Math.max(0,Math.floor((Date.now()-(qp.waitingSince||qp.queuedAt||Date.now()))/60000));return `<button class="picker-player ${pickerCandidatePairedBefore(c.id,qp.id)?'paired-before-player':''}" data-player-id="${Number(qp.id)}" data-player-name="${esc(`${displayPlayerName(qp)} ${qp.nickname||''}`).toLowerCase()}" data-category="${esc(qp.category||'')}" data-gender="${esc(qp.gender||'')}" data-queued-at="${Number(qp.waitingSince||qp.queuedAt||Date.now())}" data-wait="${wait}" onclick="choosePlayerForCourt(${pid},${c.id})"><span class="picker-info"><span class="picker-meta"><b>${displayPlayerNameMarkup(qp, $('courtPickerSearch')?.value||'')}</b><span class="picker-gender ${qp.gender==='Female'?'female':'male'}">${genderSvgIcon(qp.gender)}</span><span class="picker-category ${qp.category?'skill-'+qp.category.toLowerCase():''}">${esc(qp.category||'CAT')}</span>${getLockedPartnerId(qp.id)!=null?`<span class="partner-inline-badge" title="Locked-in partner"><span class="partner-inline-lock" aria-hidden="true">${queueLockSvgMarkup(true, `court-picker-waiting-${c.id}-${qp.id}`)}</span><span class="partner-inline-name">${esc(String(player(getLockedPartnerId(qp.id))?.name||'').trim().split(/\s+/)[0]||displayPlayerName(player(getLockedPartnerId(qp.id))))}</span></span>`:''}${pickerCandidatePairedBefore(c.id,qp.id)?'<span class="paired-before-label picker-paired-before">(Paired Before)</span>':''}</span>${renderPickerRecordLine(qp,courtRankingStats)}</span><span class="picker-wait ${wait>=15?'wait-red':wait>=10?'wait-yellow':''}">${QUEUEING_CLOCK_ICON_MARKUP}${formatWaitingDuration(wait)}</span></button>`}).join('')||'<div class="picker-empty">No players waiting in Queue.</div>'}</div></div>` : ''}
+      ${selected && ps.length<playerLimit ? `<div class="court-picker"><div class="picker-title"><div class="picker-search-wrap"><span class="picker-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg></span><input id="courtPickerSearch" class="picker-search" type="search" placeholder="Search player..." autocomplete="off" value="${esc(courtPickerSearchTerm)}" oninput="filterCourtPicker()"></div><div class="picker-filter-row category-filters"><button type="button" class="picker-filter ${courtPickerFilters.category==='ALL'?'active':''}" data-filter-type="category" data-filter-value="ALL" onclick="setCourtPickerFilter('category','ALL',this)">All (${state.queue.length})</button>${['BEG','NOV','INT','ADV','EXP'].map(cat=>{const n=state.queue.filter(pid=>player(pid)?.category===cat).length;return `<button type="button" class="picker-filter skill-${cat.toLowerCase()} ${courtPickerFilters.category===cat?'active':''}" data-filter-type="category" data-filter-value="${cat}" onclick="setCourtPickerFilter('category','${cat}',this)">${cat} (${n})</button>`}).join('')}</div><div class="picker-filter-row gender-filters"><button type="button" class="picker-filter ${courtPickerFilters.gender==='ALL'?'active':''}" data-filter-type="gender" data-filter-value="ALL" onclick="setCourtPickerFilter('gender','ALL',this)">All (${state.queue.length})</button><button type="button" class="picker-filter gender-male ${courtPickerFilters.gender==='Male'?'active':''}" data-filter-type="gender" data-filter-value="Male" onclick="setCourtPickerFilter('gender','Male',this)">${genderSvgIcon('Male')} M (${state.queue.filter(pid=>player(pid)?.gender==='Male').length})</button><button type="button" class="picker-filter gender-female ${courtPickerFilters.gender==='Female'?'active':''}" data-filter-type="gender" data-filter-value="Female" onclick="setCourtPickerFilter('gender','Female',this)">${genderSvgIcon('Female')} F (${state.queue.filter(pid=>player(pid)?.gender==='Female').length})</button></div><div class="picker-filter-row wait-filters"><button type="button" class="picker-filter ${courtPickerFilters.wait===0?'active':''}" data-filter-type="wait" data-filter-value="0" onclick="setCourtPickerFilter('wait',0,this)">${QUEUEING_CLOCK_ICON_MARKUP}All (${state.queue.length})</button><button type="button" class="picker-filter ${courtPickerFilters.wait===5?'active':''}" data-filter-type="wait" data-filter-value="5" onclick="setCourtPickerFilter('wait',5,this)">${QUEUEING_CLOCK_ICON_MARKUP}5m+</button><button type="button" class="picker-filter ${courtPickerFilters.wait===10?'active':''}" data-filter-type="wait" data-filter-value="10" onclick="setCourtPickerFilter('wait',10,this)">${QUEUEING_CLOCK_ICON_MARKUP}10m+</button><button type="button" class="picker-filter ${courtPickerFilters.wait===15?'active':''}" data-filter-type="wait" data-filter-value="15" onclick="setCourtPickerFilter('wait',15,this)">${QUEUEING_CLOCK_ICON_MARKUP}15m+</button></div></div><div class="picker-player-list">${state.queue.slice().sort((a,b)=>{const pa=player(a),pb=player(b);return (Number(pa?.waitingSince||pa?.queuedAt||Date.now())-Number(pb?.waitingSince||pb?.queuedAt||Date.now()))||(Number(a)-Number(b));}).map(pid=>{const qp=player(pid);if(!qp)return '';const wait=Math.max(0,Math.floor((Date.now()-(qp.waitingSince||qp.queuedAt||Date.now()))/60000));return `<button class="picker-player ${pickerCandidatePairedBefore(c.id,qp.id)?'paired-before-player':''}" data-player-id="${Number(qp.id)}" data-player-name="${esc(`${displayPlayerName(qp)} ${qp.nickname||''}`).toLowerCase()}" data-category="${esc(qp.category||'')}" data-gender="${esc(qp.gender||'')}" data-queued-at="${Number(qp.waitingSince||qp.queuedAt||Date.now())}" data-wait="${wait}" onclick="choosePlayerForCourt(${pid},${c.id})"><span class="picker-info"><span class="picker-meta"><b>${displayPlayerNameMarkup(qp, $('courtPickerSearch')?.value||'')}</b><span class="picker-gender ${qp.gender==='Female'?'female':'male'}">${genderSvgIcon(qp.gender)}</span><span class="picker-category ${qp.category?'skill-'+qp.category.toLowerCase():''}">${esc(qp.category||'CAT')}</span>${getLockedPartnerId(qp.id)!=null?`<span class="partner-inline-badge" title="Locked-in partner"><span class="partner-inline-lock" aria-hidden="true">${queueLockSvgMarkup(true, `court-picker-waiting-${c.id}-${qp.id}`)}</span><span class="partner-inline-name">${esc(String(player(getLockedPartnerId(qp.id))?.name||'').trim().split(/\s+/)[0]||displayPlayerName(player(getLockedPartnerId(qp.id))))}</span></span>`:''}${pickerCandidatePairedBefore(c.id,qp.id)?'<span class="paired-before-label picker-paired-before">(Paired Before)</span>':''}</span>${renderPickerRecordLine(qp,courtRankingStats)}</span><span class="picker-wait ${wait>=15?'wait-red':wait>=10?'wait-yellow':''}">${QUEUEING_CLOCK_ICON_MARKUP}${formatWaitingDuration(wait)}</span></button>`}).join('')||'<div class="picker-empty">No players waiting in Queue.</div>'}</div></div>` : ''}
       <div class="ready-actions ready-actions-v2">${selected && ps.length<playerLimit?`<button class="ready-cancel active picker-cancel" onclick="cancelCourtPicker(${c.id})">CANCEL</button><button class="auto-match-ready" onclick="autoMatchVariety(${c.id})">AUTO-MATCH VARIETY</button><button class="start" disabled>WAITING FOR COURT</button>`:`<button class="ready-cancel ${ps.length===playerLimit?'active':''}" onclick="${ps.length===playerLimit?`cancelReadyMatch(${c.id})`:`autoMatchVariety(${c.id})`}">${ps.length===playerLimit?'CANCEL MATCH':'AUTO-MATCH VARIETY'}</button><button class="mix-live" onclick="mixCourt(${c.id})" ${ps.length!==playerLimit?'disabled':''}><img class="mix-live-icon" src="${PPM_QUEUE_MIX_LIVE_ICON}" alt="" aria-hidden="true">${singlesMode?'SWAP SIDES':'MIX TEAMS'}</button><button class="start" disabled>${ps.length===playerLimit?'WAITING FOR COURT':'WAITING COURT'}</button>`}</div>
     </div></div>`;
   }).join('');
@@ -5680,6 +5819,14 @@ function renderCourts(){
   const courtsList=$('courtsList');
   if(IS_QUEUEING_PAGE)reconcileQueueingChildren(courtsList,courtsMarkup);
   else courtsList.innerHTML=courtsMarkup;
+
+  // Reconciliation replaces picker controls when queue data changes. Restore
+  // the search and active filters immediately instead of waiting for the timer.
+  if(state.selectedCourt!==null&&courtsList.querySelector('.court-picker')){
+    const search=courtsList.querySelector('.court-picker .picker-search');
+    if(search&&search.value!==courtPickerSearchTerm)search.value=courtPickerSearchTerm;
+    filterCourtPicker();
+  }
 
   realCourts.filter(c=>c.playing).forEach(c=>updateSubmitState(c.id));
 }
@@ -5933,6 +6080,17 @@ function closePodiumExpandModal(){
   $('podiumExpandModal')?.classList.add('hidden');
   document.body.classList.remove('podium-modal-open');
 }
+function getRankingProgressFillClass(winRate){
+  const percentage=Number(winRate);
+  // Keep zero / missing percentages on the existing default teal color.
+  if(!Number.isFinite(percentage)||percentage<=0)return 'ranking-progress-fill--normal';
+  if(percentage<20)return 'ranking-progress-fill--red';
+  if(percentage<40)return 'ranking-progress-fill--amber';
+  if(percentage<60)return 'ranking-progress-fill--yellow';
+  if(percentage<80)return 'ranking-progress-fill--light-green';
+  return 'ranking-progress-fill--green';
+}
+
 function openPodiumExpandModal(){
   renderExpandedPodium();
   const modal=$('podiumExpandModal');
@@ -5976,7 +6134,7 @@ function renderExpandedPodium(){
             ${isPlayerPlaying(p)?'<span class="playing-badge">Playing</span>':''}
           </div>
           <div class="expanded-ranking-secondary">
-            <div class="ranking-progress"><div class="progress-track"><span style="width:${st.winRate}%"></span></div></div>
+            <div class="ranking-progress"><div class="progress-track"><span class="${getRankingProgressFillClass(st.winRate)}" style="width:${st.winRate}%"></span></div></div>
             <div class="ranking-meta"><span class="ranking-play-time"><span class="play-time-icon" aria-hidden="true">${QUEUEING_CLOCK_ICON_MARKUP}</span>${formatTotalMatchMinutes(st.totalSeconds)}</span></div>
           </div>
         </div>
@@ -6068,7 +6226,7 @@ function renderResults(){
         <div class="ranking-player-main">
           <div class="ranking-name-line"><b>${displayPlayerNameMarkup(p)}</b>${p.category?`<span class="rank-category skill-${String(p.category).toLowerCase()}">${esc(p.category)}</span>`:''}${renderLockedPartnerNameBadge(p.id, `ranking-${p.id}`)}${isPlayerPlaying(p)?'<span class="playing-badge">Playing</span>':''}${level?`<span class="ranking-level">${esc(String(level).startsWith('Lv')?String(level):`Lv${level}`)}</span>`:''}</div>
           <div class="ranking-secondary">
-            <div class="ranking-progress"><div class="progress-track"><span style="width:${st.winRate}%"></span></div></div>
+            <div class="ranking-progress"><div class="progress-track"><span class="${getRankingProgressFillClass(st.winRate)}" style="width:${st.winRate}%"></span></div></div>
             <div class="ranking-meta"><span class="ranking-play-time"><span class="play-time-icon" aria-hidden="true">${QUEUEING_CLOCK_ICON_MARKUP}</span>${formatTotalMatchMinutes(st.totalSeconds)}</span></div>
           </div>
         </div>
