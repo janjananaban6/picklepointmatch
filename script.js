@@ -7870,7 +7870,7 @@ function matchingModeDisplayName(mode){
     'social-mix':'Social Mix',
     'skill-separated':'Skill Separated',
     'winners-losers':'Winner / Loser',
-    'team-bracket':'Bracket (Fixed Partners)'
+    'team-bracket':'Fixed Partner Doubles'
   })[mode]||'Balance';
 }
 function bindEventRuleButtons(){
