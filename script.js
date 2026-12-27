@@ -2627,6 +2627,15 @@ function syncQueueDuprLabelsToggle(){
   // DUPR labels are unavailable in a non-DUPR session. A DUPR session starts
   // with them enabled; organizers may still hide them during that session.
   if(!duprSession)state.duprLabelsEnabled=false;
+  // The DUPR label preference is relevant only during a DUPR session.
+  // Keep the separator before the toggle so Win By and Matching Mode remain
+  // separated in non-DUPR sessions (for example: “Win by 1 • FPD”).
+  // Hide only the separator after the toggle together with the toggle itself.
+  toggle.hidden=!duprSession;
+  const separatorAfterToggle=toggle.nextElementSibling;
+  if(separatorAfterToggle?.classList.contains('event-stat-sep')){
+    separatorAfterToggle.hidden=!duprSession;
+  }
   const enabled=duprSession&&state.duprLabelsEnabled!==false;
   // Keep the court/queue DOM intact when this display-only preference changes.
   // Hiding labels through one body class avoids rebuilding Ready and Up Next courts.
@@ -7873,6 +7882,10 @@ function matchingModeDisplayName(mode){
     'team-bracket':'Fixed Partner Doubles'
   })[mode]||'Balance';
 }
+function matchingModeHeaderLabel(mode){
+  // Keep the compact event header readable on phones and tablets.
+  return mode==='team-bracket'?'FPD':matchingModeDisplayName(mode);
+}
 function bindEventRuleButtons(){
   const race=$('eventRaceBtn'), win=$('eventWinByBtn'), mode=$('eventMatchingModeBtn'), matchType=$('eventMatchTypeBtn');
   syncEventRuleButtonAvailability();
@@ -7988,7 +8001,7 @@ function render(){
   renderQueue(); renderCourts(); renderResults(); renderRegisteredSearch();
   updateAddWaitingCourtButton();
   const realCourts=state.courts.filter(c=>!c.waitingOnly); const waitingCourts=state.courts.filter(c=>c.waitingOnly);
-  const stats=$('topStats'); const organizerName=String(window.PPM_ORGANIZER_NAME||window.PPM_ORGANIZER_USERNAME||'').trim(); if(stats){ stats.innerHTML=`<span id="eventOrganizerStat" class="organizer-event-stat"${organizerName?'':' hidden'}><span id="eventOrganizerName" class="organizer-event-name">${esc(organizerName)}</span></span><span id="eventOrganizerStatSep" class="event-stat-sep organizer-stat-sep"${organizerName?'':' hidden'}>•</span><span class="event-stat-text">${state.players.length} players</span><span class="event-stat-sep">•</span><span class="event-stat-text">${realCourts.length} courts</span><span class="event-stat-sep">•</span><button type="button" class="event-rule-btn" id="eventRaceBtn" title="Change race target" aria-disabled="false">Race to ${state.eventRules.target}</button><span class="event-stat-sep">•</span><button type="button" class="event-stat-text event-match-type-btn" id="eventMatchTypeBtn" title="Switch between Singles and Doubles" aria-disabled="false">${esc(state.eventRules.type==='Singles'?'Singles':'Doubles')}</button><span class="event-stat-sep">•</span><button type="button" class="event-rule-btn" id="eventWinByBtn" title="Change win-by rule" aria-disabled="false">Win by ${state.eventRules.winBy}</button><span class="event-stat-sep">•</span><button type="button" class="event-rule-btn queue-dupr-header-toggle" id="queueDuprLabelsToggle" aria-pressed="true" aria-label="Dupr on — click to hide labels" title="Dupr on — click to hide labels">Dupr on</button><span class="event-stat-sep">•</span><button type="button" class="event-rule-btn" id="eventMatchingModeBtn" title="Change matching mode" aria-label="Change matching mode, current mode ${matchingModeDisplayName(state.matchingMode)}">${matchingModeDisplayName(state.matchingMode)}</button>`; bindEventRuleButtons(); syncQueueDuprLabelsToggle(); }
+  const stats=$('topStats'); const organizerName=String(window.PPM_ORGANIZER_NAME||window.PPM_ORGANIZER_USERNAME||'').trim(); if(stats){ stats.innerHTML=`<span id="eventOrganizerStat" class="organizer-event-stat"${organizerName?'':' hidden'}><span id="eventOrganizerName" class="organizer-event-name">${esc(organizerName)}</span></span><span id="eventOrganizerStatSep" class="event-stat-sep organizer-stat-sep"${organizerName?'':' hidden'}>•</span><span class="event-stat-text">${state.players.length} players</span><span class="event-stat-sep">•</span><span class="event-stat-text">${realCourts.length} courts</span><span class="event-stat-sep">•</span><button type="button" class="event-rule-btn" id="eventRaceBtn" title="Change race target" aria-disabled="false">Race to ${state.eventRules.target}</button><span class="event-stat-sep">•</span><button type="button" class="event-stat-text event-match-type-btn" id="eventMatchTypeBtn" title="Switch between Singles and Doubles" aria-disabled="false">${esc(state.eventRules.type==='Singles'?'Singles':'Doubles')}</button><span class="event-stat-sep">•</span><button type="button" class="event-rule-btn" id="eventWinByBtn" title="Change win-by rule" aria-disabled="false">Win by ${state.eventRules.winBy}</button><span class="event-stat-sep">•</span><button type="button" class="event-rule-btn queue-dupr-header-toggle" id="queueDuprLabelsToggle" aria-pressed="true" aria-label="Dupr on — click to hide labels" title="Dupr on — click to hide labels">Dupr on</button><span class="event-stat-sep">•</span><button type="button" class="event-rule-btn" id="eventMatchingModeBtn" title="Change matching mode" aria-label="Change matching mode, current mode ${matchingModeDisplayName(state.matchingMode)}">${matchingModeHeaderLabel(state.matchingMode)}</button>`; bindEventRuleButtons(); syncQueueDuprLabelsToggle(); }
   const organizerStat=$('eventOrganizerStat'); const organizerNameLabel=$('eventOrganizerName'); if(organizerNameLabel)organizerNameLabel.textContent=organizerName; if(organizerStat){ organizerStat.hidden=!organizerName; organizerStat.title=organizerName; if(organizerName)organizerStat.setAttribute('aria-label',organizerName); else organizerStat.removeAttribute('aria-label'); } syncEventOrganizerBadgeLogo();
   const title=$('eventTitle'); if(title) title.innerHTML=renderSessionTitleMarkup(state.sessionName||'(DUPR MATCH) @PICKLE WORLD DOWNTOWN | 7PM - 11PM');
   if(activeResultsTab){

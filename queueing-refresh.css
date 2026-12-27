@@ -4547,3 +4547,12 @@ html body[data-page="queueing"] #queueMainArea .left-section.collapsed {
   flex: 0 0 30px !important;
   box-sizing: border-box !important;
 }
+
+/* Queueing event header: completely remove DUPR-only toggle and its separators
+   outside DUPR sessions. The explicit rules override the responsive button
+   display declarations above on desktop, tablet/iPad, and mobile. */
+html body[data-page="queueing"] header.topbar .event-stats > .queue-dupr-header-toggle[hidden],
+html body[data-page="queueing"] header.topbar .event-stats > .event-stat-sep[hidden] {
+  display: none !important;
+}
+

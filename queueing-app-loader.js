@@ -90,7 +90,7 @@
     }
 
     const app = document.createElement('script');
-    app.src = '/script.js?v=queueing-offline-local-sync-20261227-v1';
+    app.src = '/script.js?v=queueing-dupr-header-fpd-20261227-v2';
     app.onerror = () => {
       console.error('Pickle Point Match could not load script.js.');
       window.__PPM_RELEASE_QUEUEING_STARTUP?.();
