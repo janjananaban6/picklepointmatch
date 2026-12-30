@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 
 const ROOT = __dirname;
-const APP_BUILD_VERSION = 'ppm-player-id-import-merge-20261230-v1';
+const APP_BUILD_VERSION = 'ppm-player-id-import-merge-20261230-v2';
 const SESSION_IMPORT_API_PATH = '/api/organizer-dashboard/sessions/import';
 const DATA_DIR = process.env.PICKLE_DATA_DIR ? path.resolve(process.env.PICKLE_DATA_DIR) : path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'live-state.json');
@@ -1404,7 +1404,24 @@ function parseRegisteredPlayersCsv(csvText) {
   if (typeof csvText !== 'string' || !csvText.trim()) return null;
   const rows = parseCsvRows(csvText);
   if (!rows.length) return null;
-  const fields = rows.shift().map(field => String(field || '').trim());
+  const canonicalField = value => {
+    const raw = String(value || '').trim();
+    const key = raw.toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
+    const aliases = {
+      cloudid:'cloudId', registeredcloudid:'cloudId', registrationcloudid:'cloudId', cloudplayerid:'cloudId',
+      ppmid:'ppmId', ppmplayerid:'ppmId', playerppmid:'ppmId', registeredplayerid:'ppmId', picklepoinplayerid:'ppmId',
+      playerid:'playerId', registeredid:'playerId', playeridentifier:'playerId', id:'id',
+      name:'name', fullname:'name', playername:'name', playerfullname:'name', playersfullname:'name', displayname:'name',
+      nickname:'nickname', nick:'nickname', playernickname:'nickname',
+      gender:'gender', sex:'gender', category:'category', skillcategory:'category', skilllevel:'category', level:'category',
+      duprid:'duprId', dupridentifier:'duprId', duprplayerid:'duprId', duprmemberid:'duprId',
+      selfrating:'selfRating', selfrate:'selfRating', avatarid:'avatarId',
+      matches:'matches', matchrecords:'matches', wins:'wins', win:'wins', losses:'losses', loss:'losses',
+      registeredat:'registeredAt', registered_at:'registeredAt', createdat:'createdAt', created_at:'createdAt'
+    };
+    return aliases[key] || (raw || '');
+  };
+  const fields = rows.shift().map(canonicalField);
   if (!fields.includes('name')) return null;
   return rows.map(row => {
     const player = {};
@@ -1419,6 +1436,11 @@ function parseRegisteredPlayersCsv(csvText) {
         player[field] = value;
       }
     });
+    const explicitPpmId = normalizeRegisteredPlayerId(player.ppmId ?? player.registeredPlayerId);
+    const genericId = player.playerId ?? player.id ?? '';
+    const normalizedPpmId = explicitPpmId || normalizeRegisteredPlayerId(genericId);
+    if (normalizedPpmId) player.ppmId = normalizedPpmId;
+    else if (!player.cloudId && genericId) player.cloudId = String(genericId).trim();
     return player;
   }).filter(player => String(player.name || '').trim());
 }
@@ -1787,11 +1809,13 @@ function mergeImportedRegisteredPlayerFields(existing, source, name, sourcePpmId
   const protectedFields = new Set([
     'id','cloudId','registeredCloudId','registrationCloudId','playerId',
     'ppmId','registeredPlayerId','registeredAt','registered_at','createdAt','created_at',
-    'password','passwordHash','passwordEncrypted','name','playerName','displayName','nameAliases'
+    'password','passwordHash','passwordEncrypted','name','playerName','displayName','nameAliases',
+    'sex','skillCategory','duprID','dupr_id','dupr','self_rating'
   ]);
+  const explicitlyClearable = new Set(['nickname','gender','category','duprId','selfRating']);
   for (const [key,value] of Object.entries(source || {})) {
     if (protectedFields.has(key) || value === undefined || value === null) continue;
-    if (typeof value === 'string' && !value.trim()) continue;
+    if (typeof value === 'string' && !value.trim() && !explicitlyClearable.has(key)) continue;
     existing[key] = JSON.parse(JSON.stringify(value));
   }
 
@@ -1801,27 +1825,28 @@ function mergeImportedRegisteredPlayerFields(existing, source, name, sourcePpmId
   }
   const targetPpmId = registeredPlayerIdOf(existing) || sourcePpmId;
   if (targetPpmId) existing.ppmId = targetPpmId;
-  if (source.nickname !== undefined && source.nickname !== null && String(source.nickname).trim()) {
-    existing.nickname = String(source.nickname).normalize('NFC').trim().replace(/\s+/g,' ').slice(0,80);
+  if (Object.prototype.hasOwnProperty.call(source,'nickname')) {
+    existing.nickname = String(source.nickname ?? '').normalize('NFC').trim().replace(/\s+/g,' ').slice(0,80);
   }
-  if (source.gender !== undefined && source.gender !== null && String(source.gender).trim()) {
-    existing.gender = String(source.gender).trim().slice(0,20);
+  if (Object.prototype.hasOwnProperty.call(source,'gender') || Object.prototype.hasOwnProperty.call(source,'sex')) {
+    existing.gender = String(source.gender ?? source.sex ?? '').trim().slice(0,20);
   }
-  if (source.category !== undefined && source.category !== null && String(source.category).trim()) {
-    existing.category = String(source.category).trim().slice(0,30);
+  if (Object.prototype.hasOwnProperty.call(source,'category') || Object.prototype.hasOwnProperty.call(source,'skillCategory')) {
+    const category = String(source.category ?? source.skillCategory ?? '').trim();
+    existing.category = (category || 'Unspecified').slice(0,30);
   }
   const avatarValue = source.avatarId ?? source.avatarID ?? source.avatar_id;
   if (avatarValue !== undefined && avatarValue !== null && String(avatarValue).trim()) {
     existing.avatarId = normalizeAvatarId(avatarValue) || existing.avatarId || fallbackAvatarIdForPlayer({name,gender:existing.gender});
   }
-  const duprValue = source.duprId ?? source.duprID ?? source.dupr_id ?? source.dupr;
-  if (duprValue !== undefined && duprValue !== null && String(duprValue).trim()) {
+  const hasDuprField = ['duprId','duprID','dupr_id','dupr'].some(key => Object.prototype.hasOwnProperty.call(source,key));
+  const duprValue = source.duprId ?? source.duprID ?? source.dupr_id ?? source.dupr ?? '';
+  if (hasDuprField) {
     existing.duprId = String(duprValue).trim().replace(/^DUPR\s*:\s*/i,'').replace(/\s+/g,'').toUpperCase().slice(0,40);
   }
-  const ratingValue = source.selfRating ?? source.self_rating;
-  if (ratingValue !== undefined && ratingValue !== null && String(ratingValue).trim()) {
-    existing.selfRating = String(ratingValue).trim().slice(0,40);
-  }
+  const hasRatingField = Object.prototype.hasOwnProperty.call(source,'selfRating') || Object.prototype.hasOwnProperty.call(source,'self_rating');
+  const ratingValue = source.selfRating ?? source.self_rating ?? '';
+  if (hasRatingField) existing.selfRating = String(ratingValue).trim().slice(0,40);
   for (const key of ['matches','wins','losses']) {
     if (source[key] !== undefined && source[key] !== null && String(source[key]).trim() !== '' && Number.isFinite(Number(source[key]))) {
       existing[key] = Math.max(0,Math.floor(Number(source[key])));
@@ -1922,13 +1947,11 @@ function mergeSessionImportPlayerProfiles(existingPlayers, incomingPlayers) {
 
     const cloudExisting = sourceCloudId ? cloudIndex.get(sourceCloudId) : null;
     const ppmExisting = sourcePpmId ? ppmIndex.get(sourcePpmId) : null;
-    if (cloudExisting && ppmExisting && cloudExisting !== ppmExisting) {
-      invalidCount += 1;
-      continue;
-    }
-    let existing = cloudExisting || ppmExisting || null;
-    // Once a permanent PPM/Cloud ID is supplied it is the sole identity key.
-    // DUPR ID and names are only safe fallback keys for legacy rows without IDs.
+    // PPM ID is the primary registered-player key. A mismatching/stale Cloud
+    // ID must never block an otherwise exact PPM ID match. Cloud ID is used
+    // only when the incoming row has no PPM ID at all.
+    let existing = sourcePpmId ? (ppmExisting || null) : (cloudExisting || null);
+    // DUPR ID and names are legacy fallbacks only when no permanent ID exists.
     if (!existing && !sourceCloudId && !sourcePpmId && sourceDuprId) existing = duprIndex.get(sourceDuprId) || null;
     if (!existing && !sourceCloudId && !sourcePpmId && nameKey) {
       const candidate = nameIndex.get(nameKey);
@@ -3042,90 +3065,56 @@ async function handle(req, res) {
         return sendJson(res, 400, {ok:false,error:'No player rows with a valid name were found in this CSV.'});
       }
 
-      const savedPlayers = await loadRegisteredPlayersCsv();
-      const currentPlayers = Array.isArray(savedPlayers)
-        ? savedPlayers
-        : (Array.isArray(sharedCloudRecords?.players) ? sharedCloudRecords.players : []);
-      const nameIndex = new Map();
-      const duprIndex = new Map();
-      const usedCloudIds = new Set();
-      const duprValue = player => [player?.duprId,player?.duprID,player?.dupr_id,player?.dupr]
-        .find(value => value !== undefined && value !== null && String(value).trim() !== '') || '';
-      const duprKey = player => String(duprValue(player))
-        .trim().replace(/^DUPR\s*:\s*/i, '').replace(/\s+/g, '').toUpperCase();
-      const rememberPlayer = player => {
-        for (const nameKey of registeredPlayerNameKeys(player)) {
-          if (!nameIndex.has(nameKey)) nameIndex.set(nameKey, player);
-        }
-        const idKey = duprKey(player);
-        if (idKey && !duprIndex.has(idKey)) duprIndex.set(idKey, player);
-        const cloudId = Number(player?.cloudId ?? player?.id);
-        if (Number.isSafeInteger(cloudId) && cloudId > 0) usedCloudIds.add(cloudId);
-      };
-      currentPlayers.forEach(rememberPlayer);
+      return await withRegisteredPlayerCommitLock(async () => {
+        const savedPlayers = await loadRegisteredPlayersCsv();
+        const currentRecords = sharedCloudRecords || {players:[],logs:[],sessions:[]};
+        const currentPlayers = Array.isArray(savedPlayers)
+          ? savedPlayers
+          : (Array.isArray(currentRecords.players) ? currentRecords.players : []);
+        const profileMerge = mergeSessionImportPlayerProfiles(currentPlayers,incomingPlayers);
+        const mergedPlayers = profileMerge.players;
+        const hasProfileChanges = profileMerge.importedCount > 0 || profileMerge.updatedCount > 0;
 
-      const existingCloudPlayers = new Set(currentPlayers);
-      const importedPlayers = [];
-      const duplicates = [];
-      for (let index = 0; index < incomingPlayers.length; index += 1) {
-        const incoming = withoutOpgFields(incomingPlayers[index]);
-        const nameKey = normalizePlayerName(incoming?.name);
-        const idKey = duprKey(incoming);
-        const nameMatch = nameKey ? nameIndex.get(nameKey) : null;
-        const duprMatch = idKey ? duprIndex.get(idKey) : null;
-        if (nameMatch || duprMatch) {
-          const matches = [nameMatch, duprMatch].filter(Boolean);
-          const existingNames = [...new Set(matches.map(player => String(player?.name || '').trim()).filter(Boolean))];
-          duplicates.push({
-            rowNumber:index + 2,
-            name:String(incoming?.name || '').trim(),
-            duprId:String(duprValue(incoming)).trim(),
-            matchedBy:nameMatch && duprMatch ? 'Name + DUPR ID' : (nameMatch ? 'Name' : 'DUPR ID'),
-            existingInCloud:matches.some(player => existingCloudPlayers.has(player)),
-            existingName:existingNames.join(' / ') || 'Already registered'
+        if (hasProfileChanges) {
+          const previousCloudRecords = sharedCloudRecords;
+          const previousCloudRevision = sharedCloudRevision;
+          const previousCloudUpdatedAt = sharedCloudUpdatedAt;
+          const previousCloudClientId = sharedCloudClientId;
+          sharedCloudRecords = {
+            ...currentRecords,
+            players:mergedPlayers,
+            logs:Array.isArray(currentRecords.logs) ? currentRecords.logs : [],
+            sessions:Array.isArray(currentRecords.sessions) ? currentRecords.sessions : []
+          };
+          sharedCloudRevision += 1;
+          sharedCloudUpdatedAt = new Date().toISOString();
+          sharedCloudClientId = 'panel-player-csv-import';
+          try {
+            await persistSharedCloudRecords();
+          } catch (error) {
+            sharedCloudRecords = previousCloudRecords;
+            sharedCloudRevision = previousCloudRevision;
+            sharedCloudUpdatedAt = previousCloudUpdatedAt;
+            sharedCloudClientId = previousCloudClientId;
+            throw error;
+          }
+          broadcastNamedEvent('cloud-records',{
+            revision:sharedCloudRevision,
+            updatedAt:sharedCloudUpdatedAt,
+            clientId:sharedCloudClientId,
+            records:sharedCloudRecords
           });
-          continue;
         }
-
-        const imported = {...incoming};
-        let cloudId = Number(imported.cloudId ?? imported.id);
-        if (!Number.isSafeInteger(cloudId) || cloudId <= 0 || usedCloudIds.has(cloudId)) {
-          do { cloudId = Date.now() + Math.floor(Math.random() * 100000); }
-          while (usedCloudIds.has(cloudId));
-        }
-        imported.cloudId = cloudId;
-        delete imported.id;
-        importedPlayers.push(imported);
-        rememberPlayer(imported);
-      }
-
-      const currentRecords = sharedCloudRecords || {players:[],logs:[],sessions:[]};
-      const mergedPlayers = [...currentPlayers, ...importedPlayers];
-      sharedCloudRecords = {
-        ...currentRecords,
-        players:mergedPlayers,
-        logs:Array.isArray(currentRecords.logs) ? currentRecords.logs : [],
-        sessions:Array.isArray(currentRecords.sessions) ? currentRecords.sessions : []
-      };
-      if (importedPlayers.length) {
-        sharedCloudRevision += 1;
-        sharedCloudUpdatedAt = new Date().toISOString();
-        sharedCloudClientId = 'panel-csv-import';
-        await persistSharedCloudRecords();
-        broadcastNamedEvent('cloud-records', {
-          revision:sharedCloudRevision,
-          updatedAt:sharedCloudUpdatedAt,
-          clientId:sharedCloudClientId,
-          records:sharedCloudRecords
+        return sendJson(res,200,{
+          ok:true,
+          importedCount:profileMerge.importedCount,
+          updatedCount:profileMerge.updatedCount,
+          duplicateCount:profileMerge.duplicateCount,
+          invalidCount:profileMerge.invalidCount,
+          duplicates:[],
+          count:mergedPlayers.length,
+          updatedAt:sharedCloudUpdatedAt
         });
-      }
-      return sendJson(res, 200, {
-        ok:true,
-        importedCount:importedPlayers.length,
-        duplicateCount:duplicates.length,
-        duplicates,
-        count:mergedPlayers.length,
-        updatedAt:sharedCloudUpdatedAt
       });
     } catch (err) {
       const statusCode = err.statusCode || 500;

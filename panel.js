@@ -528,14 +528,19 @@
         method:'POST',
         body:JSON.stringify({csv})
       });
-      // Refresh the cloud list first, then show the duplicate table as its own view.
+      // Refresh the canonical cloud list so both newly added and ID-matched
+      // updated profiles are visible immediately after the CSV merge.
       registeredPlayersLoadRequest += 1;
       registeredPlayersLoading = false;
       await loadRegisteredPlayers();
-      renderRegisteredPlayersDuplicateView(data);
       const imported = Number(data.importedCount) || 0;
-      const duplicates = Number(data.duplicateCount) || 0;
-      setNotice(`CSV upload complete: ${formatPlayerCount(imported)} imported, ${formatPlayerCount(duplicates)} duplicate${duplicates === 1 ? '' : 's'} skipped.`);
+      const updated = Number(data.updatedCount) || 0;
+      const matched = Number(data.duplicateCount) || 0;
+      const skipped = Number(data.invalidCount) || 0;
+      const summary = [`${formatPlayerCount(imported)} imported`, `${formatPlayerCount(updated)} existing profiles updated`];
+      if (matched > updated) summary.push(`${formatPlayerCount(matched - updated)} already matched`);
+      if (skipped) summary.push(`${formatPlayerCount(skipped)} invalid rows skipped`);
+      setNotice(`CSV merge complete: ${summary.join(', ')}.`);
     } catch (error) {
       setNotice(error.message || 'Unable to upload registered players CSV.', true);
     } finally {
