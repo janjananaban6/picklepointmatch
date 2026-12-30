@@ -1821,7 +1821,12 @@ function mergeImportedRegisteredPlayerFields(existing, source, name, sourcePpmId
     'password','passwordHash','passwordEncrypted','name','playerName','displayName','nameAliases',
     'sex','skillCategory','duprID','dupr_id','dupr','self_rating'
   ]);
-  const explicitlyClearable = new Set(['nickname','gender','category','duprId','selfRating']);
+  // Empty CSV cells are not instructions to erase an existing DUPR ID.
+  // Many player exports contain a DUPR ID column with blanks for players whose
+  // IDs were not supplied; preserve the current ID unless a non-empty value is
+  // explicitly imported. Other explicitly-clearable fields retain their prior
+  // behavior.
+  const explicitlyClearable = new Set(['nickname','gender','category','selfRating']);
   for (const [key,value] of Object.entries(source || {})) {
     if (protectedFields.has(key) || value === undefined || value === null) continue;
     if (typeof value === 'string' && !value.trim() && !explicitlyClearable.has(key)) continue;
@@ -1850,8 +1855,9 @@ function mergeImportedRegisteredPlayerFields(existing, source, name, sourcePpmId
   }
   const hasDuprField = ['duprId','duprID','dupr_id','dupr'].some(key => Object.prototype.hasOwnProperty.call(source,key));
   const duprValue = source.duprId ?? source.duprID ?? source.dupr_id ?? source.dupr ?? '';
-  if (hasDuprField) {
-    existing.duprId = String(duprValue).trim().replace(/^DUPR\s*:\s*/i,'').replace(/\s+/g,'').toUpperCase().slice(0,40);
+  const importedDuprId = String(duprValue).trim().replace(/^DUPR\s*:\s*/i,'').replace(/\s+/g,'').toUpperCase().slice(0,40);
+  if (hasDuprField && importedDuprId) {
+    existing.duprId = importedDuprId;
   }
   const hasRatingField = Object.prototype.hasOwnProperty.call(source,'selfRating') || Object.prototype.hasOwnProperty.call(source,'self_rating');
   const ratingValue = source.selfRating ?? source.self_rating ?? '';

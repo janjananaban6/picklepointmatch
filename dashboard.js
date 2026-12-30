@@ -5877,8 +5877,15 @@ function playerImportFieldChanges(row) {
   };
   const fieldLabels = {name:'Name',nickname:'Nickname',gender:'Gender',category:'Skill category',duprId:'DUPR ID',selfRating:'Self rating'};
   const fields = ['name','nickname','gender','category','duprId','selfRating'];
-  const hasIncomingField = key => key === 'name' || Object.prototype.hasOwnProperty.call(incoming,key);
   const clean = value => String(value ?? '').normalize('NFC').trim().replace(/\s+/g,' ');
+  const hasIncomingField = key => {
+    if (key === 'name') return true;
+    if (!Object.prototype.hasOwnProperty.call(incoming,key)) return false;
+    // A blank DUPR ID cell means the CSV did not provide a replacement.
+    // The merge keeps the existing DUPR ID instead of clearing it.
+    if (key === 'duprId' && !clean(incoming.duprId)) return false;
+    return true;
+  };
   return fields.filter(key => hasIncomingField(key) && clean(currentValues[key]) !== clean(incoming[key]))
     .map(key => ({
       label:fieldLabels[key],
@@ -5954,7 +5961,7 @@ function playerImportReviewMarkup() {
   const actionable = counts.ready + counts.update;
   const hasPpmIds = rowsWithPpmId > 0;
   const matchingNote = hasPpmIds
-    ? `${rowsWithPpmId} of ${rows.length} CSV rows contain a PPM ID. Matching PPM IDs will replace the existing profile details from the CSV, even when the name or DUPR ID changed. The PPM ID and existing Cloud ID stay attached to that same player.`
+    ? `${rowsWithPpmId} of ${rows.length} CSV rows contain a PPM ID. Matching PPM IDs replace supplied profile details even when the name or DUPR ID changed. Blank DUPR ID cells keep the existing DUPR ID; only a nonblank imported DUPR ID replaces it. The PPM ID and existing Cloud ID stay attached to that same player.`
     : 'This CSV has no PPM ID values. It cannot merge renamed players by PPM ID. Export the current Players CSV from the system (with the PPM ID column), edit that file, and import it again.';
   const alertNote = (counts.duplicate || counts.invalid || !hasPpmIds)
     ? `<div class="player-import-alert ${hasPpmIds ? '' : 'player-import-alert-warning'}"><span class="player-import-alert-icon">${icon('info')}</span><div><strong>${counts.update} existing profiles matched by ID · ${counts.ready} new · ${counts.duplicate} duplicate${counts.duplicate === 1 ? '' : 's'}${counts.invalid ? ` · ${counts.invalid} invalid` : ''}</strong><span>${matchingNote}</span></div></div>`
