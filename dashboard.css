@@ -2132,10 +2132,12 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 650px; bac
   white-space: normal;
 }
 .player-import-table .player-import-status.ready { color: #26743e; background: #eaf7e8; }
+.player-import-table .player-import-status.update { color: #176d57; background: #e4f5ee; }
 .player-import-table .player-import-status.duplicate { color: #97651d; background: #fff1d7; }
 .player-import-table .player-import-status.invalid { color: #a54242; background: #fdeaea; }
 .player-import-table .player-import-dupr-id { color: #17866c !important; font-size: 8px !important; font-weight: 850 !important; letter-spacing: .1px; overflow-wrap: anywhere; }
 .player-import-table .player-import-count { color: #34483a; font-size: 9px; font-weight: 850; font-variant-numeric: tabular-nums; }
+.player-import-table .player-import-row-update td { background: #f5fbf7; }
 .player-import-table .player-import-row-duplicate td { background: #fffaf1; }
 .player-import-table .player-import-row-invalid td { background: #fff7f7; }
 .player-import-table .player-import-empty-row td { padding: 22px 10px; color: #87948b; text-align: center !important; font-size: 9px; }

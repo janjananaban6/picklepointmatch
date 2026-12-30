@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 
 const ROOT = __dirname;
-const APP_BUILD_VERSION = 'ppm-queueing-offline-20261227-v1';
+const APP_BUILD_VERSION = 'ppm-player-id-import-merge-20261230-v1';
 const SESSION_IMPORT_API_PATH = '/api/organizer-dashboard/sessions/import';
 const DATA_DIR = process.env.PICKLE_DATA_DIR ? path.resolve(process.env.PICKLE_DATA_DIR) : path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'live-state.json');
@@ -1423,7 +1423,13 @@ function parseRegisteredPlayersCsv(csvText) {
   }).filter(player => String(player.name || '').trim());
 }
 
-const REGISTERED_PLAYER_ID_PATTERN = /^PPM-(\d{4,})$/i;
+const REGISTERED_PLAYER_ID_PATTERN = /^PPM-?(\d+)$/i;
+function normalizeRegisteredPlayerId(value) {
+  const match = REGISTERED_PLAYER_ID_PATTERN.exec(String(value || '').trim().toUpperCase().replace(/\s+/g,''));
+  if (!match) return '';
+  const sequence = Number(match[1]);
+  return Number.isSafeInteger(sequence) && sequence > 0 ? `PPM-${String(sequence).padStart(4,'0')}` : '';
+}
 function registeredPlayerCreatedAtMs(player) {
   const value = player?.registeredAt ?? player?.registered_at ?? player?.createdAt ?? player?.created_at ?? '';
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value < 100000000000 ? value * 1000 : value;
@@ -1444,10 +1450,8 @@ function ensureRegisteredPlayerIds(players, nextSequenceHint = 1) {
   const missing = [];
   list.forEach((player, index) => {
     if (!player || typeof player !== 'object' || Array.isArray(player)) return;
-    const raw = String(player.ppmId || '').trim().toUpperCase();
-    const match = REGISTERED_PLAYER_ID_PATTERN.exec(raw);
-    const sequence = match ? Number(match[1]) : 0;
-    const canonicalId = sequence > 0 && Number.isSafeInteger(sequence) ? `PPM-${String(sequence).padStart(4, '0')}` : '';
+    const canonicalId = [player.ppmId,player.registeredPlayerId,player.playerId,player.id].map(normalizeRegisteredPlayerId).find(Boolean) || '';
+    const sequence = canonicalId ? Number(canonicalId.match(/(\d+)$/)?.[1] || 0) : 0;
     if (canonicalId && !seen.has(canonicalId)) {
       player.ppmId = canonicalId;
       seen.add(canonicalId);
@@ -1471,8 +1475,13 @@ function ensureRegisteredPlayerIds(players, nextSequenceHint = 1) {
   return Math.max(next, maximum + 1);
 }
 function registeredPlayerIdOf(player) {
-  const value = String(player?.ppmId || player?.registeredPlayerId || '').trim().toUpperCase();
-  return REGISTERED_PLAYER_ID_PATTERN.test(value) ? value : '';
+  return [player?.ppmId,player?.registeredPlayerId,player?.playerId,player?.id].map(normalizeRegisteredPlayerId).find(Boolean) || '';
+}
+function registeredPlayerCloudIdOf(player) {
+  const explicit = player?.cloudId ?? player?.registeredCloudId ?? player?.registrationCloudId;
+  if (explicit !== undefined && explicit !== null && String(explicit).trim()) return String(explicit).trim();
+  const fallback = player?.playerId ?? player?.id ?? '';
+  return normalizeRegisteredPlayerId(fallback) ? '' : String(fallback).trim();
 }
 
 async function writeFileAtomic(filePath, contents) {
@@ -1771,6 +1780,96 @@ function addRegisteredPlayerNameAlias(player, previousName) {
   if (!aliases.some(alias => normalizePlayerName(alias) === key)) aliases.push(cleanName);
   player.nameAliases = aliases.filter(alias => normalizePlayerName(alias) !== normalizePlayerName(player.name)).slice(-20);
 }
+function mergeImportedRegisteredPlayerFields(existing, source, name, sourcePpmId = '') {
+  const before = JSON.stringify(existing);
+  const previousName = String(existing.name || '').trim();
+
+  const protectedFields = new Set([
+    'id','cloudId','registeredCloudId','registrationCloudId','playerId',
+    'ppmId','registeredPlayerId','registeredAt','registered_at','createdAt','created_at',
+    'password','passwordHash','passwordEncrypted','name','playerName','displayName','nameAliases'
+  ]);
+  for (const [key,value] of Object.entries(source || {})) {
+    if (protectedFields.has(key) || value === undefined || value === null) continue;
+    if (typeof value === 'string' && !value.trim()) continue;
+    existing[key] = JSON.parse(JSON.stringify(value));
+  }
+
+  existing.name = name;
+  if (previousName && normalizePlayerName(previousName) !== normalizePlayerName(name)) {
+    addRegisteredPlayerNameAlias(existing,previousName);
+  }
+  const targetPpmId = registeredPlayerIdOf(existing) || sourcePpmId;
+  if (targetPpmId) existing.ppmId = targetPpmId;
+  if (source.nickname !== undefined && source.nickname !== null && String(source.nickname).trim()) {
+    existing.nickname = String(source.nickname).normalize('NFC').trim().replace(/\s+/g,' ').slice(0,80);
+  }
+  if (source.gender !== undefined && source.gender !== null && String(source.gender).trim()) {
+    existing.gender = String(source.gender).trim().slice(0,20);
+  }
+  if (source.category !== undefined && source.category !== null && String(source.category).trim()) {
+    existing.category = String(source.category).trim().slice(0,30);
+  }
+  const avatarValue = source.avatarId ?? source.avatarID ?? source.avatar_id;
+  if (avatarValue !== undefined && avatarValue !== null && String(avatarValue).trim()) {
+    existing.avatarId = normalizeAvatarId(avatarValue) || existing.avatarId || fallbackAvatarIdForPlayer({name,gender:existing.gender});
+  }
+  const duprValue = source.duprId ?? source.duprID ?? source.dupr_id ?? source.dupr;
+  if (duprValue !== undefined && duprValue !== null && String(duprValue).trim()) {
+    existing.duprId = String(duprValue).trim().replace(/^DUPR\s*:\s*/i,'').replace(/\s+/g,'').toUpperCase().slice(0,40);
+  }
+  const ratingValue = source.selfRating ?? source.self_rating;
+  if (ratingValue !== undefined && ratingValue !== null && String(ratingValue).trim()) {
+    existing.selfRating = String(ratingValue).trim().slice(0,40);
+  }
+  for (const key of ['matches','wins','losses']) {
+    if (source[key] !== undefined && source[key] !== null && String(source[key]).trim() !== '' && Number.isFinite(Number(source[key]))) {
+      existing[key] = Math.max(0,Math.floor(Number(source[key])));
+    }
+  }
+  return JSON.stringify(existing) !== before;
+}
+
+function collectSessionImportPlayerProfiles(incomingPlayers, incomingSessions, incomingMatches) {
+  const profiles = [];
+  const seenCloudIds = new Set();
+  const seenPpmIds = new Set();
+  const add = (raw, isRegisteredProfile = false) => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+    const name = String(raw.name || raw.playerName || raw.displayName || '').normalize('NFC').trim();
+    if (!name) return;
+    const profile = JSON.parse(JSON.stringify(raw));
+    const ppmId = registeredPlayerIdOf(profile);
+    const explicitCloudId = String(profile.cloudId ?? profile.registeredCloudId ?? profile.registrationCloudId ?? '').trim();
+    const playerId = String(profile.playerId ?? '').trim();
+    const playerIdIsPpm = Boolean(normalizeRegisteredPlayerId(playerId));
+    const cloudId = explicitCloudId || (playerId && !playerIdIsPpm ? playerId : '');
+    // Participant/match `id` is often a queue-local ID, not a registered Cloud ID.
+    // Only treat `id` as a profile identity in the dedicated registered-player table.
+    if (!isRegisteredProfile && !cloudId && !ppmId) delete profile.id;
+    if (!isRegisteredProfile && !cloudId && !ppmId) return;
+    if (cloudId && seenCloudIds.has(cloudId)) return;
+    if (ppmId && seenPpmIds.has(ppmId)) return;
+    if (cloudId) seenCloudIds.add(cloudId);
+    if (ppmId) seenPpmIds.add(ppmId);
+    profiles.push(profile);
+  };
+  for (const player of (Array.isArray(incomingPlayers) ? incomingPlayers : [])) add(player,true);
+  for (const session of (Array.isArray(incomingSessions) ? incomingSessions : [])) {
+    if (!session || typeof session !== 'object') continue;
+    const participants = Array.isArray(session.participants) ? session.participants : (Array.isArray(session.attendees) ? session.attendees : []);
+    participants.forEach(person => add(person,false));
+  }
+  for (const match of (Array.isArray(incomingMatches) ? incomingMatches : [])) {
+    if (!match || typeof match !== 'object') continue;
+    for (const side of ['team1','team2']) {
+      const players = Array.isArray(match[`${side}Players`]) ? match[`${side}Players`] : [];
+      players.forEach(person => add(person,false));
+    }
+  }
+  return profiles;
+}
+
 function mergeSessionImportPlayerProfiles(existingPlayers, incomingPlayers) {
   const players = JSON.parse(JSON.stringify(Array.isArray(existingPlayers) ? existingPlayers : []));
   const cloudIndex = new Map();
@@ -1781,18 +1880,21 @@ function mergeSessionImportPlayerProfiles(existingPlayers, incomingPlayers) {
   const usedPpmIds = new Set();
   let nextPpmSequence = 1;
   const remember = player => {
-    const cloudId = String(player?.cloudId ?? player?.id ?? '').trim();
+    const cloudId = registeredPlayerCloudIdOf(player);
     const ppmId = registeredPlayerIdOf(player);
     if (cloudId) { cloudIndex.set(cloudId,player); usedCloudIds.add(cloudId); }
-    if (ppmId) { ppmIndex.set(ppmId,player); usedPpmIds.add(ppmId); nextPpmSequence = Math.max(nextPpmSequence,Number(ppmId.match(/(\d+)$/)?.[1] || 0) + 1); }
-    for (const name of registeredPlayerNameKeys(player)) if (!nameIndex.has(name)) nameIndex.set(name,player);
+    if (ppmId) { player.ppmId = ppmId; ppmIndex.set(ppmId,player); usedPpmIds.add(ppmId); nextPpmSequence = Math.max(nextPpmSequence,Number(ppmId.match(/(\d+)$/)?.[1] || 0) + 1); }
+    for (const name of registeredPlayerNameKeys(player)) nameIndex.set(name,player);
     const dupr = registeredCloudDuprId(player);
-    if (dupr && !duprIndex.has(dupr)) duprIndex.set(dupr,player);
+    if (dupr) duprIndex.set(dupr,player);
   };
   players.forEach(remember);
   const cloudIdRemap = {};
   const ppmIdRemap = {};
+  const profileByCloudId = {};
+  const profileByPpmId = {};
   let importedCount = 0;
+  let updatedCount = 0;
   let duplicateCount = 0;
   let invalidCount = 0;
   const allocatePpmId = () => {
@@ -1808,42 +1910,54 @@ function mergeSessionImportPlayerProfiles(existingPlayers, incomingPlayers) {
     delete source.password;
     delete source.passwordHash;
     delete source.passwordEncrypted;
-    const name = String(source.name || source.playerName || '').normalize('NFC').trim().replace(/\s+/g,' ').slice(0,120);
+    const name = String(source.name || source.playerName || source.displayName || '').normalize('NFC').trim().replace(/\s+/g,' ').slice(0,120);
     if (!name) { invalidCount += 1; continue; }
-    const sourceCloudId = String(source.cloudId ?? source.id ?? '').trim();
-    const sourcePpmId = registeredPlayerIdOf(source);
+    const genericId = source.playerId ?? source.id ?? '';
+    const sourcePpmId = registeredPlayerIdOf(source) || normalizeRegisteredPlayerId(genericId);
+    const explicitCloudId = [source.cloudId,source.registeredCloudId,source.registrationCloudId].map(value => String(value ?? '').trim()).find(Boolean) || '';
+    const sourceCloudId = explicitCloudId || (normalizeRegisteredPlayerId(genericId) ? '' : String(genericId ?? '').trim());
     const sourceDuprId = registeredCloudDuprId(source);
     const gender = String(source.gender || '').trim().slice(0,20);
     const nameKey = normalizePlayerName(name);
-    const duprExisting = sourceDuprId ? duprIndex.get(sourceDuprId) : null;
-    let existing = sourceCloudId ? cloudIndex.get(sourceCloudId) : null;
-    if (!existing && sourcePpmId) {
-      const candidate = ppmIndex.get(sourcePpmId);
-      if (candidate && registeredPlayerNameMatches(candidate,source)) existing = candidate;
+
+    const cloudExisting = sourceCloudId ? cloudIndex.get(sourceCloudId) : null;
+    const ppmExisting = sourcePpmId ? ppmIndex.get(sourcePpmId) : null;
+    if (cloudExisting && ppmExisting && cloudExisting !== ppmExisting) {
+      invalidCount += 1;
+      continue;
     }
-    if (!existing && duprExisting && registeredPlayerNameMatches(duprExisting,source)) existing = duprExisting;
-    if (!existing && nameKey) {
+    let existing = cloudExisting || ppmExisting || null;
+    // Once a permanent PPM/Cloud ID is supplied it is the sole identity key.
+    // DUPR ID and names are only safe fallback keys for legacy rows without IDs.
+    if (!existing && !sourceCloudId && !sourcePpmId && sourceDuprId) existing = duprIndex.get(sourceDuprId) || null;
+    if (!existing && !sourceCloudId && !sourcePpmId && nameKey) {
       const candidate = nameIndex.get(nameKey);
       const candidateDupr = registeredCloudDuprId(candidate);
       const genderMatches = !gender || !candidate?.gender || normalizePlayerName(gender) === normalizePlayerName(candidate.gender);
       const duprCompatible = !sourceDuprId || !candidateDupr || sourceDuprId === candidateDupr;
       if (candidate && genderMatches && duprCompatible) existing = candidate;
     }
+
     if (existing) {
       duplicateCount += 1;
-      const targetCloudId = String(existing.cloudId ?? existing.id ?? '').trim();
+      const changed = mergeImportedRegisteredPlayerFields(existing,source,name,sourcePpmId);
+      if (changed) updatedCount += 1;
+      const targetCloudId = registeredPlayerCloudIdOf(existing);
       const targetPpmId = registeredPlayerIdOf(existing);
       if (sourceCloudId && targetCloudId) cloudIdRemap[sourceCloudId] = targetCloudId;
       if (sourcePpmId && targetPpmId) ppmIdRemap[sourcePpmId] = targetPpmId;
+      if (targetCloudId) profileByCloudId[targetCloudId] = existing;
+      if (targetPpmId) profileByPpmId[targetPpmId] = existing;
+      remember(existing);
       continue;
     }
 
-    let cloudIdNumber = Number(source.cloudId ?? source.id);
+    let cloudIdNumber = Number(sourceCloudId);
     let cloudId = Number.isSafeInteger(cloudIdNumber) && cloudIdNumber > 0 && !usedCloudIds.has(String(cloudIdNumber))
       ? cloudIdNumber
       : Date.now() + Math.floor(Math.random() * 100000);
     while (usedCloudIds.has(String(cloudId))) cloudId += 1;
-    let ppmId = sourcePpmId && !usedPpmIds.has(sourcePpmId) ? sourcePpmId : allocatePpmId();
+    const ppmId = sourcePpmId && !usedPpmIds.has(sourcePpmId) ? sourcePpmId : allocatePpmId();
     if (sourcePpmId && !usedPpmIds.has(sourcePpmId)) usedPpmIds.add(sourcePpmId);
     const registeredAtValue = source.registeredAt ?? source.registered_at ?? source.createdAt ?? source.created_at;
     const registeredAtDate = registeredAtValue ? new Date(registeredAtValue) : null;
@@ -1868,24 +1982,122 @@ function mergeSessionImportPlayerProfiles(existingPlayers, incomingPlayers) {
     importedCount += 1;
     if (sourceCloudId) cloudIdRemap[sourceCloudId] = String(cloudId);
     if (sourcePpmId) ppmIdRemap[sourcePpmId] = ppmId;
+    profileByCloudId[String(cloudId)] = imported;
+    profileByPpmId[ppmId] = imported;
     remember(imported);
   }
-  return {players,cloudIdRemap,ppmIdRemap,importedCount,duplicateCount,invalidCount,nextPpmSequence};
+  return {players,cloudIdRemap,ppmIdRemap,profileByCloudId,profileByPpmId,importedCount,updatedCount,duplicateCount,invalidCount,nextPpmSequence};
 }
 function remapSessionImportPerson(person, profileMerge) {
   if (!person || typeof person !== 'object' || Array.isArray(person)) return person;
   const clone = JSON.parse(JSON.stringify(person));
   const cloudMap = profileMerge?.cloudIdRemap || {};
   const ppmMap = profileMerge?.ppmIdRemap || {};
+  const incomingCloudIds = [clone.registeredCloudId,clone.registrationCloudId,clone.cloudId,
+    normalizeRegisteredPlayerId(clone.playerId) ? '' : clone.playerId]
+    .map(value => String(value ?? '').trim()).filter(Boolean);
+  const incomingPpmIds = [clone.ppmId,clone.registeredPlayerId,clone.playerId,clone.id]
+    .map(normalizeRegisteredPlayerId).filter(Boolean);
   for (const key of ['registeredCloudId','registrationCloudId','cloudId','playerId']) {
     const value = String(clone[key] ?? '').trim();
     if (value && cloudMap[value]) clone[key] = cloudMap[value];
   }
   for (const key of ['ppmId','registeredPlayerId']) {
-    const value = String(clone[key] ?? '').trim().toUpperCase();
+    const value = normalizeRegisteredPlayerId(clone[key]);
     if (value && ppmMap[value]) clone[key] = ppmMap[value];
   }
+  const profilesByCloudId = profileMerge?.profileByCloudId || {};
+  const profilesByPpmId = profileMerge?.profileByPpmId || {};
+  let profile = null;
+  for (const id of incomingCloudIds) {
+    profile = profilesByCloudId[cloudMap[id] || id] || profilesByCloudId[id] || profile;
+    if (profile) break;
+  }
+  if (!profile) {
+    for (const id of incomingPpmIds) {
+      profile = profilesByPpmId[ppmMap[id] || id] || profilesByPpmId[id] || profile;
+      if (profile) break;
+    }
+  }
+  if (profile) {
+    if (profile.ppmId) clone.ppmId = profile.ppmId;
+    if (profile.cloudId) clone.registeredCloudId = String(profile.cloudId);
+    if (profile.name) {
+      clone.name = profile.name;
+      if (Object.prototype.hasOwnProperty.call(clone,'playerName')) clone.playerName = profile.name;
+      if (Object.prototype.hasOwnProperty.call(clone,'displayName')) clone.displayName = profile.name;
+    }
+    for (const key of ['nickname','gender','category','duprId','selfRating','avatarId']) {
+      if (profile[key] !== undefined && profile[key] !== null && String(profile[key]).trim() !== '') clone[key] = profile[key];
+    }
+  }
   return clone;
+}
+function importedPlayerCloudIdOf(person) {
+  const explicit = person?.registeredCloudId || person?.registrationCloudId || person?.cloudId;
+  if (explicit !== undefined && explicit !== null && String(explicit).trim()) return String(explicit).trim();
+  const fallback = person?.playerId || '';
+  return normalizeRegisteredPlayerId(fallback) ? '' : String(fallback).trim();
+}
+function importedPlayerPpmIdOf(person) {
+  return [person?.ppmId,person?.registeredPlayerId,person?.playerId,person?.id].map(normalizeRegisteredPlayerId).find(Boolean) || '';
+}
+function sameImportedRegisteredPlayer(left, right) {
+  const leftCloud = importedPlayerCloudIdOf(left);
+  const rightCloud = importedPlayerCloudIdOf(right);
+  if (leftCloud && rightCloud && leftCloud === rightCloud) return true;
+  const leftPpm = importedPlayerPpmIdOf(left);
+  const rightPpm = importedPlayerPpmIdOf(right);
+  return Boolean(leftPpm && rightPpm && leftPpm === rightPpm);
+}
+function mergeImportedPersonProfileSnapshot(target, source) {
+  if (!target || !source || !sameImportedRegisteredPlayer(target,source)) return false;
+  let changed = false;
+  for (const key of ['name','nickname','gender','category','duprId','selfRating','avatarId']) {
+    const value = source[key];
+    if (value === undefined || value === null || String(value).trim() === '') continue;
+    if (String(target[key] ?? '') === String(value)) continue;
+    target[key] = value;
+    changed = true;
+  }
+  for (const key of ['registeredCloudId','ppmId']) {
+    const value = key === 'ppmId' ? importedPlayerPpmIdOf(source) : importedPlayerCloudIdOf(source);
+    if (!value || String(target[key] ?? '') === value) continue;
+    target[key] = value;
+    changed = true;
+  }
+  if (Object.prototype.hasOwnProperty.call(target,'playerName') && source.name && target.playerName !== source.name) {
+    target.playerName = source.name;
+    changed = true;
+  }
+  if (Object.prototype.hasOwnProperty.call(target,'displayName') && source.name && target.displayName !== source.name) {
+    target.displayName = source.name;
+    changed = true;
+  }
+  return changed;
+}
+function mergeImportedMatchPlayerSnapshots(existingMatch, importedMatch) {
+  if (!existingMatch || !importedMatch) return false;
+  let changed = false;
+  for (const side of ['team1','team2']) {
+    let sideChanged = false;
+    const key = `${side}Players`;
+    const current = Array.isArray(existingMatch[key]) ? existingMatch[key] : [];
+    const incoming = Array.isArray(importedMatch[key]) ? importedMatch[key] : [];
+    for (const importedPlayer of incoming) {
+      const target = current.find(player => sameImportedRegisteredPlayer(player,importedPlayer));
+      if (target && mergeImportedPersonProfileSnapshot(target,importedPlayer)) sideChanged = true;
+    }
+    if (sideChanged && current.length) {
+      const namesKey = `${side}Names`;
+      const nextNames = current.map(player => String(player?.name || '')).filter(Boolean);
+      if (JSON.stringify(existingMatch[namesKey] || []) !== JSON.stringify(nextNames)) {
+        existingMatch[namesKey] = nextNames;
+      }
+    }
+    if (sideChanged) changed = true;
+  }
+  return changed;
 }
 
 function removeRegisteredPlayerNameAlias(player, previousName) {
@@ -3552,85 +3764,11 @@ async function handle(req, res) {
         const currentPlayers = Array.isArray(savedPlayers)
           ? savedPlayers
           : (Array.isArray(currentRecords.players) ? currentRecords.players : []);
-        const nameIndex = new Map();
-        const duprIndex = new Map();
-        const usedCloudIds = new Set();
-        const rememberPlayer = player => {
-          for (const nameKey of registeredPlayerNameKeys(player)) {
-            if (!nameIndex.has(nameKey)) nameIndex.set(nameKey,player);
-          }
-          const duprKey = registeredCloudDuprId(player);
-          if (duprKey && !duprIndex.has(duprKey)) duprIndex.set(duprKey,player);
-          const cloudId = Number(player?.cloudId ?? player?.id);
-          if (Number.isSafeInteger(cloudId) && cloudId > 0) usedCloudIds.add(cloudId);
-        };
-        currentPlayers.forEach(rememberPlayer);
+        const profileMerge = mergeSessionImportPlayerProfiles(currentPlayers,incomingPlayers);
+        const mergedPlayers = profileMerge.players;
+        const hasProfileChanges = profileMerge.importedCount > 0 || profileMerge.updatedCount > 0;
 
-        const importedPlayers = [];
-        const duplicates = [];
-        let invalidCount = 0;
-        for (let index = 0; index < incomingPlayers.length; index += 1) {
-          const source = incomingPlayers[index];
-          if (!source || typeof source !== 'object' || Array.isArray(source)) {
-            invalidCount += 1;
-            continue;
-          }
-          const incoming = withoutOpgFields(source);
-          const name = String(incoming?.name || '').normalize('NFC').trim().replace(/\s+/g,' ').slice(0,120);
-          if (!name) {
-            invalidCount += 1;
-            continue;
-          }
-          const duprId = String(incoming?.duprId ?? incoming?.duprID ?? incoming?.dupr_id ?? incoming?.dupr ?? '')
-            .trim().replace(/^DUPR\s*:\s*/i,'').replace(/\s+/g,'').toUpperCase().slice(0,40);
-          const nameKey = normalizePlayerName(name);
-          const duprKey = registeredCloudDuprId({duprId});
-          const nameMatch = nameIndex.get(nameKey);
-          const duprMatch = duprKey ? duprIndex.get(duprKey) : null;
-          if (nameMatch || duprMatch) {
-            const matches = [nameMatch,duprMatch].filter(Boolean);
-            const existingNames = [...new Set(matches.map(player => String(player?.name || '').trim()).filter(Boolean))];
-            duplicates.push({
-              rowNumber:index + 2,
-              name,
-              duprId,
-              matchedBy:nameMatch && duprMatch ? 'Name + DUPR ID' : (nameMatch ? 'Name' : 'DUPR ID'),
-              existingName:existingNames.join(' / ') || 'Already registered'
-            });
-            continue;
-          }
-
-          let cloudId = Number(incoming.cloudId ?? incoming.id);
-          if (!Number.isSafeInteger(cloudId) || cloudId <= 0 || usedCloudIds.has(cloudId)) {
-            do { cloudId = Date.now() + Math.floor(Math.random() * 100000); }
-            while (usedCloudIds.has(cloudId));
-          }
-          const registeredAtValue = incoming.registeredAt ?? incoming.registered_at ?? incoming.createdAt ?? incoming.created_at;
-          const registeredAtDate = registeredAtValue ? new Date(registeredAtValue) : null;
-          const registeredAt = registeredAtDate && Number.isFinite(registeredAtDate.getTime())
-            ? registeredAtDate.toISOString()
-            : new Date().toISOString();
-          const gender = String(incoming.gender || '').trim().slice(0,20);
-          const imported = {
-            cloudId,
-            registeredAt,
-            name,
-            nickname:String(incoming.nickname || '').normalize('NFC').trim().replace(/\s+/g,' ').slice(0,80),
-            gender,
-            category:String(incoming.category || 'Unspecified').trim().slice(0,30),
-            avatarId:normalizeAvatarId(incoming.avatarId ?? incoming.avatarID ?? incoming.avatar_id) || fallbackAvatarIdForPlayer({name,gender}),
-            duprId,
-            selfRating:String(incoming.selfRating ?? incoming.self_rating ?? '').trim().slice(0,40),
-            matches:Math.max(0,Math.floor(Number(incoming.matches) || 0)),
-            wins:Math.max(0,Math.floor(Number(incoming.wins) || 0)),
-            losses:Math.max(0,Math.floor(Number(incoming.losses) || 0))
-          };
-          importedPlayers.push(imported);
-          rememberPlayer(imported);
-        }
-
-        const mergedPlayers = [...currentPlayers,...importedPlayers];
-        if (importedPlayers.length) {
+        if (hasProfileChanges) {
           const previousCloudRecords = sharedCloudRecords;
           const previousCloudRevision = sharedCloudRevision;
           const previousCloudUpdatedAt = sharedCloudUpdatedAt;
@@ -3662,10 +3800,10 @@ async function handle(req, res) {
         }
         return sendJson(res,200,{
           ok:true,
-          importedCount:importedPlayers.length,
-          duplicateCount:duplicates.length,
-          invalidCount,
-          duplicates,
+          importedCount:profileMerge.importedCount,
+          updatedCount:profileMerge.updatedCount,
+          duplicateCount:profileMerge.duplicateCount,
+          invalidCount:profileMerge.invalidCount,
           count:mergedPlayers.length,
           updatedAt:sharedCloudUpdatedAt
         });
@@ -3864,9 +4002,10 @@ async function handle(req, res) {
       return await withRegisteredPlayerCommitLock(async () => {
       const currentRecords = sharedCloudRecords || {players:[],logs:[],sessions:[]};
       const savedRegisteredPlayers = await loadRegisteredPlayersCsv();
+      const importProfileCandidates = collectSessionImportPlayerProfiles(incomingPlayers,incomingSessions,incomingMatches);
       const profileMerge = mergeSessionImportPlayerProfiles(
         Array.isArray(savedRegisteredPlayers) ? savedRegisteredPlayers : (Array.isArray(currentRecords.players) ? currentRecords.players : []),
-        incomingPlayers
+        importProfileCandidates
       );
       const records = JSON.parse(JSON.stringify(currentRecords));
       records.players = profileMerge.players;
@@ -3894,7 +4033,7 @@ async function handle(req, res) {
       let duplicateMatchCount = 0;
       let enrichedMatchCount = 0;
       let attendanceChanged = false;
-      let changed = profileMerge.importedCount > 0;
+      let changed = profileMerge.importedCount > 0 || profileMerge.updatedCount > 0;
 
       const isMissingImportValue = value => value === undefined || value === null || value === '' ||
         (Array.isArray(value) && value.length === 0) ||
@@ -3916,12 +4055,38 @@ async function handle(req, res) {
           const snapshot = attendancePersonSnapshot(person);
           if (!snapshot) continue;
           const key = attendanceIdentity(snapshot);
-          if (removedKeys.has(key) || known.has(key)) continue;
+          if (removedKeys.has(key)) continue;
+          const existing = session.participants.find(current => attendanceIdentity(current) === key || sameImportedRegisteredPlayer(current,snapshot));
+          if (existing) {
+            if (mergeImportedPersonProfileSnapshot(existing,snapshot)) changed = true;
+            known.add(key);
+            continue;
+          }
+          if (known.has(key)) continue;
           session.participants.push(snapshot);
           known.add(key);
           added += 1;
         }
         return added;
+      };
+      const mergeImportedAttendanceParticipants = (bucket, incoming) => {
+        const removed = new Set(bucket.removed.map(String));
+        let added = 0;
+        let updated = false;
+        for (const raw of incoming) {
+          const snapshot = attendancePersonSnapshot(raw);
+          if (!snapshot) continue;
+          const key = attendanceIdentity(snapshot);
+          if (removed.has(key)) continue;
+          const existing = bucket.participants.find(current => attendanceIdentity(current) === key || sameImportedRegisteredPlayer(current,snapshot));
+          if (existing) {
+            if (mergeImportedPersonProfileSnapshot(existing,snapshot)) updated = true;
+            continue;
+          }
+          bucket.participants.push(snapshot);
+          added += 1;
+        }
+        return {added,updated};
       };
 
       for (let index = 0; index < incomingSessions.length; index += 1) {
@@ -4042,12 +4207,11 @@ async function handle(req, res) {
         const removedKeys = new Set(bucket.removed.map(String));
         const addedSessionParticipants = mergeSessionParticipants(session, [...bucket.participants, ...importedParticipants], removedKeys);
         if (addedSessionParticipants) changed = true;
-        const previousAttendanceCount = bucket.participants.length;
-        if (mergeAttendanceRoster(bucket, importedParticipants)) {
+        const importedAttendanceMerge = mergeImportedAttendanceParticipants(bucket,importedParticipants);
+        if (importedAttendanceMerge.added || importedAttendanceMerge.updated) {
           attendanceChanged = true;
           changed = true;
         }
-        if (bucket.participants.length !== previousAttendanceCount) attendanceChanged = true;
         const nextPlayerCount = bucket.participants.length;
         if (Number(session.playerCount) !== nextPlayerCount) {
           session.playerCount = nextPlayerCount;
@@ -4075,7 +4239,8 @@ async function handle(req, res) {
         if (existingMatch) {
           duplicateMatchCount += 1;
           const matchWasEnriched = fillMissingFields(existingMatch, source, new Set(['id','sessionId','organizerId']));
-          if (matchWasEnriched) {
+          const matchPlayersUpdated = mergeImportedMatchPlayerSnapshots(existingMatch,source);
+          if (matchWasEnriched || matchPlayersUpdated) {
             enrichedMatchCount += 1;
             changed = true;
           }
@@ -4117,6 +4282,7 @@ async function handle(req, res) {
           importedMatchCount,
           enrichedMatchCount,
           importedPlayerCount:profileMerge.importedCount,
+          updatedPlayerCount:profileMerge.updatedCount,
           duplicatePlayerCount:profileMerge.duplicateCount,
           invalidPlayerCount:profileMerge.invalidCount,
           duplicateCount,
@@ -4162,6 +4328,7 @@ async function handle(req, res) {
         importedMatchCount,
         enrichedMatchCount,
         importedPlayerCount:profileMerge.importedCount,
+        updatedPlayerCount:profileMerge.updatedCount,
         duplicatePlayerCount:profileMerge.duplicateCount,
         invalidPlayerCount:profileMerge.invalidCount,
         duplicateCount,
@@ -4995,7 +5162,7 @@ async function handle(req, res) {
       const incomingPlayers = incoming.players.slice(0,50000).map(withoutOpgFields)
         .filter(player => player && typeof player === 'object' && !Array.isArray(player));
       for (const player of incomingPlayers) {
-        const cloudId = String(player?.cloudId ?? player?.id ?? '').trim();
+        const cloudId = registeredPlayerCloudIdOf(player);
         const previous = priorPlayersByCloudId.get(cloudId);
         if (!previous) continue;
         // Server-issued PPM IDs are immutable, including for older browser clients.
