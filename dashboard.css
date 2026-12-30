@@ -9156,3 +9156,49 @@ html {
   .session-backup-card .session-actions{justify-content:flex-start}
   .session-backup-card .session-actions .btn{min-height:34px}
 }
+
+/* Player CSV merge preview: show the current profile and every changed field. */
+.player-import-table .player-import-row-change {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  max-width: 100%;
+  margin-top: 3px;
+  color: #567163;
+  font-size: 7px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.player-import-table .player-import-row-change > span { display: inline; }
+.player-import-table .player-import-row-change b { color: #69796e; font-weight: 750; }
+.player-import-table .player-import-row-change strong { display: inline; color: #176d57; font-size: inherit; font-weight: 850; }
+.player-import-table .player-import-row-change.no-changes { color: #87948b; }
+.player-import-modal:not(.dupr-export-modal):not(.court-import-modal) .player-import-table tbody tr[data-player-import-row],
+.player-import-modal:not(.dupr-export-modal):not(.court-import-modal) .player-import-table tbody tr[data-player-import-row] td {
+  height: auto !important;
+  min-height: 54px !important;
+  max-height: none !important;
+}
+.player-import-modal:not(.dupr-export-modal):not(.court-import-modal) .player-import-table tbody tr[data-player-import-row] td {
+  overflow: visible !important;
+  vertical-align: top !important;
+}
+.player-import-modal:not(.dupr-export-modal):not(.court-import-modal) .player-import-table .player-import-person-cell > strong {
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: normal !important;
+}
+.player-import-modal:not(.dupr-export-modal):not(.court-import-modal) .player-import-table .player-import-row-detail,
+.player-import-modal:not(.dupr-export-modal):not(.court-import-modal) .player-import-table .player-import-row-change {
+  max-height: none !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: normal !important;
+}
+.player-import-modal .player-import-alert-warning {
+  border-color: #f0d7a8;
+  background: #fffaf0;
+}

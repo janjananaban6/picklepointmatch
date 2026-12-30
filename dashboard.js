@@ -5671,10 +5671,26 @@ function exportCourts() {
 }
 
 function normalizePlayerImportPpmId(value) {
-  const match = /^PPM-?(\d+)$/i.exec(String(value || '').trim().toUpperCase().replace(/\s+/g,''));
+  // Accept the permanent ID in the common formats used in exported/imported CSVs:
+  // PPM-123456, ppm123456, PPM 123456, and PPM_123456.
+  const normalized = String(value ?? '').trim().toUpperCase().replace(/[\s_]/g, '');
+  const match = /^PPM-?(\d+)$/i.exec(normalized);
   if (!match) return '';
   const sequence = Number(match[1]);
   return Number.isSafeInteger(sequence) && sequence > 0 ? `PPM-${String(sequence).padStart(4,'0')}` : '';
+}
+
+function playerImportPpmIdOf(player) {
+  if (!player || typeof player !== 'object') return '';
+  const sources = [player, player.raw, player.playerData, player.profile].filter(value => value && typeof value === 'object');
+  const keys = ['ppmId','ppmID','ppm_id','registeredPlayerId','registered_player_id','playerPpmId','playerPPMId','player_ppm_id','playerId','player_id','id'];
+  for (const source of sources) {
+    for (const key of keys) {
+      const normalized = normalizePlayerImportPpmId(source[key]);
+      if (normalized) return normalized;
+    }
+  }
+  return '';
 }
 
 function parsePlayerImportCsv(text) {
@@ -5684,8 +5700,8 @@ function parsePlayerImportCsv(text) {
   const headers = rows.shift().map(normalizeCsvHeader);
   const columns = {
     cloudId: csvColumnIndex(headers, ['cloudid', 'registeredcloudid', 'registrationcloudid', 'cloudplayerid']),
-    ppmId: csvColumnIndex(headers, ['ppmid', 'ppmplayerid', 'playerppmid', 'registeredplayerid', 'picklepoinplayerid']),
-    playerId: csvColumnIndex(headers, ['playerid', 'registeredid', 'playeridentifier']),
+    ppmId: csvColumnIndex(headers, ['ppmid', 'ppmplayerid', 'playerppmid', 'ppmregisteredid', 'registeredplayerid', 'registeredppmplayerid', 'permanentplayerid', 'picklepoinplayerid']),
+    playerId: csvColumnIndex(headers, ['playerid', 'registeredid', 'playeridentifier', 'permanentid']),
     id: csvColumnIndex(headers, ['id']),
     name: csvColumnIndex(headers, ['name', 'fullname', 'playername', 'playerfullname', 'playersfullname', 'fullplayername', 'displayname']),
     nickname: csvColumnIndex(headers, ['nickname', 'nick', 'playernickname']),
@@ -5739,12 +5755,13 @@ function analyzePlayerImportRows(rows) {
   const existingCloudIds = new Map();
   const existingPpmIds = new Map();
   existingPlayers.forEach(player => {
-    const nameKey = normalizeName(player.name);
-    const duprKey = normalizeDuprId(player.duprId || player.duprID || player.dupr_id);
-    const explicitCloudId = player.cloudId ?? player.registeredCloudId ?? player.registrationCloudId;
-    const genericId = player.playerId ?? player.id ?? '';
+    const raw = player?.raw && typeof player.raw === 'object' ? player.raw : player;
+    const nameKey = normalizeName(player.name || raw.name);
+    const duprKey = normalizeDuprId(player.duprId || raw.duprId || raw.duprID || raw.dupr_id);
+    const explicitCloudId = raw.cloudId ?? raw.registeredCloudId ?? raw.registrationCloudId ?? player.cloudId;
+    const genericId = raw.playerId ?? raw.player_id ?? raw.id ?? player.id ?? '';
     const cloudKey = String(explicitCloudId ?? (normalizePlayerImportPpmId(genericId) ? '' : genericId)).trim();
-    const ppmKey = [player.ppmId,player.registeredPlayerId,player.playerId,player.id].map(normalizePlayerImportPpmId).find(Boolean) || '';
+    const ppmKey = playerImportPpmIdOf(player);
     if (nameKey && !existingNames.has(nameKey)) existingNames.set(nameKey, player);
     if (duprKey && !existingDuprIds.has(duprKey)) existingDuprIds.set(duprKey, player);
     if (cloudKey && !existingCloudIds.has(cloudKey)) existingCloudIds.set(cloudKey, player);
@@ -5759,12 +5776,11 @@ function analyzePlayerImportRows(rows) {
     const nameKey = normalizeName(row.player.name);
     const duprKey = normalizeDuprId(row.player.duprId);
     const cloudKey = String(row.player.cloudId || '').trim();
-    const ppmKey = [row.player.ppmId,row.player.playerId,row.player.id].map(normalizePlayerImportPpmId).find(Boolean) || '';
+    const ppmKey = playerImportPpmIdOf(row.player);
     if (!nameKey) return { ...row, status: 'invalid', reasons: [], duplicateOf: 'Full name is required.' };
 
-    // PPM ID is the canonical registered-player identity. When it is present,
-    // never reject or redirect the match because a Cloud ID/name/DUPR value
-    // differs; Cloud ID is only the fallback when the CSV has no PPM ID.
+    // If the CSV has a PPM ID, this match is authoritative. A changed name,
+    // nickname, gender, category, DUPR ID, or Cloud ID cannot break the match.
     const idMatch = ppmKey
       ? (existingPpmIds.get(ppmKey) || null)
       : (cloudKey ? existingCloudIds.get(cloudKey) || null : null);
@@ -5779,16 +5795,17 @@ function analyzePlayerImportRows(rows) {
     const duprMatch = !hasStableId && duprKey ? existingDuprIds.get(duprKey) : null;
     const fileDuprMatch = !hasStableId && duprKey ? seenDuprIds.get(duprKey) : null;
     const nameCandidate = !hasStableId && !duprMatch && nameKey ? existingNames.get(nameKey) : null;
-    const candidateDupr = normalizeDuprId(nameCandidate?.duprId || nameCandidate?.duprID || nameCandidate?.dupr_id);
+    const nameCandidateRaw = nameCandidate?.raw && typeof nameCandidate.raw === 'object' ? nameCandidate.raw : nameCandidate;
+    const candidateDupr = normalizeDuprId(nameCandidate?.duprId || nameCandidateRaw?.duprId || nameCandidateRaw?.duprID || nameCandidateRaw?.dupr_id);
     const nameMatch = nameCandidate && (!duprKey || !candidateDupr || duprKey === candidateDupr) ? nameCandidate : null;
     const fileNameCandidate = !hasStableId && !duprMatch && !fileDuprMatch && nameKey ? seenNames.get(nameKey) : null;
     const fileNameCandidateDupr = normalizeDuprId(fileNameCandidate?.player?.duprId);
     const fileNameMatch = fileNameCandidate && (!duprKey || !fileNameCandidateDupr || duprKey === fileNameCandidateDupr) ? fileNameCandidate : null;
-    const updateTarget = idMatch || duprMatch;
-    const duplicateTarget = fileDuprMatch || nameMatch || fileNameMatch;
-    const reasons = updateTarget ? [idMatch ? (ppmKey ? 'PPM ID' : 'Cloud ID') : 'DUPR ID'] : [];
+    // Existing profiles are updated only when a permanent ID matches.
+    // DUPR/name matches without an ID are only warnings, never merge targets.
+    const updateTarget = idMatch;
     const duplicateTargets = [];
-    if (duprMatch && !idMatch) duplicateTargets.push(`List: ${duprMatch.name}`);
+    if (duprMatch && !idMatch) duplicateTargets.push(`Possible existing profile: ${duprMatch.name} (PPM ID required to merge)`);
     if (nameMatch) duplicateTargets.push(`List: ${nameMatch.name}`);
     if (fileDuprMatch) duplicateTargets.push(`CSV row ${fileDuprMatch.rowNumber}: ${fileDuprMatch.player.name}`);
     if (fileNameMatch) duplicateTargets.push(`CSV row ${fileNameMatch.rowNumber}: ${fileNameMatch.player.name}`);
@@ -5798,8 +5815,11 @@ function analyzePlayerImportRows(rows) {
     if (nameKey && !seenNames.has(nameKey)) seenNames.set(nameKey,row);
     if (duprKey && !seenDuprIds.has(duprKey)) seenDuprIds.set(duprKey,row);
 
-    if (updateTarget) return { ...row, status: 'update', reasons, duplicateOf: String(updateTarget.name || 'Existing registered profile') };
-    if (duplicateTarget) return { ...row, status: 'duplicate', reasons: [fileDuprMatch ? 'DUPR ID' : 'Full name'], duplicateOf: [...new Set(duplicateTargets)].join(' · ') };
+    if (updateTarget) {
+      const matchedBy = idMatch ? (ppmKey ? 'PPM ID' : 'Cloud ID') : 'DUPR ID';
+      return { ...row, status: 'update', reasons: [matchedBy], matchedBy, existingProfile: updateTarget, duplicateOf: String(updateTarget.name || 'Existing registered profile') };
+    }
+    if (duplicateTargets.length) return { ...row, status: 'duplicate', reasons: [hasStableId ? (fileDuprMatch ? 'DUPR ID' : 'Full name') : 'PPM ID required'], duplicateOf: [...new Set(duplicateTargets)].join(' · ') };
     return { ...row, status: 'ready', reasons: [], duplicateOf: '' };
   });
 }
@@ -5842,16 +5862,42 @@ function applyPlayerImportPreviewFilters() {
   });
 }
 
+function playerImportFieldChanges(row) {
+  const existing = row?.existingProfile;
+  if (!existing) return [];
+  const raw = existing.raw && typeof existing.raw === 'object' ? existing.raw : existing;
+  const incoming = row.player || {};
+  const currentValues = {
+    name: existing.name || raw.name || '',
+    nickname: existing.nickname ?? raw.nickname ?? '',
+    gender: existing.gender ?? raw.gender ?? raw.sex ?? '',
+    category: existing.category ?? raw.category ?? raw.skillCategory ?? '',
+    duprId: existing.duprId ?? raw.duprId ?? raw.duprID ?? raw.dupr_id ?? raw.dupr ?? '',
+    selfRating: existing.selfRating ?? raw.selfRating ?? raw.self_rating ?? ''
+  };
+  const fieldLabels = {name:'Name',nickname:'Nickname',gender:'Gender',category:'Skill category',duprId:'DUPR ID',selfRating:'Self rating'};
+  const fields = ['name','nickname','gender','category','duprId','selfRating'];
+  const hasIncomingField = key => key === 'name' || Object.prototype.hasOwnProperty.call(incoming,key);
+  const clean = value => String(value ?? '').normalize('NFC').trim().replace(/\s+/g,' ');
+  return fields.filter(key => hasIncomingField(key) && clean(currentValues[key]) !== clean(incoming[key]))
+    .map(key => ({
+      label:fieldLabels[key],
+      from:clean(currentValues[key]) || '(empty)',
+      to:clean(incoming[key]) || '(cleared)'
+    }));
+}
+
 function playerImportReviewMarkup() {
   const rows = asArray(pendingPlayerImport?.rows);
   const counts = playerImportCounts(rows);
   const filter = pendingPlayerImport?.filter || 'all';
+  const rowsWithPpmId = rows.filter(row => playerImportPpmIdOf(row.player)).length;
   const tableRows = rows.map((row, index) => {
     const statusClass = row.status === 'ready' ? 'ready' : row.status === 'update' ? 'update' : row.status === 'duplicate' ? 'duplicate' : 'invalid';
     const statusLabel = row.status === 'ready'
       ? 'New player'
       : row.status === 'update'
-        ? `Update · ${row.reasons.join(' + ')}`
+        ? `Merge · ${row.matchedBy || row.reasons.join(' + ')}`
         : row.status === 'duplicate'
           ? `Duplicate · ${row.reasons.join(' + ')}`
           : row.status === 'invalid' && row.reasons.includes('Player ID conflict')
@@ -5863,18 +5909,28 @@ function playerImportReviewMarkup() {
     const genderClass = gender.toLowerCase() === 'male' ? 'gender-male' : gender.toLowerCase() === 'female' ? 'gender-female' : '';
     const stats = playerStats(row.player);
     const fullName = `${row.player.name || 'Unnamed player'}${row.player.nickname ? ` (${row.player.nickname})` : ''}`;
-    const playerId = row.player.ppmId || row.player.cloudId || '';
+    const playerId = playerImportPpmIdOf(row.player) || row.player.cloudId || '';
     const searchText = normalizeName([
       row.player.name, row.player.nickname, row.player.ppmId, row.player.cloudId, category, gender, row.player.duprId,
       statusLabel, row.duplicateOf, row.reasons.join(' ')
     ].join(' '));
-    const duplicateDetail = row.status === 'update'
-      ? `<small class="player-import-row-detail">Existing profile: ${escapeHTML(row.duplicateOf || 'Matched by Player ID')}</small>`
-      : row.status === 'duplicate'
-        ? `<small class="player-import-row-detail" title="${escapeHTML(row.duplicateOf || '')}">Matched by ${escapeHTML(row.reasons.join(' and '))}${row.duplicateOf ? ` · ${escapeHTML(row.duplicateOf)}` : ''}</small>`
-        : row.status === 'invalid'
-          ? `<small class="player-import-row-detail">${escapeHTML(row.duplicateOf || 'A full name is required before importing.')}</small>`
-          : '';
+    let duplicateDetail = '';
+    if (row.status === 'update' && row.existingProfile) {
+      const existing = row.existingProfile;
+      const raw = existing.raw && typeof existing.raw === 'object' ? existing.raw : existing;
+      const oldName = String(existing.name || raw.name || 'Unnamed player').trim();
+      const oldNickname = String(existing.nickname ?? raw.nickname ?? '').trim();
+      const existingLabel = `${oldName}${oldNickname ? ` (${oldNickname})` : ''}`;
+      const changes = playerImportFieldChanges(row);
+      const changeMarkup = changes.length
+        ? `<small class="player-import-row-change">${changes.map(change => `<span><b>${escapeHTML(change.label)}:</b> ${escapeHTML(change.from)} <span aria-hidden="true">→</span> <strong>${escapeHTML(change.to)}</strong></span>`).join('')}</small>`
+        : '<small class="player-import-row-change no-changes">No profile details changed; this PPM ID already matches.</small>';
+      duplicateDetail = `<small class="player-import-row-detail">Existing profile: ${escapeHTML(existingLabel)} · ${escapeHTML(playerImportPpmIdOf(existing) || playerId)}</small>${changeMarkup}`;
+    } else if (row.status === 'duplicate') {
+      duplicateDetail = `<small class="player-import-row-detail" title="${escapeHTML(row.duplicateOf || '')}">Matched by ${escapeHTML(row.reasons.join(' and '))}${row.duplicateOf ? ` · ${escapeHTML(row.duplicateOf)}` : ''}</small>`;
+    } else if (row.status === 'invalid') {
+      duplicateDetail = `<small class="player-import-row-detail">${escapeHTML(row.duplicateOf || 'A full name is required before importing.')}</small>`;
+    }
     return `<tr class="player-import-row-${statusClass}" data-player-import-row="true" data-status="${statusClass}" data-search="${escapeHTML(searchText)}">
       <td class="player-number player-import-row-number">${index + 1}</td>
       <td class="player-import-person-cell"><strong>${escapeHTML(fullName)}</strong><span class="player-import-status ${statusClass}">${escapeHTML(statusLabel)}</span>${duplicateDetail}</td>
@@ -5890,19 +5946,19 @@ function playerImportReviewMarkup() {
   const filterTabs = [
     ['all', `All (${counts.all})`],
     ['ready', `New (${counts.ready})`],
-    ['update', `Update (${counts.update})`],
+    ['update', `Merge (${counts.update})`],
     ['duplicate', `Duplicates (${counts.duplicate})`],
     ['invalid', `Invalid (${counts.invalid})`]
   ].map(([key, label]) => `<button type="button" class="player-import-tab ${filter === key ? 'is-active' : ''}" data-player-import-filter="${key}" aria-pressed="${filter === key}">${label}</button>`).join('');
 
   const actionable = counts.ready + counts.update;
-  const hasPlayerIds = rows.some(row => row.player?.cloudId || row.player?.ppmId);
-  const matchingNote = hasPlayerIds
-    ? 'Cloud ID / PPM ID is the primary match. DUPR ID is used only when a Player ID is absent. Name-only duplicates are skipped.'
-    : 'This CSV has no Cloud ID / PPM ID column, so existing profiles can only be matched by DUPR ID. Use Export CSV to include permanent IDs in future imports.';
-  const alertNote = counts.duplicate || counts.invalid
-    ? `<div class="player-import-alert"><span class="player-import-alert-icon">${icon('info')}</span><div><strong>${counts.update} existing profile${counts.update === 1 ? '' : 's'} to update · ${counts.duplicate} duplicate${counts.duplicate === 1 ? '' : 's'}${counts.invalid ? ` · ${counts.invalid} invalid` : ''}</strong><span>${matchingNote}</span></div></div>`
-    : `<div class="player-import-success-note">${icon('check')} ${counts.ready} new player${counts.ready === 1 ? '' : 's'} and ${counts.update} existing profile${counts.update === 1 ? '' : 's'} ready. ${matchingNote}</div>`;
+  const hasPpmIds = rowsWithPpmId > 0;
+  const matchingNote = hasPpmIds
+    ? `${rowsWithPpmId} of ${rows.length} CSV rows contain a PPM ID. Matching PPM IDs will replace the existing profile details from the CSV, even when the name or DUPR ID changed. The PPM ID and existing Cloud ID stay attached to that same player.`
+    : 'This CSV has no PPM ID values. It cannot merge renamed players by PPM ID. Export the current Players CSV from the system (with the PPM ID column), edit that file, and import it again.';
+  const alertNote = (counts.duplicate || counts.invalid || !hasPpmIds)
+    ? `<div class="player-import-alert ${hasPpmIds ? '' : 'player-import-alert-warning'}"><span class="player-import-alert-icon">${icon('info')}</span><div><strong>${counts.update} existing profiles matched by ID · ${counts.ready} new · ${counts.duplicate} duplicate${counts.duplicate === 1 ? '' : 's'}${counts.invalid ? ` · ${counts.invalid} invalid` : ''}</strong><span>${matchingNote}</span></div></div>`
+    : `<div class="player-import-success-note">${icon('check')} ${matchingNote}</div>`;
 
   return `<div class="player-import-layout">
     <div class="player-import-filterbar"><div class="player-import-tabs" role="group" aria-label="Filter CSV player rows">${filterTabs}</div></div>
@@ -5911,10 +5967,11 @@ function playerImportReviewMarkup() {
       <div class="player-import-meta"><strong>${counts.all} CSV players</strong><span class="player-import-visible-count">Showing ${counts.all} of ${counts.all} players</span><small>${escapeHTML(pendingPlayerImport?.filename || 'Selected CSV file')}</small></div>
     </div>
     ${alertNote}
-    <div class="player-import-table-wrap"><table class="data-table players-table player-import-table"><colgroup><col style="width:4%"><col style="width:25%"><col style="width:13%"><col style="width:12%"><col style="width:10%"><col style="width:13%"><col style="width:11%"><col style="width:12%"></colgroup><thead><tr><th scope="col">#</th><th scope="col">Player's Fullname (Nickname)</th><th scope="col">Player ID</th><th scope="col">Category</th><th scope="col">Gender</th><th scope="col">DUPR ID</th><th scope="col">Attendance</th><th scope="col">Match Records</th></tr></thead><tbody>${tableRows}<tr class="player-import-empty-row" hidden><td colspan="8">No player rows match your search or selected filter.</td></tr></tbody></table></div>
-    <div class="player-import-footer"><span><strong>${counts.ready} New · ${counts.update} Update</strong> player profiles will be imported. Name-only duplicates and invalid rows are skipped.</span><div><button type="button" class="btn" data-action="close-modal">Close</button><button type="button" class="btn" data-action="import-players">${icon('upload')} Upload CSV</button><button type="button" class="btn btn-primary" data-action="confirm-player-import" ${actionable ? '' : 'disabled'}>${icon('download')} Import / Update ${actionable} Player${actionable === 1 ? '' : 's'}</button></div></div>
+    <div class="player-import-table-wrap"><table class="data-table players-table player-import-table"><colgroup><col style="width:4%"><col style="width:25%"><col style="width:13%"><col style="width:12%"><col style="width:10%"><col style="width:13%"><col style="width:11%"><col style="width:12%"></colgroup><thead><tr><th scope="col">#</th><th scope="col">CSV profile / Merge changes</th><th scope="col">Player ID</th><th scope="col">Category</th><th scope="col">Gender</th><th scope="col">DUPR ID</th><th scope="col">Attendance</th><th scope="col">Match Records</th></tr></thead><tbody>${tableRows}<tr class="player-import-empty-row" hidden><td colspan="8">No player rows match your search or selected filter.</td></tr></tbody></table></div>
+    <div class="player-import-footer"><span><strong>${counts.update} Merge · ${counts.ready} New</strong> profiles will be processed. For a matching PPM ID, CSV details replace the current name, nickname, gender, skill category, DUPR ID and other supplied profile fields.</span><div><button type="button" class="btn" data-action="close-modal">Close</button><button type="button" class="btn" data-action="import-players">Upload CSV</button><button type="button" class="btn btn-primary" data-action="confirm-player-import" ${actionable ? '' : 'disabled'}>${icon('download')} Merge / Import ${actionable} Player${actionable === 1 ? '' : 's'}</button></div></div>
   </div>`;
 }
+
 function openPlayerImportReview(filename, rows) {
   pendingPlayerImport = { filename, rows: analyzePlayerImportRows(rows), filter: 'all', query: '' };
   modal('Registered Player', playerImportReviewMarkup(), { wide: true, className: 'player-import-modal', subtitle: 'Review the selected CSV before adding or updating profiles in your shared directory.' });
@@ -5942,30 +5999,37 @@ async function handlePlayerCsvFile(file) {
 async function confirmPlayerImport(button) {
   const readyRows = asArray(pendingPlayerImport?.rows).filter(row => row.status === 'ready' || row.status === 'update');
   if (!readyRows.length) return;
+  const expectedPpmMerges = readyRows.filter(row => row.status === 'update' && row.matchedBy === 'PPM ID').length;
   button.disabled = true;
-  button.innerHTML = 'Importing…';
+  button.innerHTML = 'Merging profiles…';
   try {
     const response = await api('/api/organizer-dashboard/players/import', {
       method: 'POST',
       body: JSON.stringify({ players: readyRows.map(row => row.player) })
     });
-    await refreshData({ silent: true });
-    closeModal();
-    pendingPlayerImport = null;
+    const refreshed = await refreshData({ silent: true });
     const imported = Number(response.importedCount) || 0;
     const updated = Number(response.updatedCount) || 0;
     const serverDuplicates = Number(response.duplicateCount) || 0;
+    const serverPpmMatches = Number(response.ppmIdMatchedCount) || 0;
     const skipped = Number(response.invalidCount) || 0;
-    const summary = [`Added ${imported} new player${imported === 1 ? '' : 's'}`];
-    if (updated) summary.push(`${updated} existing profile${updated === 1 ? '' : 's'} updated`);
-    if (serverDuplicates) summary.push(`${serverDuplicates} existing profile${serverDuplicates === 1 ? '' : 's'} matched`);
+    if (expectedPpmMerges > serverPpmMatches) {
+      throw new Error(`The preview found ${expectedPpmMerges} matching PPM ID profile(s), but the server confirmed only ${serverPpmMatches}. No success was reported. Refresh the page and export a fresh Players CSV with its PPM ID column.`);
+    }
+    closeModal();
+    pendingPlayerImport = null;
+    const summary = [];
+    if (updated) summary.push(`${updated} existing profile${updated === 1 ? '' : 's'} replaced with CSV details`);
+    if (serverDuplicates > updated) summary.push(`${serverDuplicates - updated} existing profile${serverDuplicates - updated === 1 ? '' : 's'} matched with no field changes`);
+    if (imported) summary.push(`${imported} new player${imported === 1 ? '' : 's'} added`);
     if (skipped) summary.push(`${skipped} invalid row${skipped === 1 ? '' : 's'} skipped`);
+    if (!summary.length) summary.push(refreshed ? 'No profile changes were needed.' : 'Import completed; refresh the Players page to verify.');
     toast(summary.join(' · '));
   } catch (error) {
-    toast(error.message || 'Unable to import players.', 'error');
+    toast(error.message || 'Unable to merge player profiles.', 'error');
     if (button.isConnected) {
       button.disabled = false;
-      button.innerHTML = `${icon('download')} Import / Update ${readyRows.length} Player${readyRows.length === 1 ? '' : 's'}`;
+      button.innerHTML = `${icon('download')} Merge / Import ${readyRows.length} Player${readyRows.length === 1 ? '' : 's'}`;
     }
   }
 }

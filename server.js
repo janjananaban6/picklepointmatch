@@ -1409,8 +1409,8 @@ function parseRegisteredPlayersCsv(csvText) {
     const key = raw.toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
     const aliases = {
       cloudid:'cloudId', registeredcloudid:'cloudId', registrationcloudid:'cloudId', cloudplayerid:'cloudId',
-      ppmid:'ppmId', ppmplayerid:'ppmId', playerppmid:'ppmId', registeredplayerid:'ppmId', picklepoinplayerid:'ppmId',
-      playerid:'playerId', registeredid:'playerId', playeridentifier:'playerId', id:'id',
+      ppmid:'ppmId', ppmplayerid:'ppmId', playerppmid:'ppmId', ppmregisteredid:'ppmId', registeredplayerid:'ppmId', registeredppmplayerid:'ppmId', permanentplayerid:'ppmId', picklepoinplayerid:'ppmId',
+      playerid:'playerId', registeredid:'playerId', playeridentifier:'playerId', permanentid:'playerId', id:'id',
       name:'name', fullname:'name', playername:'name', playerfullname:'name', playersfullname:'name', displayname:'name',
       nickname:'nickname', nick:'nickname', playernickname:'nickname',
       gender:'gender', sex:'gender', category:'category', skillcategory:'category', skilllevel:'category', level:'category',
@@ -1497,7 +1497,16 @@ function ensureRegisteredPlayerIds(players, nextSequenceHint = 1) {
   return Math.max(next, maximum + 1);
 }
 function registeredPlayerIdOf(player) {
-  return [player?.ppmId,player?.registeredPlayerId,player?.playerId,player?.id].map(normalizeRegisteredPlayerId).find(Boolean) || '';
+  if (!player || typeof player !== 'object') return '';
+  const sources = [player,player.raw,player.playerData,player.profile].filter(value => value && typeof value === 'object');
+  const keys = ['ppmId','ppmID','ppm_id','registeredPlayerId','registered_player_id','playerPpmId','playerPPMId','player_ppm_id','playerId','player_id','id'];
+  for (const source of sources) {
+    for (const key of keys) {
+      const normalized = normalizeRegisteredPlayerId(source[key]);
+      if (normalized) return normalized;
+    }
+  }
+  return '';
 }
 function registeredPlayerCloudIdOf(player) {
   const explicit = player?.cloudId ?? player?.registeredCloudId ?? player?.registrationCloudId;
@@ -1895,7 +1904,8 @@ function collectSessionImportPlayerProfiles(incomingPlayers, incomingSessions, i
   return profiles;
 }
 
-function mergeSessionImportPlayerProfiles(existingPlayers, incomingPlayers) {
+function mergeSessionImportPlayerProfiles(existingPlayers, incomingPlayers, options = {}) {
+  const ppmIdOnly = options?.ppmIdOnly === true;
   const players = JSON.parse(JSON.stringify(Array.isArray(existingPlayers) ? existingPlayers : []));
   const cloudIndex = new Map();
   const ppmIndex = new Map();
@@ -1922,6 +1932,8 @@ function mergeSessionImportPlayerProfiles(existingPlayers, incomingPlayers) {
   let updatedCount = 0;
   let duplicateCount = 0;
   let invalidCount = 0;
+  let ppmIdMatchedCount = 0;
+  let cloudIdMatchedCount = 0;
   const allocatePpmId = () => {
     while (usedPpmIds.has(`PPM-${String(nextPpmSequence).padStart(4,'0')}`)) nextPpmSequence += 1;
     const id = `PPM-${String(nextPpmSequence).padStart(4,'0')}`;
@@ -1951,18 +1963,27 @@ function mergeSessionImportPlayerProfiles(existingPlayers, incomingPlayers) {
     // ID must never block an otherwise exact PPM ID match. Cloud ID is used
     // only when the incoming row has no PPM ID at all.
     let existing = sourcePpmId ? (ppmExisting || null) : (cloudExisting || null);
-    // DUPR ID and names are legacy fallbacks only when no permanent ID exists.
-    if (!existing && !sourceCloudId && !sourcePpmId && sourceDuprId) existing = duprIndex.get(sourceDuprId) || null;
-    if (!existing && !sourceCloudId && !sourcePpmId && nameKey) {
+    // Session imports retain legacy DUPR/name matching for historical bundles.
+    // Direct Registered Player CSV imports set ppmIdOnly=true so a changed name
+    // or DUPR ID can never prevent a PPM match, and cannot merge by guesswork
+    // when the CSV omitted the permanent ID.
+    if (!ppmIdOnly && !existing && !sourceCloudId && !sourcePpmId && sourceDuprId) existing = duprIndex.get(sourceDuprId) || null;
+    if (!ppmIdOnly && !existing && !sourceCloudId && !sourcePpmId && nameKey) {
       const candidate = nameIndex.get(nameKey);
       const candidateDupr = registeredCloudDuprId(candidate);
       const genderMatches = !gender || !candidate?.gender || normalizePlayerName(gender) === normalizePlayerName(candidate.gender);
       const duprCompatible = !sourceDuprId || !candidateDupr || sourceDuprId === candidateDupr;
       if (candidate && genderMatches && duprCompatible) existing = candidate;
     }
+    if (ppmIdOnly && !existing && !sourceCloudId && !sourcePpmId) {
+      const possibleDuplicate = (sourceDuprId && duprIndex.get(sourceDuprId)) || (nameKey && nameIndex.get(nameKey));
+      if (possibleDuplicate) { duplicateCount += 1; continue; }
+    }
 
     if (existing) {
       duplicateCount += 1;
+      if (sourcePpmId && ppmExisting === existing) ppmIdMatchedCount += 1;
+      else if (sourceCloudId && cloudExisting === existing) cloudIdMatchedCount += 1;
       const changed = mergeImportedRegisteredPlayerFields(existing,source,name,sourcePpmId);
       if (changed) updatedCount += 1;
       const targetCloudId = registeredPlayerCloudIdOf(existing);
@@ -2009,7 +2030,7 @@ function mergeSessionImportPlayerProfiles(existingPlayers, incomingPlayers) {
     profileByPpmId[ppmId] = imported;
     remember(imported);
   }
-  return {players,cloudIdRemap,ppmIdRemap,profileByCloudId,profileByPpmId,importedCount,updatedCount,duplicateCount,invalidCount,nextPpmSequence};
+  return {players,cloudIdRemap,ppmIdRemap,profileByCloudId,profileByPpmId,importedCount,updatedCount,duplicateCount,invalidCount,ppmIdMatchedCount,cloudIdMatchedCount,nextPpmSequence};
 }
 function remapSessionImportPerson(person, profileMerge) {
   if (!person || typeof person !== 'object' || Array.isArray(person)) return person;
@@ -3071,7 +3092,7 @@ async function handle(req, res) {
         const currentPlayers = Array.isArray(savedPlayers)
           ? savedPlayers
           : (Array.isArray(currentRecords.players) ? currentRecords.players : []);
-        const profileMerge = mergeSessionImportPlayerProfiles(currentPlayers,incomingPlayers);
+        const profileMerge = mergeSessionImportPlayerProfiles(currentPlayers,incomingPlayers,{ppmIdOnly:true});
         const mergedPlayers = profileMerge.players;
         const hasProfileChanges = profileMerge.importedCount > 0 || profileMerge.updatedCount > 0;
 
@@ -3110,6 +3131,8 @@ async function handle(req, res) {
           importedCount:profileMerge.importedCount,
           updatedCount:profileMerge.updatedCount,
           duplicateCount:profileMerge.duplicateCount,
+          ppmIdMatchedCount:profileMerge.ppmIdMatchedCount,
+          cloudIdMatchedCount:profileMerge.cloudIdMatchedCount,
           invalidCount:profileMerge.invalidCount,
           duplicates:[],
           count:mergedPlayers.length,
@@ -3753,7 +3776,7 @@ async function handle(req, res) {
         const currentPlayers = Array.isArray(savedPlayers)
           ? savedPlayers
           : (Array.isArray(currentRecords.players) ? currentRecords.players : []);
-        const profileMerge = mergeSessionImportPlayerProfiles(currentPlayers,incomingPlayers);
+        const profileMerge = mergeSessionImportPlayerProfiles(currentPlayers,incomingPlayers,{ppmIdOnly:true});
         const mergedPlayers = profileMerge.players;
         const hasProfileChanges = profileMerge.importedCount > 0 || profileMerge.updatedCount > 0;
 
@@ -3792,6 +3815,8 @@ async function handle(req, res) {
           importedCount:profileMerge.importedCount,
           updatedCount:profileMerge.updatedCount,
           duplicateCount:profileMerge.duplicateCount,
+          ppmIdMatchedCount:profileMerge.ppmIdMatchedCount,
+          cloudIdMatchedCount:profileMerge.cloudIdMatchedCount,
           invalidCount:profileMerge.invalidCount,
           count:mergedPlayers.length,
           updatedAt:sharedCloudUpdatedAt
